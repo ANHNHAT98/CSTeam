@@ -66,35 +66,43 @@
   .ktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:10px 0 14px;}
   .ktile{background:#EAF1F8;border-radius:9px;padding:10px 12px;} .ktile .l{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;} .ktile .v{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;} .ktile .d{font-size:11.5px;color:var(--muted);}
   h3{font-size:14px;margin:16px 0 6px;}
-  .ov5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0 4px;}
-  .ovc{border-radius:10px;padding:12px 13px;border:1px solid transparent;display:flex;flex-direction:column;gap:6px;}
-  .ovc.green{background:var(--g-bg);border-color:#B5D8C3;} .ovc.yellow{background:var(--y-bg);border-color:#EBC98A;} .ovc.red{background:var(--r-bg);border-color:#E3A7AF;}
-  .ovc .t{font-size:12px;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:.02em;line-height:1.35;}
-  .ovc .lvbig{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;}
-  .ovc.green .lvbig{color:var(--g);} .ovc.yellow .lvbig{color:var(--y);} .ovc.red .lvbig{color:var(--r);}
-  .ovc .d{font-size:12px;color:var(--muted);line-height:1.45;}
-  table.ind tr.grp td{background:#E9EFF6;font-weight:700;}
-  table.ind td.ev.green{background:var(--g-bg);color:var(--g);} table.ind td.ev.yellow{background:var(--y-bg);color:var(--y);} table.ind td.ev.red{background:var(--r-bg);color:var(--r);}
+  .ov5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:10px 0 12px;}
+  .ovc{border-radius:12px;background:#fff;border:1px solid var(--grid-line-strong);overflow:hidden;display:flex;flex-direction:column;}
+  .ovc .strip{height:6px;} .ovc.green .strip{background:var(--g);} .ovc.yellow .strip{background:#D69E2E;} .ovc.red .strip{background:var(--r);}
+  .ovc .in{padding:12px 14px 13px;display:flex;flex-direction:column;gap:8px;flex:1;}
+  .ovc .top{display:flex;align-items:center;gap:8px;}
+  .ovc .dot{width:14px;height:14px;border-radius:50%;flex:none;} .ovc.green .dot{background:var(--g);} .ovc.yellow .dot{background:#D69E2E;} .ovc.red .dot{background:var(--r);}
+  .ovc .lvt{font-weight:700;font-size:13px;} .ovc.green .lvt{color:var(--g);} .ovc.yellow .lvt{color:var(--y);} .ovc.red .lvt{color:var(--r);}
+  .ovc .t{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.3;min-height:35px;}
+  .ovc .hero{font-family:'Space Grotesk',sans-serif;font-size:34px;font-weight:700;line-height:1;} .ovc.green .hero{color:var(--g);} .ovc.yellow .hero{color:var(--y);} .ovc.red .hero{color:var(--r);}
+  .ovc .hl{font-size:12px;color:var(--muted);line-height:1.35;margin-top:-4px;}
+  .ovc .dots{display:flex;gap:4px;align-items:center;margin-top:auto;font-size:11.5px;color:var(--muted);} .ovc .dots i{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  .ovc .dots i.green{background:var(--g);} .ovc .dots i.yellow{background:#D69E2E;} .ovc .dots i.red{background:var(--r);}
+  details.indbox summary{cursor:pointer;font-weight:600;color:var(--blueprint);font-size:13.5px;}
   @media (max-width:900px){ .ov5{grid-template-columns:repeat(2,minmax(0,1fr));} }
-  .ovc .nums{display:flex;gap:12px;flex-wrap:wrap;margin-top:2px;}
-  .ovc .num{min-width:62px;} .ovc .num .v{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;line-height:1.1;color:var(--ink);} .ovc .num .l{font-size:11px;color:var(--muted);line-height:1.3;}
-  .ovc .num.red .v{color:var(--r);} .ovc .num.yellow .v{color:var(--y);} .ovc .num.green .v{color:var(--g);}
-  .ovc .head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;}
   /* slide */
   .smask{position:fixed;inset:0;background:rgba(10,20,36,.82);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;}
   .smask.on{display:flex;} .sbar{display:flex;gap:8px;} .sbar button{background:#fff;color:var(--blueprint);} .sbar button.primary{background:var(--blueprint);color:#fff;border-color:#fff;}
   .sframe{width:min(96vw,calc((100vh - 90px) * 16 / 9));aspect-ratio:16/9;}
   .slide{width:1280px;height:720px;background:#fff;transform-origin:top left;position:relative;overflow:hidden;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);}
-  .slide .sh{background:#12233D;color:#fff;padding:22px 34px;display:flex;align-items:center;gap:18px;}
-  .slide .sh h1{font-size:28px;margin:0;color:#fff;} .slide .sh .m{font-size:15px;color:#B9C6D6;margin-top:4px;}
-  .slide .sh .big{margin-left:auto;font-size:30px;padding:10px 26px;}
-  .slide .sb{padding:22px 34px;display:flex;flex-direction:column;gap:18px;}
-  .slide .ov5{grid-template-columns:repeat(5,1fr);gap:14px;margin:0;}
-  .slide .ovc{padding:16px;min-height:250px;} .slide .ovc .t{font-size:14px;} .slide .ovc .lvbig{font-size:30px;}
-  .slide .ovc .num .v{font-size:34px;} .slide .ovc .num .l{font-size:12.5px;} .slide .ovc .d{font-size:13px;}
-  .slide .kp{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;}
-  .slide .kp div{background:#EAF1F8;border-radius:10px;padding:12px 14px;} .slide .kp .l{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;} .slide .kp .v{font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:700;} .slide .kp .d{font-size:12.5px;color:var(--muted);}
-  .slide .sf{position:absolute;left:34px;right:34px;bottom:14px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;}
+  /* slide theo mẫu Báo cáo CS & AM */
+  .slide .sl-bar{position:absolute;left:60px;top:30px;width:7px;height:86px;background:#C0392B;}
+  .slide .sl-num{position:absolute;left:76px;top:31px;padding:0 14px;height:30px;background:#C0392B;color:#fff;border-radius:6px;font-weight:700;font-size:15px;line-height:30px;font-family:Arial,sans-serif;}
+  .slide .sl-title{position:absolute;left:73px;top:64px;font-size:32px;font-weight:700;color:#0F2B66;white-space:nowrap;font-family:Arial,sans-serif;}
+  .slide .sl-brand{position:absolute;right:50px;top:24px;font-size:26px;font-weight:700;color:#1F4E9E;font-family:Arial,sans-serif;}
+  .slide .sl-brand small{display:block;font-size:8px;font-weight:400;color:#5B7089;text-align:right;}
+  .slide .sl-wrap{position:absolute;left:40px;right:40px;top:128px;bottom:32px;display:grid;grid-template-columns:1.25fr 1fr;gap:18px;font-family:Arial,sans-serif;}
+  .slide .blk{display:flex;flex-direction:column;min-height:0;} .slide .blk .h{background:#2E6DB8;color:#fff;font-weight:700;font-size:16px;padding:8px 12px;}
+  .slide .blk .c{background:#E9EDF4;flex:1;padding:10px 12px;}
+  .slide .ovall{display:flex;align-items:center;gap:14px;margin-bottom:10px;}
+  .slide .ovall .cir{width:86px;height:86px;border-radius:50%;color:#fff;font-weight:700;font-size:22px;display:flex;align-items:center;justify-content:center;flex:none;}
+  .slide .ovall .cir.green{background:#2E7D4F;} .slide .ovall .cir.yellow{background:#D69E2E;} .slide .ovall .cir.red{background:#C0392B;}
+  .slide .ovall .tx{font-size:15px;color:#12233D;line-height:1.5;} .slide .ovall .tx b{font-size:19px;}
+  .slide table.sl{width:100%;border-collapse:collapse;font-size:15px;} .slide table.sl td{height:52px;} .slide table.sl th{background:#2E6DB8;color:#fff;font-weight:600;padding:7px 8px;border:2px solid #fff;font-size:14px;text-align:left;}
+  .slide table.sl td{padding:7px 8px;border:2px solid #fff;vertical-align:middle;} .slide table.sl tr:nth-child(odd) td{background:#D0D8E8;} .slide table.sl tr:nth-child(even) td{background:#E9EDF4;}
+  .slide table.sl td.lvc{color:#fff;font-weight:700;text-align:center;width:72px;font-size:15px;} .slide td.lvc.green{background:#2E7D4F !important;} .slide td.lvc.yellow{background:#D69E2E !important;} .slide td.lvc.red{background:#C0392B !important;}
+  .slide .note{font-size:13px;line-height:1.5;color:#12233D;} .slide .note li{margin-bottom:3px;}
+  .slide .sf{position:absolute;left:40px;right:40px;bottom:10px;font-size:11px;color:#5B7089;display:flex;justify-content:space-between;font-family:Arial,sans-serif;}
   body.hide-detail details.list,body.hide-detail .detail-only{display:none !important;}
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;} .chip{font-size:12px;padding:3px 10px;border-radius:20px;background:#EEF2F7;border:1px solid var(--grid-line-strong);}
   .chip b{color:var(--r);}
@@ -136,11 +144,10 @@
     </div>
 
     <div class="panel">
-      <h2>🩺 Health-check 5 mục — overview</h2>
-      <div class="hint">Mỗi chỉ số tự xếp màu theo ngưỡng; mức của mục = chỉ số tệ nhất; mức tổng = mục tệ nhất.</div>
+      <h2>🩺 Health-check 5 mục</h2>
       <div class="ov5" id="ov5"></div>
-      <h3>Bảng chỉ số health-check</h3>
-      <table class="kpi ind"><thead><tr><th style="width:200px">Mục</th><th>Chỉ số</th><th style="text-align:right;width:190px">Giá trị tuần</th><th style="width:300px">Ngưỡng</th><th style="width:90px">Mức</th></tr></thead><tbody id="indBody"></tbody></table>
+      <details class="indbox"><summary>Bảng chỉ số chi tiết <span class="hint" id="indCount"></span> — mỗi chỉ số tự xếp màu theo ngưỡng, mức của mục = chỉ số tệ nhất</summary>
+      <table class="kpi ind" style="margin-top:8px"><thead><tr><th style="width:200px">Mục</th><th>Chỉ số</th><th style="text-align:right;width:190px">Giá trị tuần</th><th style="width:300px">Ngưỡng</th><th style="width:90px">Mức</th></tr></thead><tbody id="indBody"></tbody></table></details>
     </div>
 
     <div class="panel" id="kpiPanel"></div>
@@ -225,26 +232,45 @@ function keyNums(k){
   if (k === 'risk') { const sla = I[0] || {}; return [[sla.value == null ? '—' : sla.value + '%', 'SLA Resolution', lvOf(0)], [(m.risk || {}).old30 || 0, 'mở > 30 ngày', lvOf(4)], [m.p1.late, 'P1 trễ', lvOf(2)]]; }
   return [];
 }
+/* chỉ số nổi bật nhất của mục: chỉ số tệ nhất (Đỏ > Vàng), nếu đều Xanh lấy chỉ số đầu */
+function heroOf(k){
+  const I = (D.metrics.indicators || {})[k] || [];
+  return I.find((x) => x.level === 'red') || I.find((x) => x.level === 'yellow') || I[0] || { display: '—', name: '' };
+}
+const LVTXT = { green:'Ổn định', yellow:'Cần theo dõi', red:'Cần xử lý' };
 function ovCards(){
   const IND = D.metrics.indicators || {};
-  return SEC.map(([k, label]) => { const lv = levelOf(k); const bad = (IND[k] || []).filter((x) => x.level !== 'green');
-    return '<div class="ovc '+lv+'"><div class="head"><div class="t">'+label+'</div><span class="lv '+lv+'">'+LV[lv]+'</span></div>'
-      + '<div class="nums">'+keyNums(k).map(([v, l, c]) => '<div class="num '+(c||'')+'"><div class="v">'+esc(v)+'</div><div class="l">'+esc(l)+'</div></div>').join('')+'</div>'
-      + '<div class="d">'+(bad.length ? bad.slice(0, 2).map((x) => '⚠ '+esc(x.name)).join('<br>') : '✓ Các chỉ số đều đạt')+'</div></div>'; }).join('');
+  return SEC.map(([k, label]) => { const lv = levelOf(k); const list = IND[k] || []; const h = heroOf(k); const ok = list.filter((x) => x.level === 'green').length;
+    const heroV = String(h.display).split(' (')[0];
+    return '<div class="ovc '+lv+'"><div class="strip"></div><div class="in">'
+      + '<div class="top"><span class="dot"></span><span class="lvt">'+LV[lv]+' · '+LVTXT[lv]+'</span></div>'
+      + '<div class="t">'+label.replace(/^\d\.\s*/, '')+'</div>'
+      + '<div class="hero">'+esc(heroV)+'</div><div class="hl">'+esc(h.name)+'</div>'
+      + '<div class="dots">'+list.map((x) => '<i class="'+x.level+'" title="'+esc(x.name+': '+x.display)+'"></i>').join('')+'<span style="margin-left:4px">'+ok+'/'+list.length+' chỉ số đạt</span></div>'
+      + '</div></div>'; }).join('');
 }
 function slideHtml(){
   const ov = worst(SEC.map(([k]) => levelOf(k))); const K = D.metrics.kpi; const m1 = K ? K.per[1] : null; const t = D.metrics.tickets;
   const pn = ($('selProject').selectedOptions[0] || {}).textContent || D.project;
-  const P2 = (v) => v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('vi-VN') + '%';
-  return '<div class="sh"><div><h1>Health-check · '+esc(pn)+'</h1><div class="m">Tuần '+fmtD(D.weekStart)+' – '+fmtD(D.weekEnd)+' · Họp AM &amp; CS thứ 6 '+fmtD(addDays(D.weekStart, 4))+'</div></div><div class="big '+ov+'">'+LV[ov]+'</div></div>'
-    + '<div class="sb"><div class="ov5">'+ovCards()+'</div>'
-    + (m1 ? '<div class="kp">'
-      + '<div><div class="l">First Response '+mLabel(m1.month)+'</div><div class="v">'+P2(m1.frt.pct)+'</div><div class="d">mục tiêu ≥ '+K.targets.frt+'%</div></div>'
-      + '<div><div class="l">Resolution '+mLabel(m1.month)+'</div><div class="v">'+P2(m1.res.pct)+'</div><div class="d">mục tiêu ≥ '+K.targets.res+'%</div></div>'
-      + '<div><div class="l">Điểm trọng số '+mLabel(m1.month)+'</div><div class="v">'+P2(m1.weighted)+'</div><div class="d">P1×70% + khác×30%</div></div>'
-      + '<div><div class="l">Ticket '+mLabel(m1.month)+'</div><div class="v">'+m1.total+'</div><div class="d">hoàn tất '+P2(m1.closedPct)+'</div></div>'
-      + '<div><div class="l">Tuần này</div><div class="v">'+t.newInWeek+' / '+t.closedInWeek+'</div><div class="d">ticket mới / đóng</div></div></div>' : '')
-    + '</div><div class="sf"><span>Nguồn: ERP HQSOFT · số liệu lúc '+esc(fmtDT(D.metrics.computedAt))+'</span><span>HQSOFT Ops Console · Báo Cáo Health-Check</span></div>';
+  const cnt = { red: 0, yellow: 0, green: 0 }; SEC.forEach(([k]) => { cnt[levelOf(k)]++; });
+  const rows = SEC.map(([k, label]) => { const h = heroOf(k); const lv = levelOf(k);
+    return '<tr><td><b>'+label.replace(/^\d\.\s*/, '')+'</b></td><td>'+(lv === 'green' ? '✓ Các chỉ số đều đạt' : esc(h.name)+': <b>'+esc(h.display)+'</b>')+'</td><td class="lvc '+lv+'">'+LV[lv]+'</td></tr>'; }).join('');
+  // KPI tháng trước: thanh ngang so với mục tiêu
+  const bar = (label, v, target) => { const pct = v == null ? 0 : Math.max(0, Math.min(100, v)); const ok = v == null || v >= target; const col = ok ? '#2E7D4F' : '#C0392B';
+    return '<div style="margin:6px 0 10px"><div style="display:flex;justify-content:space-between;font-size:13.5px;color:#12233D"><b>'+label+'</b><span><b style="color:'+col+'">'+(v == null ? '—' : (Math.round(v*10)/10).toLocaleString('vi-VN')+'%')+'</b> <span style="color:#4A5D78">/ mục tiêu '+target+'%</span></span></div>'
+      + '<div style="position:relative;height:16px;background:#fff;margin-top:4px"><div style="height:100%;width:'+pct+'%;background:'+col+'"></div><div style="position:absolute;top:-3px;bottom:-3px;left:'+target+'%;width:3px;background:#12233D"></div></div></div>'; };
+  const kpi = m1 ? bar('SLA First Response '+mLabel(m1.month), m1.frt.pct, K.targets.frt) + bar('SLA Resolution '+mLabel(m1.month), m1.res.pct, K.targets.res)
+      + bar('Điểm Resolution trọng số', m1.weighted, K.targets.weighted) + bar('Tỷ lệ hoàn tất '+mLabel(m1.month), m1.closedPct, K.targets.closed) : '<div class="note">Chưa có số liệu tháng.</div>';
+  const bad = SEC.filter(([k]) => levelOf(k) !== 'green').sort((a, b) => (levelOf(b[0]) === 'red') - (levelOf(a[0]) === 'red')).slice(0, 3);
+  return '<div class="sl-bar"></div><div class="sl-num">'+esc(pn)+' · Tuần '+fmtD(D.weekStart)+' – '+fmtD(D.weekEnd)+'</div><div class="sl-title">Health-check dự án</div>'
+    + '<div class="sl-brand">HQSOFT<small>Distribution &amp; Retail Solution Expert</small></div>'
+    + '<div class="sl-wrap"><div class="blk"><div class="h">Tình trạng 5 mục tuần này</div><div class="c">'
+    + '<div class="ovall"><div class="cir '+ov+'">'+LV[ov].toUpperCase()+'</div><div class="tx"><b>Mức tổng: '+LV[ov]+' — '+LVTXT[ov]+'</b><br>'+cnt.red+' mục Đỏ · '+cnt.yellow+' mục Vàng · '+cnt.green+' mục Xanh<br>Ticket tuần: '+t.newInWeek+' mới · '+t.closedInWeek+' đóng · '+t.open+' đang mở</div></div>'
+    + '<table class="sl"><tr><th style="width:34%">Mục</th><th>Chỉ số nổi bật</th><th style="text-align:center">Mức</th></tr>'+rows+'</table></div></div>'
+    + '<div class="blk"><div class="h">KPI support '+(m1 ? 'tháng '+mLabel(m1.month) : '')+' &amp; cần chú ý</div><div class="c">'+kpi
+    + (bad.length ? '<div style="font-weight:700;color:#0F2B66;margin:4px 0 4px">Cần chú ý</div><ul class="note" style="margin:0;padding-left:18px">'+bad.map(([k, l]) => '<li><b>'+l.replace(/^\d\.\s*/, '')+':</b> '+esc(D.metrics.suggest[k].why.slice(0, 2).join('; '))+'</li>').join('')+'</ul>' : '<div class="note">Cả 5 mục đều Xanh.</div>')
+    + '</div></div></div>'
+    + '<div class="sf"><span>Nguồn: ERP HQSOFT · số liệu lúc '+esc(fmtDT(D.metrics.computedAt))+' · họp AM &amp; CS thứ 6 '+fmtD(addDays(D.weekStart, 4))+'</span></div>';
 }
 function fitSlide(){ const f = document.querySelector('.sframe'); $('slide').style.transform = 'scale(' + (f.clientWidth / 1280) + ')'; }
 function openSlide(){ if (!D) return; $('slide').innerHTML = slideHtml(); $('slideMask').classList.add('on'); fitSlide(); }
@@ -252,6 +278,7 @@ window.addEventListener('resize', () => { if ($('slideMask').classList.contains(
 function renderSum(){
   const IND = D.metrics.indicators || {};
   $('ov5').innerHTML = ovCards();
+  $('indCount').textContent = '(' + SEC.reduce((n, [k]) => n + ((IND[k] || []).length), 0) + ' chỉ số)';
   $('indBody').innerHTML = SEC.map(([k, label]) => { const list = IND[k] || []; const lv = levelOf(k);
     return '<tr class="grp"><td colspan="4">'+label+'</td><td class="ev '+lv+'">'+LV[lv]+'</td></tr>'
       + list.map((x) => '<tr><td></td><td>'+esc(x.name)+'</td><td class="n"><b>'+esc(x.display)+'</b></td><td class="hint">'+esc(x.rule)+'</td><td class="ev '+x.level+'">'+LV[x.level]+'</td></tr>').join(''); }).join('');

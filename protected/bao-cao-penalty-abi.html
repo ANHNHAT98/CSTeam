@@ -402,7 +402,7 @@ function slideHtml(){
     + '<table class="sl"><tr><th style="text-align:left">Stability</th><th>Chính thức</th><th>Xấu nhất</th></tr>'
     + st.map(([l, k]) => '<tr><td>'+l+'</td><td style="text-align:center">'+(k ? D.stabOff[k] : D.stabOff.room1 + D.stabOff.room2)+'</td><td style="text-align:center">'+(k ? D.stabWorst[k] : D.stabWorst.room1 + D.stabWorst.room2)+'</td></tr>').join('')
     + '<tr><td><b>Tổng sự cố → breach</b></td><td style="text-align:center"><b>'+D.stabOff.total+' → '+P(D.stabOff.breach,0)+'</b></td><td style="text-align:center"><b>'+D.stabWorst.total+' → '+P(D.stabWorst.breach,0)+'</b></td></tr></table></div></div></div></div>'
-    + '<div class="sf"><span>Kỳ '+fmtD(D.quarter.start)+' – '+fmtD(D.quarter.end)+' · số liệu Jira tới '+fmtD(last.date||'')+' · quý thứ '+D.quarterIndex+' áp dụng phạt · căn cứ ABI_L2_Penalty_Clause v2.0</span><span>HQSOFT Ops Console</span></div>';
+    + '<div class="sf"><span>Kỳ '+fmtD(D.quarter.start)+' – '+fmtD(D.quarter.end)+' · số liệu Jira tới '+fmtD(last.date||'')+' · quý thứ '+D.quarterIndex+' áp dụng phạt · căn cứ ABI_L2_Penalty_Clause v2.0</span></div>';
 }
 function fitSlide(){ const f = document.querySelector('.sframe'); $('slide').style.transform = 'scale(' + (f.clientWidth / 1280) + ')'; }
 $('slideBtn').onclick = () => { if (!D) return; $('slide').innerHTML = slideHtml(); $('slideMask').classList.add('on'); fitSlide(); };
