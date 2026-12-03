@@ -45,6 +45,46 @@
   .ld.hi{background:#FBE9EB;color:#8B2A36;} .ld.ok{background:#EAF1F8;color:var(--blueprint);} .ld.lo{background:#EAF5EE;color:#2C5E43;}
   .bl-det td{background:#FAFBFD;padding:0 10px 10px;} .bl-det table{margin-top:6px;font-size:12.5px;} .bl-det th{background:#5B7089;cursor:default;text-align:left;}
   .od{color:var(--danger);font-weight:700;}
+  .sum2{cursor:pointer;font-weight:700;color:var(--blueprint);font-size:14px;}
+  .gsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px;}
+  .gcard{border:1px solid var(--grid-line-strong);border-radius:12px;padding:12px 14px;background:#fff;border-top:5px solid var(--blueprint);}
+  .gcard.dec{border-top-color:#7A5BA6;} .gcard h3{margin:0 0 8px;font-size:15px;} .gcard .row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+  .gcard .row div{background:#F4F7FB;border-radius:8px;padding:7px 9px;} .gcard .row .l{font-size:11px;color:var(--muted);font-weight:600;} .gcard .row .v{font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;}
+  .lead2{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;} @media(max-width:1000px){.lead2{grid-template-columns:1fr;} .gsum{grid-template-columns:1fr;}}
+  .ins{list-style:none;margin:0;padding:0;} .ins li{padding:8px 10px;border-radius:8px;margin-bottom:6px;font-size:13px;line-height:1.5;background:#F4F7FB;border-left:4px solid var(--blueprint);}
+  .ins li.r{border-left-color:#B23A48;background:#FFF5F6;} .ins li.y{border-left-color:#E8A33D;background:#FFFAF0;} .ins li.g{border-left-color:#3F7D58;background:#F3FAF5;}
+  .qtag{font-size:11px;font-weight:700;border-radius:12px;padding:2px 9px;white-space:nowrap;display:inline-block;}
+  .qtag.q1{background:#EAF5EE;color:#2C5E43;} .qtag.q2{background:#FBE9EB;color:#8B2A36;} .qtag.q3{background:#EAF1F8;color:var(--blueprint);} .qtag.q4{background:#FFF3DC;color:#8A5A0B;} .qtag.q0{background:#EEF2F7;color:var(--muted);}
+  .dl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;} .dl div{background:#F4F7FB;border-radius:8px;padding:6px 8px;} .dl .l{font-size:10.5px;color:var(--muted);font-weight:600;} .dl .v{font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:700;} .dl .d{font-size:11px;font-weight:600;}
+  .dl .d.up{color:#2C5E43;} .dl .d.dn{color:#B23A48;}
+  .pts{font-size:12.5px;line-height:1.55;margin:0;padding-left:16px;} .pts li.r{color:#8B2A36;} .pts li.g{color:#2C5E43;}
+  .smask{position:fixed;inset:0;background:rgba(10,20,36,.82);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;}
+  .smask.on{display:flex;} .sbar{display:flex;gap:8px;} .sbar button{background:#fff;color:var(--blueprint);} .sbar button.primary{background:var(--blueprint);color:#fff;border-color:#fff;}
+  .sframe{width:min(96vw,calc((100vh - 90px) * 16 / 9));aspect-ratio:16/9;}
+  .slide{width:1280px;height:720px;background:#fff;transform-origin:top left;position:relative;overflow:hidden;color:#12233D;font-family:Arial,sans-serif;}
+  .slide .sl-bar{position:absolute;left:60px;top:30px;width:7px;height:86px;background:#C0392B;}
+  .slide .sl-num{position:absolute;left:76px;top:31px;padding:0 14px;height:30px;background:#C0392B;color:#fff;border-radius:6px;font-weight:700;font-size:15px;line-height:30px;}
+  .slide .sl-title{position:absolute;left:73px;top:64px;font-size:32px;font-weight:700;color:#0F2B66;white-space:nowrap;}
+  .slide .sl-brand{position:absolute;right:50px;top:24px;font-size:26px;font-weight:700;color:#1F4E9E;} .slide .sl-brand small{display:block;font-size:8px;font-weight:400;color:#5B7089;text-align:right;}
+  .slide .sl-wrap{position:absolute;left:40px;right:40px;top:128px;bottom:30px;display:grid;grid-template-columns:1.3fr 1fr;gap:16px;}
+  .slide .blk{display:flex;flex-direction:column;min-height:0;} .slide .blk .h{background:#2E6DB8;color:#fff;font-weight:700;font-size:16px;padding:8px 12px;} .slide .blk .c{background:#E9EDF4;flex:1;padding:8px 10px;overflow:hidden;}
+  .slide table.sl{width:100%;border-collapse:collapse;font-size:13px;} .slide table.sl th{background:#2E6DB8;color:#fff;font-weight:600;padding:6px 6px;border:2px solid #fff;font-size:12.5px;}
+  .slide table.sl td{padding:5px 6px;border:2px solid #fff;text-align:center;} .slide table.sl td:first-child{text-align:left;} .slide table.sl tr:nth-child(odd) td{background:#D0D8E8;} .slide table.sl tr:nth-child(even) td{background:#E9EDF4;}
+  .slide table.sl tr.gh td{background:#0F2B66 !important;color:#fff;font-weight:700;text-align:left;}
+  .slide .sf{position:absolute;left:40px;right:40px;bottom:8px;font-size:11px;color:#5B7089;}
+  .wb-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px;}
+  .wb{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;}
+  .wbc{border:1px solid var(--grid-line-strong);border-radius:12px;padding:12px 14px;background:#fff;border-left:6px solid #9AA9BC;}
+  .wbc.hi{border-left-color:#B23A48;background:#FFF7F8;} .wbc.ok{border-left-color:var(--blueprint);} .wbc.lo{border-left-color:#3F7D58;background:#F6FBF7;} .wbc.un{border-left-color:#E8A33D;background:#FFFBF2;}
+  .wbc .top{display:flex;align-items:center;gap:10px;} .wbc .av{width:34px;height:34px;border-radius:50%;background:#1F4E79;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none;}
+  .wbc.hi .av{background:#B23A48;} .wbc.lo .av{background:#3F7D58;} .wbc.un .av{background:#E8A33D;}
+  .wbc .nm{font-weight:700;font-size:14.5px;} .wbc .sc{margin-left:auto;text-align:right;} .wbc .sc b{font-family:'Space Grotesk',sans-serif;font-size:24px;line-height:1;} .wbc .sc span{display:block;font-size:11px;color:var(--muted);}
+  .wbc .bar{position:relative;height:14px;background:#EEF2F7;border-radius:7px;margin:10px 0 8px;overflow:visible;display:flex;} .wbc .bar i{display:block;height:100%;}
+  .wbc .bar i:first-child{border-radius:7px 0 0 7px;} .wbc .bar .avg{position:absolute;top:-4px;bottom:-4px;width:3px;background:#12233D;border-radius:2px;}
+  .wbc .st{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);} .wbc .st b{color:var(--ink);} .wbc .st .r b{color:#B23A48;}
+  .wb-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px;} .wb-leg i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle;}
+  .mv{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border:1px solid var(--grid-line-strong);border-radius:10px;margin-bottom:8px;background:#fff;}
+  .mv .who{font-weight:700;white-space:nowrap;min-width:230px;} .mv .who .ar{color:var(--blueprint);margin:0 6px;font-size:16px;} .mv .what{font-size:13px;line-height:1.55;}
   .suggest{background:#FFF8EA;border:1px solid #EBCB8B;border-radius:8px;padding:10px 14px;font-size:13.5px;line-height:1.7;margin-bottom:12px;}
   .chips label.grp{border-color:var(--amber);} .chips label.grp.on{background:#FFF3DC;}
   .status{font-size:12.5px;font-family:'IBM Plex Mono',monospace;color:var(--muted);margin-top:12px;white-space:pre-wrap;}
@@ -97,6 +137,10 @@
   .cmp td,.cmp th{text-align:right;} .cmp td:first-child,.cmp th:first-child{text-align:left;} .cmp th{cursor:default;} .cmp th:hover{background:#1F4E79;}
   .up{color:var(--success);font-weight:700;} .dn{color:var(--danger);font-weight:700;}
   .lst td,.lst th{text-align:left;white-space:normal;} .lst th{cursor:default;} .lst th:hover{background:#1F4E79;}
+  #filters.compact .bar,#filters.compact #projChips{display:none;}
+  #filters.compact{padding:10px 14px;} .fsum{display:none;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;} #filters.compact .fsum{display:flex;}
+  .fsum .tg{background:#EAF1F8;border-radius:20px;padding:3px 10px;font-weight:600;color:var(--blueprint);} .fsum button{margin-left:auto;}
+  #filters.compact .status{margin-top:4px;font-size:12px;}
   @media print{.ops-topbar,.no-print,.tabs,#filters,#memPanel,#kpis{display:none !important;} body{background:#fff;} .wrap{padding:0;max-width:none;} .rpt{border:none;padding:0;}}
 </style>
 </head>
@@ -104,7 +148,6 @@
 <div class="ops-topbar"><a href="/">← HQSoft Ops Console</a><span class="crumb">/ báo cáo / báo cáo effort</span></div>
 <div class="wrap">
   <h1 class="no-print">Báo Cáo Effort</h1>
-  <p class="sub no-print">Đánh giá effort của từng thành viên theo <b>ticket (ERP) tạo trong khoảng ngày</b> (Opening On) và task (SynergyHub): <b>Nhóm CS</b> được tính <b>toàn bộ ticket của dự án mình làm owner</b> (kể cả ticket đã assign cho DEC); <b>Nhóm DEC</b> được tính ticket mình được assign xử lý (người đang + từng được giao). Lọc theo <b>Nhóm CS</b> (owner các dự án) và <b>Nhóm DEC</b> (thành viên User Group <i>Team DEV- CS2</i>); xem ở các tab: so sánh, đánh giá từng thành viên, báo cáo chi tiết cho manager, tồn đọng theo người xử lý.</p>
 
   <div class="panel no-print" id="filters">
     <div class="bar">
@@ -115,6 +158,7 @@
       <button type="button" class="primary" id="btnLoad">⇩ Lấy dữ liệu &amp; tính effort</button>
     </div>
     <div class="chips" id="projChips"></div>
+    <div class="fsum" id="fSum"></div>
     <div class="status" id="status"></div>
   </div>
 
@@ -135,7 +179,9 @@
 
     <!-- TAB 1 -->
     <div id="tab-cmp">
-      <div class="panel" id="chartPanel">
+      <div id="leadPanel"></div>
+      <details class="panel" id="chartWrap"><summary class="sum2">📊 Biểu đồ chi tiết (khối lượng, khả năng xử lý, mức ưu tiên, xu hướng tuần)</summary>
+      <div id="chartPanel" style="margin-top:10px">
         <div class="charts">
           <div class="cbox"><h3>Effort được assign — số lượng ticket + task</h3><div style="position:relative" id="wrap1"><canvas id="c1"></canvas></div></div>
           <div class="cbox"><h3>Khả năng xử lý — đã xử lý / chưa xử lý (ticket + task)</h3><div style="position:relative" id="wrap4"><canvas id="c4"></canvas></div></div>
@@ -143,6 +189,7 @@
           <div class="cbox"><h3>Xu hướng theo tuần <select id="trendMember"></select></h3><div style="position:relative;height:300px"><canvas id="c3"></canvas></div></div>
         </div>
       </div>
+      </details>
       <div class="panel">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
           <h2 style="margin:0">Bảng so sánh effort giữa các thành viên</h2>
@@ -155,12 +202,13 @@
 
     <!-- TAB 2 -->
     <div id="tab-cards" style="display:none">
-      <div class="sorter">Sắp xếp: <select id="cardSort"><option value="total">Khối lượng được assign</option><option value="rate">% xử lý chung</option><option value="processed">Số đã xử lý</option><option value="name">Tên</option></select></div>
+      <div class="sorter">Sắp xếp: <select id="cardSort"><option value="total">Khối lượng được assign</option><option value="pending">Còn tồn nhiều nhất</option><option value="rate">% xử lý chung</option><option value="processed">Số đã xử lý</option><option value="name">Tên</option></select></div>
       <div class="cards" id="cardGrid"></div>
     </div>
 
     <!-- TAB 3 -->
     <div id="tab-detail" style="display:none">
+      <div class="panel" id="grpBox"></div>
       <div class="panel no-print">
         <div class="bar">
           <label class="field">Thành viên <select id="detailMember" style="min-width:260px"></select></label>
@@ -171,6 +219,7 @@
     </div>
 
     <!-- TAB 4 -->
+    <div id="slideMask" class="smask"><div class="sbar no-print"><button type="button" id="slidePng" class="primary">⬇ Tải ảnh PNG</button><button type="button" id="slideFull">⛶ Toàn màn hình</button><button type="button" id="slideClose">✕ Đóng</button></div><div class="sframe"><div id="slide" class="slide"></div></div></div>
     <div id="tab-backlog" style="display:none">
       <div class="panel no-print">
         <div class="bar">
@@ -182,7 +231,8 @@
       </div>
       <div class="kpis" id="blKpis"></div>
       <div id="blSuggest"></div>
-      <div class="panel"><div class="cbox"><h3>Điểm tải theo thành viên (theo mức ưu tiên)</h3><div style="position:relative" id="wrapBl"><canvas id="cBl"></canvas></div></div></div>
+      <div class="panel"><div class="wb-head"><h3 style="margin:0">Tải công việc theo thành viên</h3><span class="hint">Thanh = điểm tải (Critical/Urgent ×3 · High ×2 · Medium ×1 · Low ×0,5 · task ×1; quá hạn ×1,5) · vạch đen = trung bình nhóm</span></div><div class="wb" id="blBoard"></div><div class="wb-leg" id="blLegend"></div></div>
+      <div class="panel" id="blPlanBox"><h3 style="margin:0 0 8px">🔁 Gợi ý chia lại effort</h3><div id="blPlan"></div></div>
       <div class="panel"><div style="overflow-x:auto"><table id="blTbl"></table></div></div>
     </div>
   </div>
@@ -249,6 +299,7 @@ async function load(){
     renderAll();
     const d = data.diagnostics||{};
     const hid = data.members.filter(m=>!isSup(m) && !isHdl(m) && m.total>0).length;
+    compactFilters(true);
     setStatus('ok', (hid ? `(${hid} người ngoài Nhóm CS/DEC bị ẩn — xem cảnh báo bên dưới) ` : '') + `Xong — ${data.totals.members} thành viên, ${data.totals.ticketAssigns} lượt ticket (${data.totals.distinctTickets} ticket) và ${data.totals.taskAssigns} lượt task`+(sources.includes('ticket') && data.mode==='assigned' ? ` · ${d.todos||0} lượt giao việc trong khoảng ngày` : ''));
   }catch(err){ console.error(err); setStatus('err','Lỗi: '+err.message); }
   finally{ $('btnLoad').disabled = false; }
@@ -287,10 +338,76 @@ function renderAll(){
 function renderTab(){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.dataset.tab===tab));
   ['cmp','cards','detail','backlog'].forEach(k=>$('tab-'+k).style.display = k===tab ? '' : 'none');
-  if(tab==='cmp'){ renderTable(); renderCharts(); } else if(tab==='cards') renderCards(); else if(tab==='backlog') loadBacklog(); else renderDetail();
+  if(tab==='cmp'){ renderLead(); renderTable(); if($('chartWrap').open) renderCharts(); } else if(tab==='cards') renderCards(); else if(tab==='backlog') loadBacklog(); else renderDetail();
 }
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{ tab = t.dataset.tab; if(data) renderTab(); });
 const openDetail = key => { detailKey = key; tab = 'detail'; renderTab(); window.scrollTo({top:0,behavior:'smooth'}); };
+
+/* ---------- Góc nhìn leader CS: thống kê nhóm, ma trận effort, insight ---------- */
+const r1e = x => Math.round(x*10)/10;
+function grpStats(list){
+  const w = list.filter(m=>m.total>0); const sum = f => list.reduce((s,m)=>s+f(m),0);
+  const hn = sum(m=>m.handling.n);
+  return { n: list.length, active: w.length, total: sum(m=>m.total), processed: sum(m=>m.processed), rate: pc(sum(m=>m.processed), sum(m=>m.total)),
+    open: sum(m=>m.tickets.open) + sum(m=>m.tasks.total - m.tasks.done), openP1: list.reduce((s,m)=>s+openByPrio(m).p1,0),
+    avgHours: hn ? Math.round(sum(m=>m.handling.minutes)/hn/6)/10 : null, perHead: w.length ? r1e(sum(m=>m.total)/w.length) : 0 };
+}
+/* góc phần tư: khối lượng (so TB) × % xử lý (so TB) */
+const QUAD = { q1:'Trụ cột — tải cao, xử lý tốt', q2:'Cần hỗ trợ — tải cao, tồn nhiều', q3:'Có thể nhận thêm — tải thấp, xử lý tốt', q4:'Cần kèm cặp — tải thấp, xử lý chậm', q0:'Chưa có việc trong kỳ' };
+function quadOf(m, avg){ if(!m.total) return 'q0'; const hiLoad = m.total >= avg.total; const good = m.rate == null || avg.rate == null || m.rate >= avg.rate; return hiLoad ? (good?'q1':'q2') : (good?'q3':'q4'); }
+function quadSvg(list, avg, W, H){
+  W = W || 560; H = H || 330; const pad = { l:44, r:14, t:14, b:34 };
+  const w = list.filter(m=>m.total>0); const maxT = Math.max(1, ...w.map(m=>m.total)) * 1.12;
+  const X = v => pad.l + v/maxT*(W-pad.l-pad.r); const Y = v => pad.t + (1 - v/100)*(H-pad.t-pad.b);
+  const ax = X(avg.total), ay = Y(avg.rate == null ? 50 : avg.rate);
+  const col = { q1:'#3F7D58', q2:'#B23A48', q3:'#2E6F95', q4:'#E8A33D' };
+  let out = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="font-family:Arial,sans-serif;max-height:'+H+'px">'
+    + '<rect x="'+ax+'" y="'+pad.t+'" width="'+(W-pad.r-ax)+'" height="'+(ay-pad.t)+'" fill="#EAF5EE"/><rect x="'+ax+'" y="'+ay+'" width="'+(W-pad.r-ax)+'" height="'+(H-pad.b-ay)+'" fill="#FBE9EB"/>'
+    + '<rect x="'+pad.l+'" y="'+pad.t+'" width="'+(ax-pad.l)+'" height="'+(ay-pad.t)+'" fill="#EAF1F8"/><rect x="'+pad.l+'" y="'+ay+'" width="'+(ax-pad.l)+'" height="'+(H-pad.b-ay)+'" fill="#FFF6E5"/>'
+    + '<text x="'+(W-pad.r-6)+'" y="'+(pad.t+14)+'" font-size="11" fill="#2C5E43" text-anchor="end" font-weight="700">TRỤ CỘT</text><text x="'+(W-pad.r-6)+'" y="'+(H-pad.b-6)+'" font-size="11" fill="#8B2A36" text-anchor="end" font-weight="700">CẦN HỖ TRỢ</text>'
+    + '<text x="'+(pad.l+6)+'" y="'+(pad.t+14)+'" font-size="11" fill="#1F4E79" font-weight="700">CÓ THỂ NHẬN THÊM</text><text x="'+(pad.l+6)+'" y="'+(H-pad.b-6)+'" font-size="11" fill="#8A5A0B" font-weight="700">CẦN KÈM CẶP</text>'
+    + '<line x1="'+ax+'" x2="'+ax+'" y1="'+pad.t+'" y2="'+(H-pad.b)+'" stroke="#12233D" stroke-dasharray="4 3"/><line x1="'+pad.l+'" x2="'+(W-pad.r)+'" y1="'+ay+'" y2="'+ay+'" stroke="#12233D" stroke-dasharray="4 3"/>'
+    + [0,25,50,75,100].map(v=>'<text x="'+(pad.l-6)+'" y="'+(Y(v)+4)+'" font-size="10" fill="#5B7089" text-anchor="end">'+v+'%</text>').join('')
+    + '<text x="'+((W+pad.l)/2)+'" y="'+(H-6)+'" font-size="11" fill="#5B7089" text-anchor="middle">Khối lượng được assign (ticket + task) → · đường đứt = trung bình nhóm</text>'
+    + '<text x="12" y="'+((H)/2)+'" font-size="11" fill="#5B7089" text-anchor="middle" transform="rotate(-90 12 '+(H/2)+')">% xử lý →</text>';
+  const placed = [];
+  w.forEach(m=>{ const q = quadOf(m, avg); const x = X(m.total), y = Y(m.rate == null ? 0 : m.rate); const rr = 6 + Math.min(10, openByPrio(m).p1*3);
+    let ly = y + 4; while (placed.some(p=>Math.abs(p.x - x) < 70 && Math.abs(p.y - ly) < 13)) ly += 13; placed.push({ x, y: ly });
+    out += '<circle cx="'+x+'" cy="'+y+'" r="'+rr+'" fill="'+col[q]+'" fill-opacity=".85" stroke="#fff" stroke-width="1.5"><title>'+esc(label(m))+': '+m.total+' lượt · '+(m.rate==null?'—':m.rate+'%')+' xử lý</title></circle>'
+      + '<text x="'+(x+rr+3)+'" y="'+ly+'" font-size="11.5" font-weight="700" fill="#12233D">'+esc(label(m))+'</text>'; });
+  return out + '</svg>';
+}
+function leaderInsights(list, avg){
+  const w = list.filter(m=>m.total>0); const out = [];
+  if(!w.length) return [{ c:'', t:'Chưa có dữ liệu trong kỳ.' }];
+  const byLoad = w.slice().sort((a,b)=>b.total-a.total); const top = byLoad[0];
+  const share = Math.round(top.total / Math.max(1, w.reduce((s,m)=>s+m.total,0)) * 100);
+  if(w.length > 2 && share >= 35) out.push({ c:'r', t:'<b>'+esc(label(top))+'</b> đang gánh <b>'+share+'%</b> khối lượng của nhóm ('+top.total+' lượt, TB '+r1e(avg.total)+') — rủi ro dồn việc vào 1 người, nên phân bổ lại.' });
+  const support = w.filter(m=>quadOf(m, avg)==='q2'); if(support.length) out.push({ c:'r', t:'Cần hỗ trợ: '+support.map(m=>'<b>'+esc(label(m))+'</b> ('+m.total+' lượt, xử lý '+(m.rate==null?'—':m.rate+'%')+', còn '+m.pending+')').join(', ')+' — tải cao nhưng tồn nhiều.' });
+  const free = list.filter(m=>['q3','q0'].includes(quadOf(m, avg))); if(free.length) out.push({ c:'g', t:'Có thể nhận thêm việc: '+free.map(m=>'<b>'+esc(label(m))+'</b> ('+m.total+' lượt)').join(', ')+'.' });
+  const coach = w.filter(m=>quadOf(m, avg)==='q4'); if(coach.length) out.push({ c:'y', t:'Cần kèm cặp: '+coach.map(m=>'<b>'+esc(label(m))+'</b> (xử lý '+(m.rate==null?'—':m.rate+'%')+')').join(', ')+' — tải thấp nhưng % xử lý dưới trung bình.' });
+  const p1 = w.filter(m=>openByPrio(m).p1>0); if(p1.length) out.push({ c:'r', t:'Ticket Critical/Urgent còn mở: '+p1.map(m=>'<b>'+esc(label(m))+'</b> '+openByPrio(m).p1).join(', ')+' — theo dõi sát.' });
+  const slow = w.filter(m=>m.avgHours!=null && avg.avgHours!=null && m.avgHours > avg.avgHours*1.5 && m.handling.n>=3); if(slow.length) out.push({ c:'y', t:'Xử lý chậm hơn TB nhóm (TB '+avg.avgHours+' giờ): '+slow.map(m=>'<b>'+esc(label(m))+'</b> '+m.avgHours+' giờ').join(', ')+'.' });
+  const best = w.filter(m=>m.rate!=null && m.rate>=80 && m.total>=avg.total); if(best.length) out.push({ c:'g', t:'Làm tốt: '+best.map(m=>'<b>'+esc(label(m))+'</b> ('+m.rate+'% · '+m.total+' lượt)').join(', ')+'.' });
+  return out.length ? out : [{ c:'g', t:'Khối lượng và tỷ lệ xử lý tương đối đều giữa các thành viên.' }];
+}
+function groupCardsHtml(list){
+  const g = (title, cls, arr) => { const st = grpStats(arr); return '<div class="gcard '+cls+'"><h3>'+title+' <span class="hint">· '+st.n+' người ('+st.active+' có việc)</span></h3><div class="row">'
+    + '<div><div class="l">Được assign</div><div class="v">'+st.total+'</div><div class="hint">'+st.perHead+' / người</div></div>'
+    + '<div><div class="l">% xử lý</div><div class="v" style="color:'+(st.rate==null?'inherit':st.rate>=80?'#3F7D58':st.rate>=60?'#2E6F95':'#B23A48')+'">'+(st.rate==null?'—':st.rate+'%')+'</div><div class="hint">'+st.processed+' đã xử lý</div></div>'
+    + '<div><div class="l">Còn tồn</div><div class="v">'+st.open+'</div><div class="hint">ticket + task</div></div>'
+    + '<div><div class="l">Critical/Urgent mở</div><div class="v" style="color:'+(st.openP1?'#B23A48':'inherit')+'">'+st.openP1+'</div><div class="hint">cần ưu tiên</div></div>'
+    + '<div><div class="l">TB xử lý</div><div class="v">'+(st.avgHours==null?'—':st.avgHours)+'</div><div class="hint">giờ / ticket</div></div></div></div>'; };
+  const cs = list.filter(isSup), dec = list.filter(isHdl);
+  return '<div class="gsum">'+(grpSel.support ? g('Nhóm CS — owner dự án', '', cs) : '')+(grpSel.handler ? g('Nhóm DEC — người xử lý', 'dec', dec) : '')+'</div>';
+}
+function renderLead(){
+  const list = sel(); const avg = teamAvg(list);
+  if(!list.length){ $('leadPanel').innerHTML = ''; return; }
+  $('leadPanel').innerHTML = '<div class="panel"><h2 style="margin:0 0 10px">👀 Góc nhìn leader CS</h2>'+groupCardsHtml(list)
+    + '<div class="lead2"><div class="cbox"><h3>Ma trận effort — khối lượng × % xử lý <span class="hint" style="font-weight:400">(chấm to = có ticket Critical/Urgent còn mở)</span></h3>'+quadSvg(list, avg)+'</div>'
+    + '<div class="cbox"><h3>Điểm cần chú ý</h3><ul class="ins">'+leaderInsights(list, avg).map(x=>'<li class="'+x.c+'">'+x.t+'</li>').join('')+'</ul></div></div></div>';
+}
 
 /* ---------- TAB 1: bảng + biểu đồ so sánh ---------- */
 const cols = [['name','Thành viên',m=>label(m)],
@@ -339,6 +456,7 @@ function renderCharts(){
     options:{ responsive:true, maintainAspectRatio:false, animation:false, plugins:{ legend:{ position:'bottom' } }, scales:{ x:{ stacked:true }, y:{ stacked:true, beginAtZero:true, ticks:{ precision:0 } } } } });
 }
 $('trendMember').onchange = renderCharts;
+$('chartWrap').addEventListener('toggle', () => { if($('chartWrap').open && data) renderCharts(); });
 
 /* ---------- TAB 2: thẻ đánh giá từng thành viên ---------- */
 function donutSvg(rate, size){
@@ -350,17 +468,36 @@ function sparkSvg(m){
   const vals = data.weeks.map(w=>m.weekly[w].tickets+m.weekly[w].tasks); const mx = Math.max(1,...vals); const bw = 100/Math.max(1,vals.length);
   return `<svg width="100%" height="38" viewBox="0 0 100 38" preserveAspectRatio="none">${vals.map((v,i)=>`<rect x="${i*bw+bw*0.15}" y="${36-(v/mx)*34}" width="${bw*0.7}" height="${Math.max(1,(v/mx)*34)}" rx="1" fill="#1F4E79"><title>Tuần ${fmtD(data.weeks[i]).slice(0,5)}: ${v}</title></rect>`).join('')}</svg>`;
 }
+function memberPoints(m, avg){
+  const P = []; const op = openByPrio(m);
+  if(!m.total) return [{ c:'g', t:'Chưa được giao việc trong kỳ — còn năng lực nhận thêm.' }];
+  if(avg.n>1 && m.total >= avg.total*1.3) P.push({ c:'r', t:'Khối lượng cao: '+m.total+' lượt (+'+Math.round((m.total-avg.total)/Math.max(1,avg.total)*100)+'% so TB)' });
+  if(avg.n>1 && m.total <= avg.total*0.6) P.push({ c:'g', t:'Khối lượng thấp: '+m.total+' lượt — có thể nhận thêm' });
+  if(m.rate!=null && avg.rate!=null && m.rate < avg.rate - 10) P.push({ c:'r', t:'% xử lý '+m.rate+'% thấp hơn TB '+avg.rate+'%' });
+  if(m.rate!=null && m.rate >= 80) P.push({ c:'g', t:'Xử lý tốt: '+m.rate+'%' });
+  if(op.p1) P.push({ c:'r', t:op.p1+' ticket Critical/Urgent chưa xử lý' });
+  if(m.avgHours!=null && avg.avgHours!=null && m.avgHours > avg.avgHours*1.5 && m.handling.n>=3) P.push({ c:'r', t:'Xử lý chậm: TB '+m.avgHours+' giờ (nhóm '+avg.avgHours+')' });
+  if(m.pending >= 5) P.push({ c:'r', t:'Còn tồn '+m.pending+' việc' });
+  return P.length ? P : [{ c:'', t:'Khối lượng và tốc độ xử lý ở mức trung bình nhóm' }];
+}
 function renderCards(){
-  const k = $('cardSort').value; const list = sel().slice().sort((a,b)=> (k==='name' ? label(a).localeCompare(label(b),'vi') : (k==='rate' ? ((b.rate==null?-1:b.rate)-(a.rate==null?-1:a.rate)) : (b[k]-a[k]))) || b.total-a.total);
+  const k = $('cardSort').value; const all = sel(); const avg = teamAvg(all);
+  const list = all.slice().sort((a,b)=> (k==='name' ? label(a).localeCompare(label(b),'vi') : (k==='rate' ? ((b.rate==null?-1:b.rate)-(a.rate==null?-1:a.rate)) : (b[k]-a[k]))) || b.total-a.total);
   if(!list.length){ $('cardGrid').innerHTML = '<div class="empty" style="grid-column:1/-1">Không có thành viên nào được chọn / không có dữ liệu trong khoảng ngày.</div>'; return; }
+  const dlt = (v, a, unit, hb) => { if(v==null || a==null) return ''; const d = r1e(v-a); if(!d) return '<div class="d">= TB</div>'; return '<div class="d '+((d>0)===hb?'up':'dn')+'">'+(d>0?'▲ +':'▼ ')+d+unit+' so TB</div>'; };
   $('cardGrid').innerHTML = list.map(m=>{
-    const tot = m.tickets.total || 1;
-    return `<div class="mcard"><div class="hd"><div><div class="nm">${esc(label(m))}</div><div>${groupTags(m)}</div></div><span class="g ${gcls(m.grade)}">${esc(m.grade)}</span></div>
-      <div class="mid">${donutSvg(m.rate)}<div class="ks">Được assign: <b>${m.total}</b> <small>(${m.tickets.total} ticket + ${m.tasks.total} task)</small><br>Đã xử lý: <b style="color:#3F7D58">${m.processed}</b> · Chưa xử lý: <b>${m.pending}</b><br>TB xử lý: <b>${m.avgHours==null?'—':m.avgHours+' giờ'}</b> · Task xong: <b>${m.taskRate==null?'—':m.taskRate+'%'}</b></div></div>
+    const q = quadOf(m, avg); const tot = m.tickets.total || 1;
+    return `<div class="mcard"><div class="hd"><div><div class="nm">${esc(label(m))}</div><div>${groupTags(m)} <span class="qtag ${q}">${esc(QUAD[q])}</span></div></div><span class="g ${gcls(m.grade)}">${esc(m.grade)}</span></div>
+      <div class="mid">${donutSvg(m.rate, 78)}<div class="dl" style="flex:1">
+        <div><div class="l">Được assign</div><div class="v">${m.total}</div>${dlt(m.total, avg.n>1?r1e(avg.total):null, '', true)}</div>
+        <div><div class="l">Đã xử lý</div><div class="v" style="color:#3F7D58">${m.processed}</div><div class="d">${m.tickets.total} ticket · ${m.tasks.total} task</div></div>
+        <div><div class="l">Còn tồn</div><div class="v" style="color:${m.pending?'#B23A48':'inherit'}">${m.pending}</div><div class="d">${openByPrio(m).p1 ? openByPrio(m).p1+' Critical/Urgent' : ''}</div></div>
+        <div><div class="l">TB xử lý</div><div class="v">${m.avgHours==null?'—':m.avgHours+'h'}</div>${dlt(m.avgHours, avg.avgHours, 'h', false)}</div></div></div>
+      <ul class="pts">${memberPoints(m, avg).map(x=>'<li class="'+x.c+'">'+x.t+'</li>').join('')}</ul>
       <div><div class="sbar" title="Ticket theo mức ưu tiên">${m.tickets.total ? PRIO.map(([key,lab,col])=>m.tickets[key]?`<i style="width:${m.tickets[key]/tot*100}%;background:${col}" title="${lab}: ${m.tickets[key]}"></i>`:'').join('') : ''}</div>
         <div class="leg">${PRIO.map(([key,lab,col])=>`<span style="--c:${col}">${lab} ${m.tickets[key]}</span>`).join('')}</div></div>
-      <div><div class="hint" style="margin-bottom:2px">Xu hướng theo tuần (ticket + task được assign)</div>${sparkSvg(m)}</div>
-      <div style="text-align:right"><button type="button" class="primary sm" data-d="${esc(m.key)}">Chi tiết →</button></div></div>`;
+      <div><div class="hint" style="margin-bottom:2px">Xu hướng theo tuần</div>${sparkSvg(m)}</div>
+      <div style="text-align:right"><button type="button" class="primary sm" data-d="${esc(m.key)}">Báo cáo chi tiết →</button></div></div>`;
   }).join('');
   $('cardGrid').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>openDetail(b.dataset.d));
 }
@@ -397,7 +534,46 @@ function commentFor(m, avg, rk){
   return L.join('\n');
 }
 const dChart = {};
+function renderGroupBox(){
+  const list = sel(); const avg = teamAvg(list);
+  if(!list.length){ $('grpBox').innerHTML = ''; return; }
+  const rows = (arr) => arr.slice().sort((a,b)=>b.total-a.total).map(m=>{ const q = quadOf(m, avg); const op = openByPrio(m);
+    return '<tr><td><b>'+esc(label(m))+'</b></td><td class="n">'+m.total+'</td><td class="n">'+m.processed+'</td><td class="n">'+(m.rate==null?'—':m.rate+'%')+'<span class="pbar"><i style="width:'+Math.min(100,m.rate||0)+'%"></i></span></td><td class="n">'+m.pending+'</td><td class="n'+(op.p1?' dn':'')+'">'+op.p1+'</td><td class="n">'+(m.avgHours==null?'—':m.avgHours)+'</td><td><span class="qtag '+q+'">'+esc(QUAD[q].split(' — ')[0])+'</span></td><td><span class="g '+gcls(m.grade)+'">'+esc(m.grade)+'</span></td></tr>'; }).join('');
+  const head = '<tr><th>Thành viên</th><th>Được assign</th><th>Đã xử lý</th><th>% xử lý</th><th>Còn tồn</th><th>Critical/Urgent mở</th><th>TB xử lý (giờ)</th><th>Vai trò trong nhóm</th><th>Đánh giá</th></tr>';
+  const cs = list.filter(isSup), dec = list.filter(isHdl);
+  $('grpBox').innerHTML = '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h2 style="margin:0">📋 Tổng quan effort theo nhóm</h2><span class="hint">Kỳ '+fmtD(data.from)+' → '+fmtD(data.to)+'</span><button type="button" class="primary sm" id="slideBtn" style="margin-left:auto">🖥 Slide manager</button></div>'
+    + groupCardsHtml(list)
+    + '<div class="lead2"><div><table class="cmp">'+(grpSel.support && cs.length ? '<tr><th colspan="9" style="background:#0F2B66;text-align:left">Nhóm CS — owner dự án</th></tr>'+head+rows(cs) : '')+(grpSel.handler && dec.length ? '<tr><th colspan="9" style="background:#3E2E66;text-align:left">Nhóm DEC — người xử lý</th></tr>'+head+rows(dec) : '')+'</table></div>'
+    + '<div class="cbox"><h3>Insight cho manager</h3><ul class="ins">'+leaderInsights(list, avg).map(x=>'<li class="'+x.c+'">'+x.t+'</li>').join('')+'</ul></div></div>';
+  $('slideBtn').onclick = openSlide;
+}
+function slideHtml(){
+  const list = sel(); const avg = teamAvg(list); const cs = list.filter(isSup), dec = list.filter(isHdl);
+  const gcol = g => g==='Tốt'?'#2E7D4F':g==='Khá'?'#2E6DB8':g==='Trung bình'?'#D69E2E':g==='Cần cải thiện'?'#C0392B':'#8FA6B3';
+  const rows = arr => arr.slice().sort((a,b)=>b.total-a.total).slice(0, 7).map(m=>'<tr><td><b>'+esc(label(m))+'</b></td><td>'+m.total+'</td><td>'+(m.rate==null?'—':m.rate+'%')+'</td><td>'+m.pending+'</td><td>'+openByPrio(m).p1+'</td><td>'+(m.avgHours==null?'—':m.avgHours)+'</td><td style="background:'+gcol(m.grade)+' !important;color:#fff;font-weight:700">'+esc(m.grade)+'</td></tr>').join('');
+  const st = arr => { const x = grpStats(arr); return x.total+' lượt · xử lý '+(x.rate==null?'—':x.rate+'%')+' · còn tồn '+x.open; };
+  return '<div class="sl-bar"></div><div class="sl-num">Effort team · '+fmtD(data.from)+' – '+fmtD(data.to)+'</div><div class="sl-title">Effort Nhóm CS &amp; DEC</div>'
+    + '<div class="sl-brand">HQSOFT<small>Distribution &amp; Retail Solution Expert</small></div>'
+    + '<div class="sl-wrap"><div class="blk"><div class="h">Effort từng thành viên</div><div class="c"><table class="sl"><tr><th>Thành viên</th><th>Assign</th><th>% xử lý</th><th>Còn tồn</th><th>Crit/Urg mở</th><th>TB giờ</th><th>Đánh giá</th></tr>'
+    + (grpSel.support && cs.length ? '<tr class="gh"><td colspan="7">Nhóm CS — '+st(cs)+'</td></tr>'+rows(cs) : '') + (grpSel.handler && dec.length ? '<tr class="gh"><td colspan="7">Nhóm DEC — '+st(dec)+'</td></tr>'+rows(dec) : '')
+    + '</table></div></div><div class="blk"><div class="h">Ma trận effort &amp; insight</div><div class="c">'+quadSvg(list, avg, 480, 250)
+    + '<ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px;line-height:1.45">'+leaderInsights(list, avg).slice(0, 3).map(x=>'<li>'+x.t+'</li>').join('')+'</ul></div></div></div>'
+    + '<div class="sf">Nguồn: ticket ERP (theo ngày mở) + task SynergyHub · % xử lý = (ticket Closed + task xong) ÷ được assign</div>';
+}
+function fitSlide(){ const f = document.querySelector('.sframe'); $('slide').style.transform = 'scale(' + (f.clientWidth / 1280) + ')'; }
+function openSlide(){ if(!data) return; $('slide').innerHTML = slideHtml(); $('slideMask').classList.add('on'); fitSlide(); }
+$('slideClose').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); $('slideMask').classList.remove('on'); };
+$('slideFull').onclick = () => { const el = $('slideMask'); (el.requestFullscreen ? el.requestFullscreen() : Promise.resolve()).then(() => setTimeout(fitSlide, 200)); };
+document.addEventListener('fullscreenchange', () => setTimeout(fitSlide, 150));
+window.addEventListener('resize', () => { if ($('slideMask').classList.contains('on')) fitSlide(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('slideMask').classList.contains('on') && !document.fullscreenElement) $('slideMask').classList.remove('on'); });
+$('slidePng').onclick = async () => {
+  const el = $('slide'); const tr = el.style.transform; el.style.transform = 'none';
+  try { const c = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', width: 1280, height: 720 }); const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'Effort_team_'+data.from+'_'+data.to+'.png'; a.click(); }
+  finally { el.style.transform = tr; }
+};
 function renderDetail(){
+  renderGroupBox();
   const list = sel();
   const sorted = list.slice().sort((a,b)=>b.total-a.total);
   $('detailMember').innerHTML = sorted.map(m=>'<option value="'+esc(m.key)+'">'+esc(label(m))+' — '+m.total+' lượt'+(m.rate==null?'':' · '+m.rate+'%')+'</option>').join('');
@@ -516,6 +692,18 @@ const WT = 1; // trọng số 1 task SynergyHub (trễ hạn ×1,5)
 const W = { p1:3, high:2, medium:1, low:0.5 };
 const nowVN = () => new Date(Date.now()+7*3600*1000).toISOString().slice(0,16).replace('T',' ');
 const pName = c => (projects.find(p=>p.code===c)||{}).name || c;
+/* Sau khi lấy dữ liệu: thu gọn bộ lọc thành 1 dòng tóm tắt, bấm "Đổi bộ lọc" để mở lại */
+function compactFilters(on){
+  const f = $('filters'); if (!f) return;
+  if (!on) { f.classList.remove('compact'); return; }
+  const dd = v => v ? v.split('-').reverse().join('/') : '';
+  const names = [...pSel].map(pName);
+  const src = [$('chkTicket').checked && 'Ticket ERP', $('chkTask').checked && 'Task SynergyHub'].filter(Boolean).join(' + ');
+  $('fSum').innerHTML = '<span class="tg">📅 '+dd($('fFrom').value)+' → '+dd($('fTo').value)+'</span><span class="tg" title="'+esc(names.join(', '))+'">📁 '+(names.length > 4 ? names.length+' dự án' : esc(names.join(', ')))+'</span><span class="tg">'+esc(src)+'</span>'
+    + '<button type="button" class="ghost" id="fEdit">✎ Đổi bộ lọc</button>';
+  f.classList.add('compact');
+  $('fEdit').onclick = () => compactFilters(false);
+}
 const r1 = x => Math.round(x*10)/10;
 function renderBlStatus(){
   $('blStatus').innerHTML = '<span class="t">Trạng thái:</span>'+BL_STATUSES.map(s=>'<label class="'+(BL.statuses.has(s)?'on':'')+'"><input type="checkbox" data-s="'+s+'"'+(BL.statuses.has(s)?' checked':'')+'> '+s+'</label>').join('');
@@ -609,16 +797,44 @@ function renderBacklog(){
     +`<div class="kpi k2"><div class="l">Đã quá hạn SLA</div><div class="v">${od}</div><div class="d">${all.size ? Math.round(od/all.size*100) : 0}% số ticket tồn</div></div>`
     +`<div class="kpi k3"><div class="l">Nhóm DEC</div><div class="v">${people.length}</div><div class="d">TB ${avgCount} ticket${BL.withTasks ? ' + '+avgTask+' task' : ''} · ${avgScore} điểm/người</div></div>`
     +`<div class="kpi k4"><div class="l">Chưa giao cho ai</div><div class="v">${un}</div><div class="d">cần assign người xử lý</div></div>`;
-  // gợi ý chia lại: người quá tải → người có thể nhận thêm
-  const hi = people.filter(m=>m.level==='hi'), lo = people.filter(m=>m.level==='lo').sort((a,b)=>a.score-b.score);
-  $('blSuggest').innerHTML = hi.length ? '<div class="suggest"><b>Gợi ý cân bằng tải</b> (trung bình '+avgCount+' ticket/người):<br>'
-    + hi.map(m=>{ const n = Math.max(1, Math.round(m.count-avgCount)); return '• <b>'+esc(blName(m))+'</b> đang tồn '+m.count+' ticket'+tTxt(m)+' ('+m.pct+'% tải TB) — nên chuyển khoảng <b>'+n+' ticket</b>'+(lo.length ? ' sang '+lo.slice(0,3).map(x=>'<b>'+esc(blName(x))+'</b> ('+x.count+tTxt(x)+')').join(', ') : '')+'.'; }).join('<br>')
-    + (un ? '<br>• Có <b>'+un+' ticket chưa giao</b> — ưu tiên giao cho '+(lo.length ? lo.slice(0,3).map(x=>'<b>'+esc(blName(x))+'</b>').join(', ') : 'người có điểm tải thấp')+'.' : '') + '</div>'
-    : (un ? '<div class="suggest">Tải đang khá đều. Có <b>'+un+' ticket chưa giao</b> cần assign.</div>' : '');
-  // biểu đồ
-  const cl = list.filter(m=>m.key); $('wrapBl').style.height = Math.max(220, cl.length*30+90)+'px';
-  destroy('cBl'); charts.cBl = new Chart($('cBl'), { type:'bar', data:{ labels:cl.map(m=>blName(m)+' — '+m.count+(m.tcount?'+'+m.tcount:'')), datasets: PRIO.map(([k,lab,col])=>({ label:lab, data:cl.map(m=>r1(m.items.filter(i=>i.g===k).reduce((s,i)=>s+i.w,0))), backgroundColor:col })).concat(BL.withTasks ? [{ label:'Task SynergyHub', data:cl.map(m=>r1(m.tasks.reduce((s,i)=>s+i.w,0))), backgroundColor:'#7A5BA6' }] : []) },
-    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, animation:false, plugins:{ legend:{ position:'bottom' }, tooltip:{ mode:'index', intersect:false, callbacks:{ footer: items => { const m = cl[items[0].dataIndex]; return 'Điểm tải: '+m.score+' · '+m.count+' ticket · quá SLA '+m.overdue+(m.tcount ? ' · '+m.tcount+' task (trễ hạn '+m.tOverdue+')' : ''); } } } }, scales:{ x:{ stacked:true, beginAtZero:true }, y:{ stacked:true } } } });
+  // ---- bảng tải trực quan từng thành viên ----
+  const PCOL = Object.fromEntries(PRIO.map(([k,,col])=>[k,col]));
+  const people2 = list.filter(m=>m.key).sort((a,b)=>b.score-a.score);
+  const unM = list.find(m=>!m.key);
+  const maxS = Math.max(1, avgScore * 1.6, ...people2.map(m=>m.score), unM ? unM.score : 0);
+  const ini = n => String(n||'?').trim().slice(0,1).toUpperCase();
+  const segs = m => PRIO.map(([k])=>{ const w = m.items.filter(i=>i.g===k).reduce((s,i)=>s+i.w,0); return w ? '<i style="width:'+(w/maxS*100)+'%;background:'+PCOL[k]+'" title="'+k+': '+r1(w)+' điểm"></i>' : ''; }).join('')
+    + (BL.withTasks && m.tasks.length ? '<i style="width:'+(m.tasks.reduce((s,i)=>s+i.w,0)/maxS*100)+'%;background:#7A5BA6" title="Task SynergyHub"></i>' : '');
+  const card = (m, cls) => '<div class="wbc '+cls+'"><div class="top"><div class="av">'+(m.key ? ini(blName(m)) : '?')+'</div><div><div class="nm">'+esc(blName(m))+'</div>'+(m.key ? '<span class="ld '+m.level+'">'+LV[m.level]+'</span> <span class="hint">'+(m.pct==null?'':m.pct+'% tải TB')+'</span>' : '<span class="hint">cần assign người xử lý</span>')+'</div>'
+    + '<div class="sc"><b>'+m.score+'</b><span>điểm tải</span></div></div>'
+    + '<div class="bar">'+segs(m)+(m.key && avgScore ? '<span class="avg" style="left:'+(avgScore/maxS*100)+'%" title="Trung bình nhóm: '+avgScore+' điểm"></span>' : '')+'</div>'
+    + '<div class="st"><span><b>'+m.count+'</b> ticket</span>'+(BL.withTasks && m.key ? '<span><b>'+m.tcount+'</b> task</span>' : '')+'<span class="'+(m.overdue?'r':'')+'"><b>'+m.overdue+'</b> quá SLA</span>'+(m.tOverdue ? '<span class="r"><b>'+m.tOverdue+'</b> task trễ</span>' : '')+(m.oldest ? '<span>cũ nhất <b>'+m.oldest+'</b> ngày</span>' : '')+'</div></div>';
+  $('blBoard').innerHTML = people2.map(m=>card(m, m.level)).join('') + (unM && unM.count ? card(unM, 'un') : '');
+  $('blLegend').innerHTML = PRIO.map(([k,lab,col])=>'<span><i style="background:'+col+'"></i>'+lab+'</span>').join('') + (BL.withTasks ? '<span><i style="background:#7A5BA6"></i>Task SynergyHub</span>' : '') + '<span><i style="background:#12233D;width:3px"></i>Trung bình nhóm</span>';
+
+  // ---- gợi ý chia lại: mô phỏng chuyển ticket từ người quá tải sang người còn trống, tới khi gần mức trung bình ----
+  const sim = new Map(people2.map(m=>[m.key, { m, score: m.score, count: m.count, take: [], give: [] }]));
+  const moves = [];
+  const receivers = () => [...sim.values()].filter(x=>x.score < avgScore * 0.9).sort((a,b)=>a.score-b.score);
+  const pickable = m => m.items.filter(i=>!i.overdue).sort((a,b)=>(W[a.g]-W[b.g]) || (a.age-b.age)); // ưu tiên chuyển ticket nhẹ, chưa quá hạn, mới phát sinh
+  [...sim.values()].filter(x=>x.score > avgScore * 1.15).sort((a,b)=>b.score-a.score).forEach(g=>{
+    for (const it of pickable(g.m)) {
+      if (g.score - it.w < avgScore * 0.95) break;
+      const r = receivers()[0]; if (!r || r.score + it.w > avgScore * 1.1) break;
+      g.score -= it.w; r.score += it.w;
+      let mv = moves.find(x=>x.from===g.m && x.to===r.m); if (!mv) { mv = { from: g.m, to: r.m, items: [] }; moves.push(mv); }
+      mv.items.push(it);
+    }
+  });
+  const unAssign = [];
+  if (unM && unM.items.length) unM.items.slice().sort((a,b)=>(W[b.g]-W[a.g]) || (b.overdue-a.overdue)).forEach(it=>{ const r = [...sim.values()].sort((a,b)=>a.score-b.score)[0]; if (!r) return; r.score += it.w; let u = unAssign.find(x=>x.to===r.m); if (!u) { u = { to: r.m, items: [] }; unAssign.push(u); } u.items.push(it); });
+  const tkList = items => items.map(i=>'<a target="_blank" rel="noopener" href="'+esc(BL.erpUrl)+'/app/ticket/'+encodeURIComponent(i.name)+'">'+esc(i.name)+'</a> <span class="hint">('+esc(i.priority||i.g)+(i.overdue?', quá SLA':'')+' · '+esc(String(i.subject||'').slice(0,50))+')</span>').join('<br>');
+  $('blPlan').innerHTML = (moves.length || unAssign.length)
+    ? moves.map(mv=>'<div class="mv"><div class="who">'+esc(blName(mv.from))+'<span class="ar">→</span>'+esc(blName(mv.to))+'<div class="hint" style="font-weight:400">chuyển '+mv.items.length+' ticket · '+r1(mv.items.reduce((s,i)=>s+i.w,0))+' điểm</div></div><div class="what">'+tkList(mv.items)+'</div></div>').join('')
+      + unAssign.map(u=>'<div class="mv" style="background:#FFFBF2"><div class="who">Chưa giao<span class="ar">→</span>'+esc(blName(u.to))+'<div class="hint" style="font-weight:400">giao '+u.items.length+' ticket</div></div><div class="what">'+tkList(u.items)+'</div></div>').join('')
+      + '<div class="hint">Sau khi chia: '+[...sim.values()].map(x=>esc(blName(x.m))+' '+r1(x.m.score)+' → <b>'+r1(x.score)+'</b>').join(' · ')+' điểm (TB '+avgScore+'). Ưu tiên chuyển ticket mức thấp, chưa quá hạn để người mới nhận dễ tiếp quản; ticket quá SLA nên để người đang nắm xử lý dứt điểm.</div>'
+    : '<div class="hint">Tải đang khá đều giữa các thành viên nhóm DEC — chưa cần chia lại.</div>';
+  $('blSuggest').innerHTML = '';
   // bảng
   const link = n => BL.erpUrl ? '<a target="_blank" rel="noopener" href="'+esc(BL.erpUrl)+'/app/ticket/'+encodeURIComponent(n)+'">'+esc(n)+'</a>' : esc(n);
   const head = '<tr><th style="text-align:left">Thành viên</th><th>Ticket tồn</th><th>Critical/Urgent</th><th>High</th><th>Medium</th><th>Low/khác</th><th>Quá SLA</th><th>Task SH</th><th>Task trễ hạn</th><th>Tuổi TB (ngày)</th><th>Cũ nhất (ngày)</th><th>Điểm tải</th><th>% so TB</th><th style="text-align:left">Mức tải</th><th style="text-align:left">Dự án</th></tr>';

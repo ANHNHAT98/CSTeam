@@ -1047,6 +1047,17 @@ app.get('/api/bao-cao/cs-am/tickets', requireAuth, async (req, res) => {
         const all = [...new Set([...curOf(t), ...(todo[t.name] || []), ...(last[t.name] || [])].map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
         return { ...t, _assign: JSON.stringify(all), ...(last[t.name] ? { _assign_last: true } : {}) };
       });
+      // vẫn chưa thấy ai: đọc thẳng bản ghi Ticket (danh sách ERP có lúc không trả _assign) → lấy ô "Assigned To"
+      const still = rows.filter((t) => !curOf(t).length).slice(0, 80);
+      for (let i = 0; i < still.length; i += 5) {
+        await Promise.all(still.slice(i, i + 5).map(async (t) => {
+          try {
+            const doc = await erp.getDoc('Ticket', t.name);
+            const a = curOf(doc);
+            if (a.length) t._assign = JSON.stringify([...new Set(a.map((x) => String(x).trim().toLowerCase()))]);
+          } catch (_) { /* không đọc được thì bỏ qua */ }
+        }));
+      }
     }
     res.json({ data: rows, erpUrl: erp.getBaseUrl() });
   } catch (e) { console.error('[bao-cao/cs-am/tickets] lỗi:', e.message); res.status(502).json({ error: e.message }); }
