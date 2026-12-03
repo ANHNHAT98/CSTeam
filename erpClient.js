@@ -544,6 +544,18 @@ async function getDoctypeMeta(doctype) {
   }
   return { fields, children, is_submittable: d.is_submittable ? 1 : 0, title_field: d.title_field || '' };
 }
+/** Người đang được assign 1 bản ghi, đọc qua frappe.desk.form.load.getdoc (docinfo.assignments).
+ *  Không phụ thuộc quyền xem ToDo của tài khoản API (danh sách ToDo chỉ thấy ToDo của chính mình). Trả [email]. */
+async function getAssignments(doctype, name) {
+  const r = await erpFetch(`/api/method/frappe.desk.form.load.getdoc?doctype=${encodeURIComponent(doctype)}&name=${encodeURIComponent(name)}`);
+  const out = new Set();
+  const di = r.docinfo || (r.message && r.message.docinfo) || {};
+  (di.assignments || []).forEach((a) => { const e = a && (a.owner || a.allocated_to || a.name_of_assignee); if (e && String(e).includes('@')) out.add(String(e).trim().toLowerCase()); });
+  const doc = (r.docs && r.docs[0]) || {};
+  try { const x = JSON.parse(doc._assign || '[]'); if (Array.isArray(x)) x.forEach((e) => e && out.add(String(e).trim().toLowerCase())); } catch (_) { /* rỗng */ }
+  return [...out];
+}
+
 async function getDoc(doctype, name) {
   const r = await erpFetch(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`);
   return r.data || r;
@@ -823,6 +835,7 @@ module.exports = {
   uploadFileTo,
   getDoctypeMeta,
   getDoc,
+  getAssignments,
   addChildRow,
   getLoggedUser,
   createDoc,

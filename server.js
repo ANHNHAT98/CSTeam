@@ -1027,10 +1027,11 @@ app.post('/api/kpi/defect-decision', requireAuth, async (req, res) => {
 app.get('/api/debug/ticket-assign', requireAuth, async (req, res) => {
   const name = String(req.query.name || '').trim();
   if (!/^[\w.-]{3,40}$/.test(name)) return res.status(400).json({ error: 'Thiếu / sai mã ticket.' });
-  const out = { name, build: BUILD, assignFix: '2026-12-03 (đọc Assigned To từ bản ghi ticket)' };
+  const out = { name, build: BUILD, assignFix: '2026-12-03b (đọc Assigned To qua docinfo)' };
   try { const r = await erp.fetchTicketsByNames([name]); const t = r[0] || null; out.list = t ? { status: t.status, project: t.project, _assign: t._assign == null ? '(không có trường _assign)' : t._assign } : '(danh sách không trả ticket này)'; } catch (e) { out.list = 'lỗi: ' + e.message; }
   try { const d = await erp.getDoc('Ticket', name); out.doc = { status: d.status, _assign: d._assign == null ? '(không có trường _assign)' : d._assign }; } catch (e) { out.doc = 'lỗi: ' + e.message; }
   try { const all = await erp.fetchTodoAssignees([name], {}); const open = await erp.fetchTodoAssignees([name], { activeOnly: true }); out.todoNotCancelled = all[name] || []; out.todoOpen = open[name] || []; } catch (e) { out.todo = 'lỗi: ' + e.message; }
+  try { const a = await erp.getAssignments('Ticket', name); out.docinfoAssignments = [...a]; } catch (e) { out.docinfoAssignments = 'lỗi: ' + e.message; }
   out.erpUser = process.env.ERP_USER ? process.env.ERP_USER.replace(/(.{3}).*(@.*)/, '$1***$2') : (process.env.ERP_API_KEY ? 'API key' : '(chưa cấu hình)');
   res.json(out);
 });
@@ -1038,6 +1039,7 @@ app.get('/api/debug/ticket-assign', requireAuth, async (req, res) => {
 /* ---------- Báo Cáo CS & AM: ticket của các dự án kèm HẠN SLA tính từ Opening On theo Priority (dự phòng khi ticket chưa có Estimated Deadline) ----------
    GET /api/bao-cao/cs-am/tickets?projects=[...]&statuses=[...]&limit=
    Mỗi ticket thêm trường _sla_due = Opening On + ngưỡng SLA xử lý theo Priority (Critical 1h, Urgent 4h liên tục; High 8h, Medium 72h, Low 120h giờ làm việc, trừ ngày lễ). */
+const assignCache = new Map(); // ticket → { at, list } người đang assign (docinfo)
 app.get('/api/bao-cao/cs-am/tickets', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   try {
@@ -1060,15 +1062,15 @@ app.get('/api/bao-cao/cs-am/tickets', requireAuth, async (req, res) => {
         const all = [...new Set([...curOf(t), ...(todo[t.name] || []), ...(last[t.name] || [])].map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
         return { ...t, _assign: JSON.stringify(all), ...(last[t.name] ? { _assign_last: true } : {}) };
       });
-      // vẫn chưa thấy ai: đọc thẳng bản ghi Ticket (danh sách ERP có lúc không trả _assign) → lấy ô "Assigned To"
-      const still = rows.filter((t) => !curOf(t).length).slice(0, 80);
-      for (let i = 0; i < still.length; i += 5) {
-        await Promise.all(still.slice(i, i + 5).map(async (t) => {
-          try {
-            const doc = await erp.getDoc('Ticket', t.name);
-            const a = curOf(doc);
-            if (a.length) t._assign = JSON.stringify([...new Set(a.map((x) => String(x).trim().toLowerCase()))]);
-          } catch (_) { /* không đọc được thì bỏ qua */ }
+      // Người đang assign đọc qua docinfo của từng ticket (giống ô "Assigned To" trên ERP) — danh sách ERP không trả _assign
+      // và tài khoản API chỉ xem được ToDo của chính mình nên 2 cách trên có thể thiếu. Đệm 5 phút.
+      const need = rows.filter((t) => !/closed|cancel/i.test(String(t.status || ''))).slice(0, 400);
+      for (let i = 0; i < need.length; i += 8) {
+        await Promise.all(need.slice(i, i + 8).map(async (t) => {
+          const hit = assignCache.get(t.name);
+          let a = hit && Date.now() - hit.at < 5 * 60 * 1000 ? hit.list : null;
+          if (!a) { try { a = await erp.getAssignments('Ticket', t.name); assignCache.set(t.name, { at: Date.now(), list: a }); } catch (_) { a = null; } }
+          if (a && a.length) t._assign = JSON.stringify([...new Set(a)]); // danh sách người đang assign hiện tại
         }));
       }
     }

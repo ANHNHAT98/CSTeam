@@ -230,7 +230,7 @@
           <button type="button" class="sm" id="blReload">↻ Tải lại</button>
           <button type="button" class="export sm" id="blXls">⬇ Xuất Excel</button>
         </div>
-        <details class="mini" style="margin-top:8px"><summary>ⓘ Cách tính tồn đọng &amp; điểm tải</summary><div class="hint">        Ticket <b>đang tồn tại thời điểm hiện tại</b> của các dự án đã chọn ở bộ lọc (không phụ thuộc khoảng ngày), chia theo <b>thành viên nhóm DEC</b> đang được assign (người DEC chưa có tồn hiện 0). Ticket giao nhiều người thì tính cho mỗi người. <b>Điểm tải</b> = Σ trọng số ưu tiên (Critical/Urgent 3 · High 2 · Medium 1 · Low/khác 0,5), ticket đã quá hạn SLA ×1,5. So với trung bình nhóm DEC: ≥ 130% là <b>Quá tải</b>, ≤ 70% là <b>Có thể nhận thêm</b>. <b>Task SynergyHub</b> chưa xong (bỏ task đã hoàn thành/hủy) được cộng cho người được giao, mỗi task 1 điểm, trễ hạn dự kiến ×1,5; tên dự án SynergyHub được khớp tự động với dự án ERP. Bấm 1 dòng để xem danh sách ticket và task. Ticket assign cho đúng 1 người DEC tính cho người đó; từ 2 người DEC trở lên vào nhóm "Chưa xác định".</div></details>
+        <details class="mini" style="margin-top:8px"><summary>ⓘ Cách tính tồn đọng &amp; điểm tải</summary><div class="hint">        Ticket <b>đang tồn tại thời điểm hiện tại</b> của các dự án đã chọn ở bộ lọc (không phụ thuộc khoảng ngày), chia theo <b>thành viên nhóm DEC</b> đang được assign (người DEC chưa có tồn hiện 0). Ticket giao nhiều người thì tính cho mỗi người. <b>Điểm tải</b> = Σ trọng số ưu tiên (Critical/Urgent 3 · High 2 · Medium 1 · Low/khác 0,5), ticket đã quá hạn SLA ×1,5. So với trung bình nhóm DEC: ≥ 130% là <b>Quá tải</b>, ≤ 70% là <b>Có thể nhận thêm</b>. <b>Task SynergyHub</b> chưa xong (bỏ task đã hoàn thành/hủy) được cộng cho người được giao, mỗi task 1 điểm, trễ hạn dự kiến ×1,5; tên dự án SynergyHub được khớp tự động với dự án ERP. Bấm 1 dòng để xem danh sách ticket và task. Ticket assign cho đúng 1 người DEC tính cho người đó; từ 2 người DEC trở lên (theo Assigned To hiện tại) thì vào nhóm "Chưa xác định".</div></details>
       </div>
       <div class="kpis" id="blKpis"></div>
       <div id="blSuggest"></div>
@@ -768,7 +768,7 @@ function blMembers(){
     const g = prioGroup(t.priority); const overdue = !!t._sla_due && t._sla_due < now; const age = ageOf(t);
     const it = { ...t, g, overdue, age, w: W[g]*(overdue?1.5:1) };
     // quy tắc: đang assign cho ĐÚNG 1 người nhóm DEC → tính cho người đó; từ 2 người DEC trở lên → "Chưa xác định"
-    const who = parseAsg(t._assign); const dec = who.filter(e=>handlerSet.has(e.split('@')[0]));
+    const who = parseAsg(t._assign); let dec = who.filter(e=>handlerSet.has(e.split('@')[0]));
     const keysFor = dec.length === 1 ? dec : dec.length >= 2 ? ['__multi'] : (who.length ? who : ['']);
     if (dec.length >= 2) it.decWho = dec.map(e=>label({ key: e.split('@')[0] })).join(', ');
     keysFor.forEach(e=>{
