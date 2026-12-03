@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<script src="/beer-loader.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Báo Cáo Health-Check — HQSOFT Ops Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{--ink:#12233D;--blueprint:#1F4E79;--paper:#EEF2F6;--panel:#FFFFFF;--grid-line:rgba(31,78,121,.14);--grid-line-strong:rgba(31,78,121,.28);--muted:#5B7089;--radius:10px;
+    --g:#2E7D4F;--g-bg:#E6F4EC;--y:#B7791F;--y-bg:#FFF4DC;--r:#B42318;--r-bg:#FDECEC;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;
+    background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:32px 32px;}
+  .ops-topbar{background:#12233D;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;}
+  .ops-topbar a{color:#fff;text-decoration:none;font-size:13px;font-weight:700;opacity:.9;}
+  .ops-topbar .crumb{font-size:12px;color:#B9C6D6;font-family:monospace;}
+  .wrap{max-width:1240px;margin:0 auto;padding:24px 24px 80px;}
+  h1{font-family:'Space Grotesk',sans-serif;font-size:25px;margin:0 0 4px;}
+  h2{font-family:'Space Grotesk',sans-serif;font-size:17px;margin:0;}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px;line-height:1.6;}
+  .panel{background:var(--panel);border:1px solid var(--grid-line-strong);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;}
+  button{font:inherit;font-size:13.5px;padding:8px 14px;border-radius:8px;border:1px solid var(--blueprint);background:#fff;color:var(--blueprint);cursor:pointer;font-weight:600;}
+  button.primary{background:var(--blueprint);color:#fff;} button.sm{padding:4px 10px;font-size:12.5px;} button.danger{border-color:var(--r);color:var(--r);}
+  button:disabled{opacity:.5;cursor:default;}
+  input[type=text],input[type=date],input[type=number],select,textarea{font:inherit;font-size:13px;color:var(--ink);padding:7px 10px;border-radius:7px;border:1px solid var(--grid-line-strong);background:#fff;}
+  textarea{width:100%;resize:vertical;line-height:1.5;}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;}
+  .msg{padding:10px 13px;border-radius:8px;font-size:13.5px;margin:0 0 12px;line-height:1.55;}
+  .msg.err{background:var(--r-bg);border:1px solid #E3A7AF;color:#8B2A36;} .msg.ok{background:var(--g-bg);border:1px solid #B5D8C3;color:#2C5E43;} .msg.info{background:#EAF1F8;border:1px solid var(--grid-line-strong);} .msg.warn{background:var(--y-bg);border:1px solid #EBC98A;color:#7A4E0E;}
+  .lv{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:20px;font-size:12.5px;font-weight:700;white-space:nowrap;}
+  .lv::before{content:'';width:9px;height:9px;border-radius:50%;background:currentColor;}
+  .lv.green{background:var(--g-bg);color:var(--g);} .lv.yellow{background:var(--y-bg);color:var(--y);} .lv.red{background:var(--r-bg);color:var(--r);}
+  .hero{display:flex;gap:16px;align-items:center;flex-wrap:wrap;}
+  .big{font-family:'Space Grotesk',sans-serif;font-size:22px;padding:8px 18px;border-radius:12px;font-weight:700;}
+  .big.green{background:var(--g);color:#fff;} .big.yellow{background:#D69E2E;color:#fff;} .big.red{background:var(--r);color:#fff;}
+  .meta{color:var(--muted);font-size:12.5px;line-height:1.6;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{background:#1F4E79;color:#fff;text-align:left;padding:7px 10px;font-weight:600;font-size:12.5px;}
+  td{padding:7px 10px;border-bottom:1px solid var(--grid-line);vertical-align:top;}
+  table.sum td.k{font-weight:700;width:190px;} table.sum select{font-weight:700;}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0;}
+  .tile{border:1px solid var(--grid-line-strong);border-radius:9px;padding:9px 12px;background:#fff;}
+  .tile .l{font-size:11.5px;color:var(--muted);font-weight:600;} .tile .v{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;margin-top:2px;} .tile .d{font-size:11.5px;color:var(--muted);}
+  .tile.bad .v{color:var(--r);} .tile.warn .v{color:var(--y);}
+  .sec-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px;}
+  .why{font-size:12.5px;color:var(--muted);margin:2px 0 6px;}
+  details.list{margin:6px 0;font-size:13px;} details.list summary{cursor:pointer;color:var(--blueprint);font-weight:600;}
+  details.list table{margin-top:6px;}
+  table.ed td{padding:4px 5px;} table.ed input[type=text],table.ed input[type=date],table.ed select,table.ed textarea{width:100%;font-size:12.5px;padding:5px 7px;}
+  table.ed textarea{min-height:34px;}
+  .red-act{display:grid;grid-template-columns:1fr 2fr 130px;gap:8px;margin-top:8px;padding:10px;border:1px dashed var(--r);border-radius:8px;background:#FFF8F8;}
+  .red-act label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:700;color:var(--r);}
+  .hist{display:flex;gap:6px;flex-wrap:wrap;} .hist span{font-size:11.5px;}
+  .prog{height:10px;background:#E3E9F0;border-radius:6px;overflow:hidden;margin-top:6px;} .prog i{display:block;height:100%;background:var(--g);}
+  a.tk{color:var(--blueprint);font-weight:600;text-decoration:none;}
+  .tag{font-size:11px;border:1px solid var(--grid-line-strong);border-radius:20px;padding:1px 8px;color:var(--muted);}
+  .hint{color:var(--muted);font-size:12px;line-height:1.55;}
+  table.kpi td,table.kpi th{font-size:12.8px;} table.kpi td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  table.kpi td.ev{font-weight:700;white-space:nowrap;} td.ev.ok{background:var(--g-bg);color:var(--g);} td.ev.bad{background:var(--r-bg);color:var(--r);} td.ev.wait{background:var(--y-bg);color:var(--y);}
+  table.kpi tr.sub td:first-child{padding-left:26px;color:var(--muted);}
+  .ktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:10px 0 14px;}
+  .ktile{background:#EAF1F8;border-radius:9px;padding:10px 12px;} .ktile .l{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;} .ktile .v{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;} .ktile .d{font-size:11.5px;color:var(--muted);}
+  h3{font-size:14px;margin:16px 0 6px;}
+  .ov5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0 4px;}
+  .ovc{border-radius:10px;padding:12px 13px;border:1px solid transparent;display:flex;flex-direction:column;gap:6px;}
+  .ovc.green{background:var(--g-bg);border-color:#B5D8C3;} .ovc.yellow{background:var(--y-bg);border-color:#EBC98A;} .ovc.red{background:var(--r-bg);border-color:#E3A7AF;}
+  .ovc .t{font-size:12px;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:.02em;line-height:1.35;}
+  .ovc .lvbig{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;}
+  .ovc.green .lvbig{color:var(--g);} .ovc.yellow .lvbig{color:var(--y);} .ovc.red .lvbig{color:var(--r);}
+  .ovc .d{font-size:12px;color:var(--muted);line-height:1.45;}
+  table.ind tr.grp td{background:#E9EFF6;font-weight:700;}
+  table.ind td.ev.green{background:var(--g-bg);color:var(--g);} table.ind td.ev.yellow{background:var(--y-bg);color:var(--y);} table.ind td.ev.red{background:var(--r-bg);color:var(--r);}
+  @media (max-width:900px){ .ov5{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  .ovc .nums{display:flex;gap:12px;flex-wrap:wrap;margin-top:2px;}
+  .ovc .num{min-width:62px;} .ovc .num .v{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;line-height:1.1;color:var(--ink);} .ovc .num .l{font-size:11px;color:var(--muted);line-height:1.3;}
+  .ovc .num.red .v{color:var(--r);} .ovc .num.yellow .v{color:var(--y);} .ovc .num.green .v{color:var(--g);}
+  .ovc .head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;}
+  /* slide */
+  .smask{position:fixed;inset:0;background:rgba(10,20,36,.82);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;}
+  .smask.on{display:flex;} .sbar{display:flex;gap:8px;} .sbar button{background:#fff;color:var(--blueprint);} .sbar button.primary{background:var(--blueprint);color:#fff;border-color:#fff;}
+  .sframe{width:min(96vw,calc((100vh - 90px) * 16 / 9));aspect-ratio:16/9;}
+  .slide{width:1280px;height:720px;background:#fff;transform-origin:top left;position:relative;overflow:hidden;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);}
+  .slide .sh{background:#12233D;color:#fff;padding:22px 34px;display:flex;align-items:center;gap:18px;}
+  .slide .sh h1{font-size:28px;margin:0;color:#fff;} .slide .sh .m{font-size:15px;color:#B9C6D6;margin-top:4px;}
+  .slide .sh .big{margin-left:auto;font-size:30px;padding:10px 26px;}
+  .slide .sb{padding:22px 34px;display:flex;flex-direction:column;gap:18px;}
+  .slide .ov5{grid-template-columns:repeat(5,1fr);gap:14px;margin:0;}
+  .slide .ovc{padding:16px;min-height:250px;} .slide .ovc .t{font-size:14px;} .slide .ovc .lvbig{font-size:30px;}
+  .slide .ovc .num .v{font-size:34px;} .slide .ovc .num .l{font-size:12.5px;} .slide .ovc .d{font-size:13px;}
+  .slide .kp{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;}
+  .slide .kp div{background:#EAF1F8;border-radius:10px;padding:12px 14px;} .slide .kp .l{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;} .slide .kp .v{font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:700;} .slide .kp .d{font-size:12.5px;color:var(--muted);}
+  .slide .sf{position:absolute;left:34px;right:34px;bottom:14px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;}
+  body.hide-detail details.list,body.hide-detail .detail-only{display:none !important;}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;} .chip{font-size:12px;padding:3px 10px;border-radius:20px;background:#EEF2F7;border:1px solid var(--grid-line-strong);}
+  .chip b{color:var(--r);}
+  @media print{
+    body{background:#fff;} .ops-topbar,.no-print,button{display:none !important;}
+    .panel{break-inside:avoid;border-color:#ccc;} .wrap{padding:0;max-width:none;}
+    input,select,textarea{border:0 !important;padding:0 !important;background:transparent !important;appearance:none;-webkit-appearance:none;}
+    details.list{display:block;} details.list > *{display:block;}
+  }
+  @media (max-width:760px){ .red-act{grid-template-columns:1fr;} }
+</style>
+</head>
+<body class="hide-detail">
+<div class="ops-topbar"><a href="/">← HQSoft Ops Console</a><span class="crumb">/ báo cáo / health-check tuần</span></div>
+<div class="wrap">
+  <h1>🩺 Báo Cáo Health-Check tuần</h1>
+  <p class="sub">Sức khoẻ dự án theo tuần (COM-05), <b>tính toàn bộ từ ERP — không cần nhập gì</b>. Chọn dự án và tuần, tool tự chấm <b>Xanh / Vàng / Đỏ</b> cho 5 mục và bảng KPI tháng; bấm <b>In / Lưu PDF</b> để trình họp AM &amp; CS thứ 6.</p>
+
+  <div class="panel bar no-print">
+    <label class="field">Dự án<select id="selProject"></select></label>
+    <label class="field">Tuần (chọn 1 ngày bất kỳ trong tuần)<input type="date" id="selWeek"></label>
+    <button type="button" id="prevW">← Tuần trước</button>
+    <button type="button" id="nextW">Tuần sau →</button>
+    <button type="button" class="primary" id="loadBtn">⟳ Tải lại số liệu</button>
+    <span style="flex:1"></span>
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" id="showDetail"> Hiện danh sách ticket chi tiết</label>
+    <button type="button" id="saveBtn" title="Lưu lại kết quả tuần này để xem xu hướng các tuần">💾 Lưu kết quả tuần</button>
+    <button type="button" class="primary" id="slideBtn">🖥 Xem dạng slide</button>
+    <button type="button" id="printBtn">🖨 In / Lưu PDF</button>
+  </div>
+  <div id="msg"></div>
+  <div id="report" style="display:none">
+    <div class="panel">
+      <div class="hero">
+        <div class="big" id="overall">—</div>
+        <div><h2 id="hTitle"></h2><div class="meta" id="hMeta"></div></div>
+        <div style="margin-left:auto" class="no-print"><div class="meta">Các tuần đã lưu</div><div class="hist" id="hist"></div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>🩺 Health-check 5 mục — overview</h2>
+      <div class="hint">Mỗi chỉ số tự xếp màu theo ngưỡng; mức của mục = chỉ số tệ nhất; mức tổng = mục tệ nhất.</div>
+      <div class="ov5" id="ov5"></div>
+      <h3>Bảng chỉ số health-check</h3>
+      <table class="kpi ind"><thead><tr><th style="width:200px">Mục</th><th>Chỉ số</th><th style="text-align:right;width:190px">Giá trị tuần</th><th style="width:300px">Ngưỡng</th><th style="width:90px">Mức</th></tr></thead><tbody id="indBody"></tbody></table>
+    </div>
+
+    <div class="panel" id="kpiPanel"></div>
+
+    <div class="panel" id="sec-tickets"></div>
+    <div class="panel" id="sec-p1"></div>
+    <div class="panel" id="sec-release"></div>
+    <div class="panel" id="sec-complain"></div>
+    <div class="panel" id="sec-risk"></div>
+    <div class="panel"><h2>📝 Ghi chú — cần chú ý tuần này</h2><div id="focus"></div></div>
+  </div>
+</div>
+
+<!-- Slide 16:9 cho báo cáo manager -->
+<div id="slideMask" class="smask"><div class="sbar no-print"><button type="button" id="slidePng" class="primary">⬇ Tải ảnh PNG</button><button type="button" id="slideFull">⛶ Toàn màn hình</button><button type="button" id="slideClose">✕ Đóng</button></div><div class="sframe"><div id="slide" class="slide"></div></div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const LV = { green:'Xanh', yellow:'Vàng', red:'Đỏ' }; const ORDER = ['green','yellow','red'];
+const SEC = [['tickets','1. Ticket mở / trễ / chưa giao'],['p1','2. Ticket P1 & lỗi lặp'],['release','3. Release & lỗi sau release'],['complain','4. Complain khách hàng'],['risk','5. Rủi ro thương mại']];
+const RULE = {
+  tickets: 'Đỏ khi ≥ 3 ticket đang mở trễ SLA Resolution hoặc có ticket quá hạn phản hồi đầu · Vàng khi có ticket trễ / chưa giao / chưa phản hồi KH · còn lại Xanh.',
+  p1: 'Đỏ khi còn ticket Critical/Urgent đang mở hoặc P1 trễ SLA · Vàng khi có P1 phát sinh trong tuần, ticket Re-open hoặc màn hình lỗi lặp (cùng mã màn hình ≥ 2 ticket / 30 ngày) · còn lại Xanh.',
+  release: 'Tự nhận ticket trong tuần nhắc tới release / cập nhật / phiên bản mới, và so số ticket mới với trung bình 4 tuần trước · Đỏ khi ≥ 3 ticket sau release hoặc tăng ≥ 100% · Vàng khi có ticket sau release hoặc tăng ≥ 50%.',
+  complain: 'Ticket ERP trong tuần có loại yêu cầu / tiêu đề chứa complain, khiếu nại, phàn nàn, phản ánh… + complain ở KPI CS03 · Đỏ khi ≥ 2 hoặc có complain là ticket P1 · Vàng khi 1.',
+  risk: 'Suy ra từ ERP: SLA tháng dưới cam kết (rủi ro phạt), P1 trễ, ≥ 2 complain, ticket mở quá 30 ngày (rủi ro nghiệm thu / thanh toán) · Vàng khi SLA sát ngưỡng hoặc 1 complain.',
+};
+const worst = (a) => a.reduce((w, l) => ORDER.indexOf(l) > ORDER.indexOf(w) ? l : w, 'green');
+const fmtD = (s) => { const m = String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3]+'/'+m[2]+(m[1] !== String(new Date().getFullYear()) ? '/'+m[1] : '') : ''; };
+const fmtDT = (s) => { const m = String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); return m ? m[3]+'/'+m[2]+' '+m[4]+':'+m[5] : fmtD(s); };
+const addDays = (iso, n) => { const d = new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
+const mondayOf = (iso) => { const d = new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10); };
+const todayVN = () => new Date(Date.now()+7*3600*1000).toISOString().slice(0,10);
+let D = null;
+
+async function api(url, body){
+  const r = await fetch(url, body ? { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) } : { cache:'no-store' });
+  if (r.status === 401) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('Phiên đăng nhập đã hết'); }
+  const j = await r.json().catch(() => ({ error:'HTTP '+r.status }));
+  if (!r.ok) { const e = new Error(j.error || ('HTTP '+r.status)); e.data = j; throw e; }
+  return j;
+}
+function say(cls, html){ $('msg').innerHTML = html ? '<div class="msg '+cls+'">'+html+'</div>' : ''; }
+
+async function load(){
+  const q = new URLSearchParams(location.search);
+  const p = $('selProject').value || q.get('project') || 'MerapLion_eSales';
+  const w = $('selWeek').value || q.get('week') || todayVN();
+  history.replaceState(null, '', '?project='+encodeURIComponent(p)+'&week='+mondayOf(w));
+  say('info', 'Đang lấy ticket từ ERP…'); $('loadBtn').disabled = true;
+  try{
+    D = await api('/api/bao-cao/health-check?project='+encodeURIComponent(p)+'&week='+encodeURIComponent(w));
+    fillProjects(D.projects, D.project); $('selWeek').value = D.weekStart;
+    say(D.warnings && D.warnings.length ? 'warn' : '', (D.warnings||[]).join('<br>'));
+    $('report').style.display = ''; renderAll();
+  }catch(e){ if (e.data && e.data.projects) fillProjects(e.data.projects, p); say('err', esc(e.message)); }
+  finally{ $('loadBtn').disabled = false; }
+}
+function fillProjects(list, sel){
+  if (list && list.length && !$('selProject').options.length) $('selProject').innerHTML = list.map((p) => '<option value="'+esc(p.code)+'">'+esc(p.name)+'</option>').join('');
+  if (sel) $('selProject').value = sel;
+}
+const levelOf = (k) => D.metrics.suggest[k].level;
+function renderAll(){ renderHead(); renderSum(); renderKpi(); renderTickets(); renderP1(); renderRelease(); renderComplain(); renderRisk(); }
+
+function renderHead(){
+  const ov = worst(SEC.map(([k]) => levelOf(k)));
+  $('overall').className = 'big ' + ov; $('overall').textContent = LV[ov];
+  const pn = ($('selProject').selectedOptions[0] || {}).textContent || D.project;
+  $('hTitle').textContent = pn + ' · tuần ' + fmtD(D.weekStart) + ' – ' + fmtD(D.weekEnd);
+  $('hMeta').innerHTML = 'Số liệu ERP lúc ' + esc(fmtDT(D.metrics.computedAt)) + ' · ' + D.metrics.totalLoaded + ' ticket (đang mở + mở trong 3 tháng) · Họp AM &amp; CS thứ 6 ' + fmtD(addDays(D.weekStart, 4));
+  $('hist').innerHTML = (D.history || []).slice().reverse().map((h) => '<span class="lv '+(h.levels && h.levels.overall || 'green')+'" title="Tuần '+fmtD(h.weekStart)+'"><a href="?project='+encodeURIComponent(D.project)+'&week='+h.weekStart+'" style="color:inherit;text-decoration:none">'+fmtD(h.weekStart)+'</a></span>').join('') || '<span class="meta">Chưa lưu tuần nào</span>';
+}
+/* số liệu chính hiển thị to trên thẻ overview / slide của từng mục */
+function keyNums(k){
+  const m = D.metrics; const I = (m.indicators || {})[k] || []; const lvOf = (i) => (I[i] || {}).level || 'green';
+  if (k === 'tickets') return [[m.tickets.open, 'đang mở', ''], [m.tickets.overdue, 'trễ SLA', lvOf(0)], [m.tickets.unassigned, 'chưa giao', lvOf(2)], [m.tickets.noResponse, 'chưa phản hồi', lvOf(3)]];
+  if (k === 'p1') return [[m.p1.open, 'P1 còn mở', lvOf(0)], [m.p1.late, 'P1 trễ', lvOf(1)], [m.p1.reopen, 'Re-open', lvOf(3)], [m.p1.repeatGroups, 'lỗi lặp', lvOf(4)]];
+  if (k === 'release') { const r = m.release; return [[r.postRelease, 'lỗi sau release', lvOf(0)], [r.newInWeek, 'ticket mới', ''], [r.avg4 ? (r.spike >= 0 ? '+' : '') + r.spike + '%' : '—', 'so TB 4 tuần', lvOf(1)]]; }
+  if (k === 'complain') { const a = m.complaintsAll || []; return [[a.length, 'complain', lvOf(0)], [a.filter((c) => c.serious).length, 'nghiêm trọng', lvOf(1)]]; }
+  if (k === 'risk') { const sla = I[0] || {}; return [[sla.value == null ? '—' : sla.value + '%', 'SLA Resolution', lvOf(0)], [(m.risk || {}).old30 || 0, 'mở > 30 ngày', lvOf(4)], [m.p1.late, 'P1 trễ', lvOf(2)]]; }
+  return [];
+}
+function ovCards(){
+  const IND = D.metrics.indicators || {};
+  return SEC.map(([k, label]) => { const lv = levelOf(k); const bad = (IND[k] || []).filter((x) => x.level !== 'green');
+    return '<div class="ovc '+lv+'"><div class="head"><div class="t">'+label+'</div><span class="lv '+lv+'">'+LV[lv]+'</span></div>'
+      + '<div class="nums">'+keyNums(k).map(([v, l, c]) => '<div class="num '+(c||'')+'"><div class="v">'+esc(v)+'</div><div class="l">'+esc(l)+'</div></div>').join('')+'</div>'
+      + '<div class="d">'+(bad.length ? bad.slice(0, 2).map((x) => '⚠ '+esc(x.name)).join('<br>') : '✓ Các chỉ số đều đạt')+'</div></div>'; }).join('');
+}
+function slideHtml(){
+  const ov = worst(SEC.map(([k]) => levelOf(k))); const K = D.metrics.kpi; const m1 = K ? K.per[1] : null; const t = D.metrics.tickets;
+  const pn = ($('selProject').selectedOptions[0] || {}).textContent || D.project;
+  const P2 = (v) => v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('vi-VN') + '%';
+  return '<div class="sh"><div><h1>Health-check · '+esc(pn)+'</h1><div class="m">Tuần '+fmtD(D.weekStart)+' – '+fmtD(D.weekEnd)+' · Họp AM &amp; CS thứ 6 '+fmtD(addDays(D.weekStart, 4))+'</div></div><div class="big '+ov+'">'+LV[ov]+'</div></div>'
+    + '<div class="sb"><div class="ov5">'+ovCards()+'</div>'
+    + (m1 ? '<div class="kp">'
+      + '<div><div class="l">First Response '+mLabel(m1.month)+'</div><div class="v">'+P2(m1.frt.pct)+'</div><div class="d">mục tiêu ≥ '+K.targets.frt+'%</div></div>'
+      + '<div><div class="l">Resolution '+mLabel(m1.month)+'</div><div class="v">'+P2(m1.res.pct)+'</div><div class="d">mục tiêu ≥ '+K.targets.res+'%</div></div>'
+      + '<div><div class="l">Điểm trọng số '+mLabel(m1.month)+'</div><div class="v">'+P2(m1.weighted)+'</div><div class="d">P1×70% + khác×30%</div></div>'
+      + '<div><div class="l">Ticket '+mLabel(m1.month)+'</div><div class="v">'+m1.total+'</div><div class="d">hoàn tất '+P2(m1.closedPct)+'</div></div>'
+      + '<div><div class="l">Tuần này</div><div class="v">'+t.newInWeek+' / '+t.closedInWeek+'</div><div class="d">ticket mới / đóng</div></div></div>' : '')
+    + '</div><div class="sf"><span>Nguồn: ERP HQSOFT · số liệu lúc '+esc(fmtDT(D.metrics.computedAt))+'</span><span>HQSOFT Ops Console · Báo Cáo Health-Check</span></div>';
+}
+function fitSlide(){ const f = document.querySelector('.sframe'); $('slide').style.transform = 'scale(' + (f.clientWidth / 1280) + ')'; }
+function openSlide(){ if (!D) return; $('slide').innerHTML = slideHtml(); $('slideMask').classList.add('on'); fitSlide(); }
+window.addEventListener('resize', () => { if ($('slideMask').classList.contains('on')) fitSlide(); });
+function renderSum(){
+  const IND = D.metrics.indicators || {};
+  $('ov5').innerHTML = ovCards();
+  $('indBody').innerHTML = SEC.map(([k, label]) => { const list = IND[k] || []; const lv = levelOf(k);
+    return '<tr class="grp"><td colspan="4">'+label+'</td><td class="ev '+lv+'">'+LV[lv]+'</td></tr>'
+      + list.map((x) => '<tr><td></td><td>'+esc(x.name)+'</td><td class="n"><b>'+esc(x.display)+'</b></td><td class="hint">'+esc(x.rule)+'</td><td class="ev '+x.level+'">'+LV[x.level]+'</td></tr>').join(''); }).join('');
+  const bad = SEC.filter(([k]) => levelOf(k) !== 'green');
+  $('focus').innerHTML = bad.length ? '<div class="msg '+(bad.some(([k]) => levelOf(k) === 'red') ? 'err' : 'warn')+'" style="margin:8px 0 0">'+bad.map(([k, l]) => '• <b>'+l+'</b> ('+LV[levelOf(k)]+'): '+esc(D.metrics.suggest[k].why.join('; '))).join('<br>')+'</div>' : '<div class="msg ok" style="margin:8px 0 0">Cả 5 mục đều Xanh — dự án ổn định trong tuần.</div>';
+}
+
+/* ---- Bảng KPI theo tháng ---- */
+const mLabel = (ym) => 'T' + Number(String(ym).slice(5, 7));
+const P = (v) => v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('vi-VN') + '%';
+function renderKpi(){
+  const K = D.metrics.kpi; if (!K) { $('kpiPanel').style.display = 'none'; return; }
+  const [m2, m1, m0] = K.per; const T = K.targets; const both = K.both;
+  const ev = (v, ok, none) => v == null ? '<td class="ev wait">'+(none || 'Chờ dữ liệu')+'</td>' : ok ? '<td class="ev ok">Đạt</td>' : '<td class="ev bad">Chưa đạt</td>';
+  const repOk = m2.repeat ? m1.repeat <= m2.repeat * (1 - T.repeatDrop / 100) : m1.repeat === 0;
+  const rows = [
+    ['SLA First Response – % ticket đạt', P(m2.frt.pct), P(m1.frt.pct), P(m0.frt.pct), '≥ ' + T.frt + '%', ev(m1.frt.pct, m1.frt.pct >= T.frt, 'Không phát sinh'), 'Phản hồi đầu trong ngưỡng / số ticket đã có kết quả.'],
+    ['SLA Resolution – % ticket đạt', P(m2.res.pct), P(m1.res.pct), P(m0.res.pct), '≥ ' + T.res + '%', ev(m1.res.pct, m1.res.pct >= T.res, 'Không phát sinh'), "Critical 60', Urgent 240' (24/7); High 8h, Medium 72h, Low 120h giờ làm việc. Quá hạn mà chưa đóng = trễ; còn trong hạn = chưa có kết quả."],
+    ['Điểm SLA Resolution có trọng số', P(m2.weighted), P(m1.weighted), P(m0.weighted), '≥ ' + T.weighted + '%', ev(m1.weighted, m1.weighted >= T.weighted, 'Không phát sinh'), 'Nhóm Critical/Urgent × 70% + nhóm High/Medium/Low × 30%; nhóm chưa có kết quả tính 100%.'],
+    ['Ticket chưa có kết quả SLA Resolution', m2.resPending, m1.resPending, m0.resPending, 'Đóng trong hạn', '<td class="ev wait">Theo dõi</td>', 'Ticket chưa giải quyết nhưng vẫn còn trong hạn SLA (tính tới lúc tải số liệu).'],
+    ['Ticket P1&P2 đạt Resolution', m2.p1 ? P(m2.p1res.pct) : 'Không phát sinh', m1.p1 ? P(m1.p1res.pct) : 'Không phát sinh', m0.p1 ? P(m0.p1res.pct) : 'Không phát sinh', '≥ ' + T.p1res + '%', m1.p1 ? ev(m1.p1res.pct, m1.p1res.pct >= T.p1res) : '<td class="ev ok">Đạt</td>', 'Ticket Critical/Urgent đạt SLA Resolution / số đã có kết quả.'],
+    ['Tỷ lệ ticket đã hoàn tất', P(m2.closedPct), P(m1.closedPct), P(m0.closedPct), '≥ ' + T.closed + '%', ev(m1.closedPct, m1.closedPct >= T.closed, 'Không phát sinh'), 'Closed / tổng ticket tạo trong tháng (Reviewing = đã xử lý, chờ KH xác nhận, chưa tính hoàn tất).'],
+    ['Issue lặp lại / mở lại (Reopen)', m2.repeat + ' ticket', m1.repeat + ' ticket', m0.repeat + ' ticket', 'Giảm ≥ ' + T.repeatDrop + '%', m1.total ? (repOk ? '<td class="ev ok">Đạt</td>' : '<td class="ev bad">Chưa đạt</td>') : '<td class="ev wait">Chờ dữ liệu</td>', 'Ticket Re-open + ticket cùng mã màn hình với ticket khác trong 30 ngày trước (theo tiêu đề).'],
+  ];
+  const tiles = '<div class="ktiles">'
+    + '<div class="ktile"><div class="l">Tổng ticket '+mLabel(m2.month)+'–'+mLabel(m1.month)+'</div><div class="v">'+both.total+'</div><div class="d">'+mLabel(m2.month)+' '+m2.total+' · '+mLabel(m1.month)+' '+m1.total+' · '+mLabel(m0.month)+' '+m0.total+'</div></div>'
+    + '<div class="ktile"><div class="l">Đã hoàn tất</div><div class="v">'+both.closed+'</div><div class="d">'+P(both.closedPct)+' tổng ticket</div></div>'
+    + '<div class="ktile"><div class="l">Đang mở</div><div class="v">'+both.open+'</div><div class="d">chờ KH xác nhận: '+both.waitCustomer+'</div></div>'
+    + '<div class="ktile"><div class="l">First Response '+mLabel(m1.month)+'</div><div class="v">'+P(m1.frt.pct)+'</div><div class="d">Resolution '+mLabel(m1.month)+': '+P(m1.res.pct)+' · '+m1.resPending+' chưa có kết quả</div></div>'
+    + '<div class="ktile"><div class="l">Điểm Resolution trọng số '+mLabel(m1.month)+'</div><div class="v">'+P(m1.weighted)+'</div><div class="d">mục tiêu ≥ '+T.weighted+'%</div></div></div>';
+  const kt = '<table class="kpi"><tr><th>Chỉ tiêu</th><th style="text-align:right">Thực tế '+mLabel(m2.month)+'</th><th style="text-align:right">Thực tế '+mLabel(m1.month)+'</th><th style="text-align:right">'+mLabel(m0.month)+' (tới nay)</th><th>Mục tiêu</th><th>Đánh giá '+mLabel(m1.month)+'</th><th>Cách tính / ghi chú</th></tr>'
+    + rows.map((r) => '<tr><td><b>'+r[0]+'</b></td><td class="n">'+r[1]+'</td><td class="n">'+r[2]+'</td><td class="n">'+r[3]+'</td><td>'+r[4]+'</td>'+r[5]+'<td class="hint">'+r[6]+'</td></tr>').join('') + '</table>';
+  const mt = '<table class="kpi"><tr><th>Chỉ tiêu</th><th style="text-align:right">'+mLabel(m2.month)+'</th><th style="text-align:right">'+mLabel(m1.month)+'</th><th style="text-align:right">'+mLabel(m0.month)+' (tới nay)</th><th style="text-align:right">Tổng '+mLabel(m2.month)+'–'+mLabel(m1.month)+'</th></tr>'
+    + [['Tổng ticket', 'total'], ['Đã hoàn tất (Closed)', 'closed'], ['Đang mở', 'open'], ['trong đó chờ KH xác nhận (Reviewing / Waiting / Pending)', 'waitCustomer', 1], ['trong đó HQ chưa xử lý xong (Open / Assign / Working / Re-open)', 'hqOpen', 1], ['Ticket Critical / Urgent', 'p1'], ['Chưa có kết quả SLA Resolution', 'resPending']]
+      .map(([l, k, sub]) => '<tr'+(sub?' class="sub"':'')+'><td>'+l+'</td><td class="n">'+m2[k]+'</td><td class="n">'+m1[k]+'</td><td class="n">'+m0[k]+'</td><td class="n">'+both[k]+'</td></tr>').join('')
+    + [['SLA First Response (% đạt)', (x) => P(x.frt.pct)], ['SLA Resolution (% đạt)', (x) => P(x.res.pct)], ['Điểm SLA Resolution có trọng số', (x) => P(x.weighted)]]
+      .map(([l, f]) => '<tr><td>'+l+'</td><td class="n">'+f(m2)+'</td><td class="n">'+f(m1)+'</td><td class="n">'+f(m0)+'</td><td class="n">'+f(both)+'</td></tr>').join('') + '</table>';
+  const pt = '<table class="kpi"><tr><th>Priority (ERP)</th><th style="text-align:right">Ticket '+mLabel(m2.month)+'</th><th style="text-align:right">Ticket '+mLabel(m1.month)+'</th><th style="text-align:right">FR đạt '+mLabel(m1.month)+'</th><th style="text-align:right">RES đạt '+mLabel(m1.month)+'</th><th style="text-align:right">RES đạt '+mLabel(m2.month)+'–'+mLabel(m1.month)+'</th><th style="text-align:right">Mục tiêu</th><th>Ngưỡng Resolution</th></tr>'
+    + K.prios.map((p) => '<tr><td><b>'+p.priority+'</b></td><td class="n">'+p.m2+'</td><td class="n">'+p.m1+'</td><td class="n">'+P(p.frtM1)+'</td><td class="n"'+(p.resM1!=null&&p.resM1<p.target?' style="color:var(--r);font-weight:700"':'')+'>'+P(p.resM1)+'</td><td class="n">'+P(p.resBoth)+'</td><td class="n">'+p.target+'%</td><td>'+p.threshold+'</td></tr>').join('') + '</table>';
+  $('kpiPanel').style.display = '';
+  $('kpiPanel').innerHTML = '<h2>📊 KPI sức khoẻ support — '+mLabel(m2.month)+', '+mLabel(m1.month)+' thực tế · '+mLabel(m0.month)+' tới nay</h2>'
+    + '<div class="hint">Tính sẵn từ ERP theo tháng tạo ticket; đánh giá Đạt / Chưa đạt theo tháng '+mLabel(m1.month)+' (tháng đã chốt).</div>'
+    + tiles + '<h3>1. Bảng chấm KPI</h3>' + kt + '<h3>2. Ticket theo tháng</h3>' + mt + '<h3>3. SLA theo mức ưu tiên</h3>' + pt;
+}
+
+/* ---- 5 mục (chỉ xem) ---- */
+function head(k, label){ const s = D.metrics.suggest[k];
+  return '<div class="sec-head"><h2>'+label+'</h2><span class="lv '+s.level+'">'+LV[s.level]+'</span></div><div class="why">'+esc(s.why.join(' · '))+'</div><div class="hint" style="margin:-2px 0 6px">Quy tắc: '+RULE[k]+'</div>'; }
+const tk = (n) => D.erpUrl ? '<a class="tk" target="_blank" rel="noopener" href="'+esc(D.erpUrl)+'/app/ticket/'+encodeURIComponent(n)+'">'+esc(n)+'</a>' : esc(n);
+function tList(title, list){
+  if (!list || !list.length) return '';
+  return '<details class="list"><summary>'+esc(title)+' ('+list.length+')</summary><table><tr><th>Ticket</th><th>Tiêu đề</th><th>Priority</th><th>Trạng thái</th><th>Mở lúc</th><th>Hạn SLA</th><th>Người xử lý</th></tr>'
+    + list.map((t) => '<tr><td>'+tk(t.name)+'</td><td>'+esc(t.subject)+'</td><td>'+esc(t.priority)+'</td><td>'+esc(t.status)+'</td><td>'+esc(fmtDT(t.opening))+'</td><td'+(t.res==='Trượt'?' style="color:var(--r);font-weight:700"':'')+'>'+esc(fmtDT(t.due))+(t.res==='Trượt'?' ⚠':'')+'</td><td>'+esc((t.assign||[]).map((e) => e.split('@')[0]).join(', ') || 'chưa giao')+'</td></tr>').join('') + '</table></details>';
+}
+const tile = (l, v, d, cls) => '<div class="tile '+(cls||'')+'"><div class="l">'+l+'</div><div class="v">'+(v==null?'—':v)+'</div>'+(d?'<div class="d">'+d+'</div>':'')+'</div>';
+function renderTickets(){
+  const t = D.metrics.tickets;
+  $('sec-tickets').innerHTML = head('tickets', SEC[0][1])
+    + '<div class="tiles">'+tile('Đang mở', t.open, t.hqSide+' HQ xử lý · '+t.customerSide+' chờ KH')+tile('Trễ SLA Resolution', t.overdue, 'ticket đang mở', t.overdue?'bad':'')+tile('Chưa giao', t.unassigned, 'chưa có người xử lý', t.unassigned?'warn':'')
+    + tile('Chưa phản hồi KH', t.noResponse, t.noResponseLate+' quá hạn phản hồi', t.noResponseLate?'bad':t.noResponse?'warn':'')+tile('Mới trong tuần', t.newInWeek, t.closedInWeek+' đóng trong tuần')
+    + tile('SLA phản hồi (tuần)', t.frtWeek.pct==null?'—':t.frtWeek.pct+'%', t.frtWeek.pass+'/'+t.frtWeek.decided+' ticket')+tile('SLA hoàn tất (tuần)', t.resWeek.pct==null?'—':t.resWeek.pct+'%', t.resWeek.pass+'/'+t.resWeek.decided+' ticket')+'</div>'
+    + (t.byStatus.length ? '<div class="hint">Theo trạng thái: '+t.byStatus.map(([s, n]) => '<span class="tag">'+esc(s)+' '+n+'</span>').join(' ')+'</div>' : '')
+    + tList('Ticket trễ SLA Resolution', t.lists.overdue) + tList('Ticket chưa giao', t.lists.unassigned) + tList('Ticket chưa phản hồi khách', t.lists.noResponse);
+}
+function renderP1(){
+  const p = D.metrics.p1;
+  $('sec-p1').innerHTML = head('p1', SEC[1][1])
+    + '<div class="tiles">'+tile('P1 phát sinh trong tuần', p.week, 'Critical / Urgent', p.week?'warn':'')+tile('P1 còn mở', p.open, '', p.open?'bad':'')+tile('P1 trễ SLA', p.late, '', p.late?'bad':'')+tile('Ticket Re-open', p.reopen, 'đang mở lại', p.reopen?'warn':'')+tile('Màn hình lỗi lặp', p.repeatGroups, '≥ 2 ticket / 30 ngày', p.repeatGroups?'warn':'')+'</div>'
+    + (p.lists.repeat.length ? '<div class="chips"><span class="hint" style="align-self:center">Màn hình lỗi lặp:</span>'+p.lists.repeat.map((g) => '<span class="chip">'+esc(g.screen)+' · <b>'+g.count+'</b> ticket</span>').join('')+'</div>' : '')
+    + tList('Ticket P1', p.lists.p1) + tList('Ticket Re-open', p.lists.reopen);
+}
+function renderRelease(){
+  const r = D.metrics.release;
+  $('sec-release').innerHTML = head('release', SEC[2][1])
+    + '<div class="tiles">'+tile('Ticket sau release / cập nhật', r.postRelease, 'tự nhận theo tiêu đề', r.postRelease>=3?'bad':r.postRelease?'warn':'')+tile('Ticket mới trong tuần', r.newInWeek, 'TB 4 tuần trước: '+r.avg4)+tile('So với TB 4 tuần', (r.avg4 ? (r.spike>=0?'+':'')+r.spike+'%' : '—'), '4 tuần trước: '+r.prevWeeks.slice().reverse().join(' · '), r.spike>=100&&r.newInWeek>=5?'bad':r.spike>=50&&r.newInWeek>=3?'warn':'')+'</div>'
+    + tList('Ticket nhắc tới release / cập nhật', r.list);
+}
+function renderComplain(){
+  const all = D.metrics.complaintsAll || [];
+  $('sec-complain').innerHTML = head('complain', SEC[3][1])
+    + '<div class="tiles">'+tile('Complain trong tuần', all.length, '', all.length>=2?'bad':all.length?'warn':'')+tile('Từ ticket ERP', (D.metrics.complainErp||[]).length, 'loại yêu cầu / tiêu đề phàn nàn')+tile('Từ KPI CS03', (D.cs03||[]).length, 'complaint đã ghi nhận')+tile('Nghiêm trọng', all.filter((c) => c.serious).length, 'là ticket P1', all.some((c) => c.serious)?'bad':'')+'</div>'
+    + (all.length ? '<div class="chips">'+all.map((c) => '<span class="chip">'+(c.source==='ERP' ? tk(c.ticket) : esc(c.source||''))+' · '+esc(String(c.content||'').slice(0,70))+'</span>').join('')+'</div>' : '');
+}
+function renderRisk(){
+  const r = D.metrics.risk || { items: [] };
+  $('sec-risk').innerHTML = head('risk', SEC[4][1])
+    + (r.items.length ? '<table style="margin-top:6px"><tr><th style="width:90px">Mức</th><th>Rủi ro (suy ra từ ERP)</th></tr>'+r.items.map((x) => '<tr><td><span class="lv '+x.level+'">'+LV[x.level]+'</span></td><td>'+esc(x.text)+'</td></tr>').join('')+'</table>' : '')
+    + tList('Ticket mở quá 30 ngày', r.old30List);
+}
+
+$('saveBtn').onclick = async () => {
+  if (!D) return; $('saveBtn').disabled = true;
+  try{ const r = await api('/api/bao-cao/health-check', { project: D.project, weekStart: D.weekStart, manual: {}, metrics: D.metrics });
+    const h = (D.history||[]).filter((x) => x.weekStart !== r.saved.weekStart); h.unshift({ weekStart: r.saved.weekStart, levels: r.saved.levels }); D.history = h.slice(0, 8);
+    renderHead(); say('ok', 'Đã lưu kết quả tuần ' + fmtD(D.weekStart) + ' – mức tổng <b>' + LV[r.saved.levels.overall] + '</b>.'); }
+  catch(e){ say('err', esc(e.message)); }
+  finally{ $('saveBtn').disabled = false; }
+};
+try { $('showDetail').checked = localStorage.getItem('hc.detail') === '1'; } catch (_) {}
+const applyDetail = () => { document.body.classList.toggle('hide-detail', !$('showDetail').checked); try { localStorage.setItem('hc.detail', $('showDetail').checked ? '1' : '0'); } catch (_) {} };
+$('showDetail').onchange = applyDetail; applyDetail();
+$('printBtn').onclick = () => { if ($('showDetail').checked) document.querySelectorAll('details.list').forEach((d) => d.open = true); window.print(); };
+$('slideBtn').onclick = openSlide;
+$('slideClose').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); $('slideMask').classList.remove('on'); };
+$('slideFull').onclick = () => { const el = $('slideMask'); (el.requestFullscreen ? el.requestFullscreen() : Promise.resolve()).then(() => setTimeout(fitSlide, 200)); };
+document.addEventListener('fullscreenchange', () => setTimeout(fitSlide, 150));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('slideMask').classList.contains('on') && !document.fullscreenElement) $('slideMask').classList.remove('on'); });
+$('slidePng').onclick = async () => {
+  if (typeof html2canvas !== 'function') { alert('Không tải được thư viện chụp ảnh — kiểm tra mạng.'); return; }
+  const el = $('slide'); const tr = el.style.transform; el.style.transform = 'none';
+  try { const c = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', width: 1280, height: 720 });
+    const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'HealthCheck_' + D.project + '_' + D.weekStart + '.png'; a.click(); }
+  finally { el.style.transform = tr; }
+};
+$('loadBtn').onclick = load;
+$('selProject').onchange = load;
+$('selWeek').onchange = load;
+$('prevW').onclick = () => { $('selWeek').value = addDays(mondayOf($('selWeek').value || todayVN()), -7); load(); };
+$('nextW').onclick = () => { $('selWeek').value = addDays(mondayOf($('selWeek').value || todayVN()), 7); load(); };
+load();
+</script>
+</body>
+</html>

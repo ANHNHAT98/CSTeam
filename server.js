@@ -330,6 +330,103 @@ app.get('/kpiteam/complaint', requirePageAuth, (req, res) => {
 app.get('/bao-cao/tuan-erp', requirePageAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'protected', 'kpiteam-bao-cao-tuan.html'));
 });
+/* ---------- Báo cáo Penalty L2 – ABI theo quý (abiPenalty.js, skill abi-penalty-l2-tracking) ----------
+   GET  /api/bao-cao/penalty-abi?quarter=YYYY-Qn   → ticket Jira HQ P1–P4 + tính Resolution / System Stability / tiền phạt + tracking theo ngày
+   POST /api/bao-cao/penalty-abi {quarter, fee, feeSource, quarterIndex, cap, tickets:{key:{excl,exclReason,p1Flag,crCode,crDate,csNote}}, stability:[...]} */
+const abiPenalty = require('./abiPenalty');
+app.get('/bao-cao/penalty-abi', requirePageAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'protected', 'bao-cao-penalty-abi.html'));
+});
+const penaltyCache = new Map(); // quý → { at, issues } (5 phút) để lưu / chỉnh không phải gọi Jira lại
+app.get('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const key = abiPenalty.quarterOf(req.query.quarter) ? String(req.query.quarter) : abiPenalty.currentQuarterKey();
+  const qq = abiPenalty.quarterOf(key);
+  if (!jira.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối Jira (JIRA_BASE_URL / JIRA_EMAIL / JIRA_API_TOKEN).' });
+  try {
+    let hit = penaltyCache.get(key);
+    if (!hit || req.query.refresh || Date.now() - hit.at > 5 * 60 * 1000) {
+      const from = (() => { const d = new Date(`${qq.start}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 6); return d.toISOString().slice(0, 10); })();
+      const project = process.env.ABI_JIRA_PROJECT || 'HQ';
+      const { issues } = await jira.searchIssuesWithTicketPriority({ jql: `project = "${project}" AND created >= "${from} 00:00" AND created <= "${qq.end} 23:59" ORDER BY created DESC`, maxTotal: 3000 });
+      let rows = issues.map(abiPenalty.rowFromIssue);
+      // Jira không trả field SLA trong kết quả tìm kiếm → đọc SLA "Time to resolution" từng ticket
+      const need = rows.filter((r) => !r.hasSla && /^P[1-4]$/.test(r.prio) && (!r.resolved || r.resolved.slice(0, 10) >= qq.start)).map((r) => r.key);
+      if (need.length) {
+        const { results } = await jira.getIssuesSlaBulk(need);
+        rows = rows.map((r) => {
+          const def = (results[r.key] || []).find((v) => /resolution/i.test(String(v.name || '')));
+          if (!def) return r;
+          const cc = def.completedCycles || []; const on = def.ongoingCycle;
+          const goal = ((on || cc[0] || {}).goalDuration || {}).millis;
+          const el = cc.reduce((a, c) => a + ((c.elapsedTime || {}).millis || 0), 0) + ((on && on.elapsedTime && on.elapsedTime.millis) || 0);
+          return { ...r, goalH: goal == null ? r.goalH : goal / 3600000, elH: el / 3600000 };
+        });
+      }
+      hit = { at: Date.now(), rows }; penaltyCache.set(key, hit);
+    }
+    const valid = (r) => /^P[1-4]$/.test(r.prio) && !/cancel|won.?t do/i.test(r.status);
+    const inScope = hit.rows.filter((r) => valid(r) && (!r.resolved || r.resolved.slice(0, 10) >= qq.start));
+    const history = hit.rows.filter((r) => valid(r) && r.resolved && r.resolved.slice(0, 10) < qq.start);
+    const saved = await abiPenalty.getSaved(key);
+    const out = abiPenalty.computeQuarter(inScope, history, saved, qq);
+    res.json({ ...out, edits: saved.tickets || {}, dismissed: saved.dismissed || [], saved: { savedAt: saved.savedAt || null, savedBy: saved.savedBy || '', hasStability: Array.isArray(saved.stability) }, jiraBase: String(process.env.JIRA_BASE_URL || '').replace(/\/+$/, ''), fetchedAt: new Date(hit.at).toISOString() });
+  } catch (e) { console.error('[penalty-abi] lỗi:', e.message); res.status(502).json({ error: 'Không lấy được dữ liệu Jira: ' + e.message }); }
+});
+app.post('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
+  try { const b = req.body || {}; const doc = await abiPenalty.save(String(b.quarter || ''), b, req.session.username); res.json({ ok: true, savedAt: doc.savedAt }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+/* ---------- Báo Cáo Health-Check tuần theo dự án (healthCheck.js, COM-05) ----------
+   GET  /api/bao-cao/health-check?project=&week=YYYY-MM-DD   → số liệu ERP tuần + bản đã lưu + lịch sử 8 tuần
+   POST /api/bao-cao/health-check {project, weekStart, manual, metrics} → lưu bản tuần (mục Đỏ bắt buộc owner + action) */
+const healthCheck = require('./healthCheck');
+app.get('/bao-cao/health-check', requirePageAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'protected', 'bao-cao-health-check.html'));
+});
+app.get('/api/bao-cao/health-check', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const projects = loadInstructionProjects().map((p) => ({ code: p.code, name: p.name || p.label || p.code }));
+  const project = String(req.query.project || 'MerapLion_eSales');
+  if (!projects.some((p) => p.code === project)) return res.status(400).json({ error: 'Dự án không hợp lệ.' });
+  if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.', projects });
+  const nowVN = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  const week = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.week || '')) ? String(req.query.week) : nowVN;
+  const { mondayOf, addDays } = require('./weeklyReport');
+  const ws = mondayOf(week); const we = addDays(ws, 6);
+  try {
+    const [openR, recentR] = await Promise.all([
+      erp.fetchTickets({ projects: [project], statuses: healthCheck.BACKLOG_STATUSES, limit: 3000 }),
+      erp.fetchTickets({ projects: [project], openingFrom: [addDays(ws, -60), (() => { const d = new Date(`${ws.slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 2); return d.toISOString().slice(0, 10); })()].sort()[0], openingTo: we, limit: 5000 }),
+    ]);
+    const openRows = openR.data || openR || []; const recent = recentR.data || recentR || [];
+    // người xử lý: _assign + ToDo đang mở; ticket mở mà không có ToDo Open → người được giao gần nhất
+    const names = openRows.map((t) => t.name);
+    const todo = names.length ? await erp.fetchTodoAssignees(names, { activeOnly: true }) : {};
+    const curOf = (t) => { try { const a = JSON.parse(t._assign || '[]'); return Array.isArray(a) ? a.filter(Boolean) : []; } catch (_) { return []; } };
+    const noOne = openRows.filter((t) => !curOf(t).length && !(todo[t.name] || []).length).map((t) => t.name);
+    const last = noOne.length ? await erp.fetchTodoAssignees(noOne, { lastOnly: true }) : {};
+    const assignees = {}; names.forEach((n) => { assignees[n] = [...(todo[n] || []), ...(last[n] || [])]; });
+    const saved = await healthCheck.getSaved(project, ws);
+    // complain ghi nhận ở KPI CS03 trong tuần của dự án
+    const cs03 = (await kpiComplaint.store.readAll().catch(() => [])) || [];
+    const cs03Week = (Array.isArray(cs03) ? cs03 : []).filter((e) => e.project === project && e.date >= ws && e.date <= we)
+      .map((e) => ({ date: e.date, channel: e.channel || '', content: e.note || e.issue || '', ticket: e.issue || '', serious: false, status: '', source: 'CS03', member: e.member }));
+    const metrics = healthCheck.compute([...openRows, ...recent], { weekStart: ws, assignees, complaints: cs03Week });
+    // danh sách gọn để trang tự đếm lại "lỗi sau release" khi nhập release mới
+    const compact = [...new Map([...openRows, ...recent].map((t) => [t.name, { name: t.name, subject: t.subject || '', status: t.status || '', priority: t.priority || '', opening: t.opening_date || t.creation || '' }])).values()];
+    res.json({ project, projects, weekStart: ws, weekEnd: we, metrics, cs03: cs03Week, saved, history: await healthCheck.history(project), compact, erpUrl: erp.getBaseUrl(),
+      warnings: [openRows.length >= 3000 || recent.length >= 5000 ? 'Chạm giới hạn số ticket truy vấn — số liệu có thể thiếu.' : ''].filter(Boolean) });
+  } catch (e) { console.error('[health-check] lỗi:', e.message); res.status(502).json({ error: 'Không lấy được dữ liệu ERP: ' + e.message, projects }); }
+});
+app.post('/api/bao-cao/health-check', requireAuth, async (req, res) => {
+  try { const b = req.body || {}; res.json({ ok: true, saved: await healthCheck.save({ project: b.project, weekStart: b.weekStart, manual: b.manual, metrics: b.metrics }, req.session.username) }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+
 app.get('/bao-cao/effort', requirePageAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, 'protected', 'baocao-effort.html'));

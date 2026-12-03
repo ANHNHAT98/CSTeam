@@ -105,7 +105,6 @@
   <div class="panel toolbar">
     <div class="tabs" id="tabs"></div>
     <input type="search" id="q" class="grow" placeholder="Tìm theo tên, mô tả, tag, nội dung…">
-    <select id="fProject"><option value="">Tất cả dự án</option></select>
     <button class="primary" id="addBtn" type="button">+ Thêm mới</button>
   </div>
   <div id="msg"></div>
@@ -131,7 +130,6 @@
   <div class="mbody">
     <div class="form">
       <label>Loại<select id="fType"><option value="prompt">💬 Prompt</option><option value="skill">🧩 Skill (Claude)</option><option value="guide">📘 Hướng dẫn dự án (CLAUDE.md)</option></select></label>
-      <label>Dự án (để trống = dùng chung)<select id="fProj"><option value="">— Dùng chung mọi dự án —</option></select></label>
       <label class="full">Tên<input type="text" id="fTitle" maxlength="150" placeholder="vd: Soạn mail báo nguyên nhân sự cố cho khách"></label>
       <label class="full">Mô tả ngắn — dùng khi nào, kết quả ra gì<textarea id="fDesc" rows="2" maxlength="1000"></textarea></label>
       <label>Người phụ trách (không bắt buộc)<input type="text" id="fAuthor" maxlength="80" placeholder="vd: nhatha"></label>
@@ -178,17 +176,13 @@ async function load(){
   try{
     const d = await api('/api/ai-library');
     ITEMS = d.items || []; PROJECTS = d.projects || [];
-    const pOpts = PROJECTS.map((p) => '<option value="'+esc(p.code)+'">'+esc(p.name)+'</option>').join('');
-    const fp = $('fProject').value; $('fProject').innerHTML = '<option value="">Tất cả dự án</option><option value="__common">Dùng chung</option>' + pOpts; $('fProject').value = fp;
-    $('fProj').innerHTML = '<option value="">— Dùng chung mọi dự án —</option>' + pOpts;
     render();
   }catch(e){ $('msg').innerHTML = '<div class="msg err">Không tải được thư viện: '+esc(e.message)+'</div>'; }
 }
 
 function filtered(){
-  const q = $('q').value.trim().toLowerCase(); const fp = $('fProject').value;
+  const q = $('q').value.trim().toLowerCase();
   return ITEMS.filter((x) => (TAB === 'all' || x.type === TAB)
-    && (!fp || (fp === '__common' ? !x.project : x.project === fp))
     && (!q || [x.title, x.description, (x.tags||[]).join(' '), x.content, x.skillName].join(' ').toLowerCase().includes(q)));
 }
 function render(){
@@ -198,7 +192,7 @@ function render(){
   $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { TAB = b.dataset.t; history.replaceState(null, '', TAB === 'all' ? location.pathname : '?type=' + TAB); render(); });
   const list = filtered().sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   $('grid').innerHTML = list.length ? list.map((x) => '<div class="card" data-id="'+esc(x.id)+'" style="--c:'+TYPE[x.type].c+'">'
-      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge '+x.type+'">'+TYPE[x.type].label+'</span>'+(x.project?'<span class="tag">'+esc(pName(x.project))+'</span>':'<span class="tag">Dùng chung</span>')+(x.forkOf?'<span class="tag" title="Nhân bản từ một mục khác">bản sao</span>':'')+'</div>'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge '+x.type+'">'+TYPE[x.type].label+'</span>'+(x.forkOf?'<span class="tag" title="Nhân bản từ một mục khác">bản sao</span>':'')+'</div>'
       + '<h3>'+esc(x.title)+'</h3>'
       + (x.description ? '<div class="desc">'+esc(x.description)+'</div>' : '')
       + '<div class="foot">'+(x.tags||[]).map((t) => '<span class="tag">#'+esc(t)+'</span>').join('')
@@ -215,7 +209,7 @@ function openView(id){
   CUR = ITEMS.find((x) => x.id === id); if (!CUR) return; const x = CUR; VFILE = '';
   $('vBadge').innerHTML = '<span class="badge '+x.type+'">'+TYPE[x.type].label+'</span>';
   $('vTitle').textContent = x.title;
-  $('vMeta').innerHTML = (x.project ? 'Dự án: <b>'+esc(pName(x.project))+'</b>' : 'Dùng chung') + (x.author?' · Phụ trách: <b>'+esc(x.author)+'</b>':'')+' · Cập nhật '+fmtD(x.updatedAt)+(x.uses?' · '+x.uses+' lượt dùng':'')+((x.tags||[]).length?' · '+x.tags.map((t)=>'#'+esc(t)).join(' '):'');
+  $('vMeta').innerHTML = (x.author?'Phụ trách: <b>'+esc(x.author)+'</b> · ':'')+'Cập nhật '+fmtD(x.updatedAt)+(x.uses?' · '+x.uses+' lượt dùng':'')+((x.tags||[]).length?' · '+x.tags.map((t)=>'#'+esc(t)).join(' '):'');
   $('vDesc').textContent = x.description || '';
   const vars = x.type === 'prompt' ? varsOf(x.content) : [];
   $('vVars').innerHTML = vars.length ? '<div class="hint" style="margin-bottom:6px">Điền các biến rồi bấm <b>Copy prompt</b> (ô để trống giữ nguyên <code>{{…}}</code>):</div><div class="vars">'+vars.map((v) => '<label>'+esc(v)+'<input type="text" data-v="'+esc(v)+'"></label>').join('')+'</div>' : '';
@@ -300,11 +294,10 @@ const HINT = {
 let EFILES = [];
 function openEdit(src, fork){
   EDIT = fork || !src ? null : src;
-  const x = src || { type: TAB !== 'all' ? TAB : 'prompt', project: $('fProject').value && $('fProject').value !== '__common' ? $('fProject').value : '' };
+  const x = src || { type: TAB !== 'all' ? TAB : 'prompt' };
   $('eTitle').textContent = fork ? 'Nhân bản' : src ? 'Sửa' : 'Thêm mới';
   $('eSub').textContent = fork ? 'Sao chép từ “' + src.title + '” — chỉnh rồi Lưu thành mục mới, bản gốc giữ nguyên.' : '';
   $('fType').value = x.type; $('fType').disabled = Boolean(src);
-  $('fProj').value = x.project || '';
   $('fTitle').value = src ? (fork ? src.title + ' (bản sao)' : src.title) : '';
   $('fAuthor').value = (src && !fork && src.author) || '';
   $('fDesc').value = (src && src.description) || '';
@@ -343,7 +336,7 @@ $('upFiles').onchange = async (ev) => {
   ev.target.value = ''; drawFiles();
 };
 $('saveBtn').onclick = async () => {
-  const body = { id: EDIT ? EDIT.id : undefined, forkOf: EDIT_FORK || (EDIT && EDIT.forkOf) || '', type: $('fType').value, project: $('fProj').value,
+  const body = { id: EDIT ? EDIT.id : undefined, forkOf: EDIT_FORK || (EDIT && EDIT.forkOf) || '', type: $('fType').value, project: '',
     title: $('fTitle').value, description: $('fDesc').value, tags: $('fTags').value, author: $('fAuthor').value,
     content: $('fContent').value, skillName: $('fSkillName').value || $('fTitle').value, guideFile: $('fGuideFile').value, files: EFILES };
   $('saveBtn').disabled = true; say('eMsg', 'info', 'Đang lưu…');
@@ -357,7 +350,7 @@ document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => close
 document.querySelectorAll('.mask').forEach((m) => m.addEventListener('mousedown', (e) => { if (e.target === m) close(m.id); }));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.mask.on').forEach((m) => close(m.id)); });
 $('addBtn').onclick = () => openEdit(null, false);
-['q','fProject'].forEach((id) => $(id).addEventListener(id === 'q' ? 'input' : 'change', render));
+$('q').addEventListener('input', render);
 load();
 </script>
 </body>
