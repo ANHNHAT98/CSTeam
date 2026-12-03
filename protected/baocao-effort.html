@@ -72,6 +72,11 @@
   .slide table.sl td{padding:5px 6px;border:2px solid #fff;text-align:center;} .slide table.sl td:first-child{text-align:left;} .slide table.sl tr:nth-child(odd) td{background:#D0D8E8;} .slide table.sl tr:nth-child(even) td{background:#E9EDF4;}
   .slide table.sl tr.gh td{background:#0F2B66 !important;color:#fff;font-weight:700;text-align:left;}
   .slide .sf{position:absolute;left:40px;right:40px;bottom:8px;font-size:11px;color:#5B7089;}
+  .notes{display:flex;gap:18px;flex-wrap:wrap;width:100%;margin-top:6px;}
+  details.mini summary{cursor:pointer;font-size:12.5px;color:var(--muted);font-weight:600;list-style:none;} details.mini summary::-webkit-details-marker{display:none;}
+  details.mini summary::before{content:'▸ ';} details.mini[open] summary::before{content:'▾ ';}
+  details.mini > div{font-size:12.5px;line-height:1.6;margin-top:4px;max-width:1100px;}
+  #status{font-size:12.5px;}
   .wb-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px;}
   .wb{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;}
   .wbc{border:1px solid var(--grid-line-strong);border-radius:12px;padding:12px 14px;background:#fff;border-left:6px solid #9AA9BC;}
@@ -137,7 +142,7 @@
   .cmp td,.cmp th{text-align:right;} .cmp td:first-child,.cmp th:first-child{text-align:left;} .cmp th{cursor:default;} .cmp th:hover{background:#1F4E79;}
   .up{color:var(--success);font-weight:700;} .dn{color:var(--danger);font-weight:700;}
   .lst td,.lst th{text-align:left;white-space:normal;} .lst th{cursor:default;} .lst th:hover{background:#1F4E79;}
-  #filters.compact .bar,#filters.compact #projChips{display:none;}
+  #filters.compact .bar,#filters.compact #projChips{display:none;} #filters.compact #grpChips{margin:6px 0 0 !important;}
   #filters.compact{padding:10px 14px;} .fsum{display:none;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;} #filters.compact .fsum{display:flex;}
   .fsum .tg{background:#EAF1F8;border-radius:20px;padding:3px 10px;font-weight:600;color:var(--blueprint);} .fsum button{margin-left:auto;}
   #filters.compact .status{margin-top:4px;font-size:12px;}
@@ -159,16 +164,14 @@
     </div>
     <div class="chips" id="projChips"></div>
     <div class="fsum" id="fSum"></div>
+    <div class="chips" id="grpChips" style="margin-top:8px"><span class="t">Nhóm:</span><label class="grp on"><input type="checkbox" data-g="support" checked> Nhóm CS — owner dự án</label><label class="grp on"><input type="checkbox" data-g="handler" checked> Nhóm DEC — người xử lý</label></div>
+    <div id="memPanel"><div class="chips" id="memChips" style="margin-top:6px"></div><div id="grpNotes"></div></div>
     <div class="status" id="status"></div>
   </div>
 
   <div id="msgs" class="no-print"></div>
   <div id="result" style="display:none">
     <div class="kpis" id="kpis"></div>
-    <div class="panel no-print" id="memPanel">
-      <div class="chips" id="grpChips"></div>
-      <div class="chips" id="memChips"></div>
-    </div>
 
     <div class="tabs no-print">
       <div class="tab on" data-tab="cmp">① So sánh thành viên</div>
@@ -196,7 +199,7 @@
           <div class="acts"><button type="button" class="primary sm" id="btnCopy">📋 Copy bảng</button><button type="button" class="sm" id="btnImg">🖼 Copy ảnh biểu đồ</button><button type="button" class="export sm" id="btnXls">⬇ Xuất Excel</button></div>
         </div>
         <div style="overflow-x:auto"><table id="tbl"></table></div>
-        <div class="hint" style="margin-top:8px"><b>Đã xử lý</b> = ticket ở trạng thái Closed + task SynergyHub đã xong; <b>% xử lý</b> = đã xử lý ÷ được assign. <b>TB xử lý</b> = thời gian trung bình từ mở ticket đến Closed của ticket đã đóng (giờ theo quy tắc SLA: giờ làm việc T2–T6 08:00–17:30 trừ nghỉ trưa và ngày lễ; Critical/Urgent tính 24h liên tục). <b>Đánh giá</b> theo % xử lý chung: Tốt ≥ 80% · Khá ≥ 60% · Trung bình ≥ 40% · Cần cải thiện &lt; 40%. Ticket giao nhiều người thì mọi người đều được ghi nhận đã xử lý khi ticket Closed (ERP không cho biết ai đóng). Bấm tiêu đề cột để sắp xếp; bấm 1 dòng (hoặc nút Chi tiết) để mở báo cáo chi tiết của thành viên.</div>
+        
       </div>
     </div>
 
@@ -227,7 +230,7 @@
           <button type="button" class="sm" id="blReload">↻ Tải lại</button>
           <button type="button" class="export sm" id="blXls">⬇ Xuất Excel</button>
         </div>
-        <div class="hint" style="margin-top:8px">Ticket <b>đang tồn tại thời điểm hiện tại</b> của các dự án đã chọn ở bộ lọc (không phụ thuộc khoảng ngày), chia theo <b>thành viên nhóm DEC</b> đang được assign (người DEC chưa có tồn hiện 0). Ticket giao nhiều người thì tính cho mỗi người. <b>Điểm tải</b> = Σ trọng số ưu tiên (Critical/Urgent 3 · High 2 · Medium 1 · Low/khác 0,5), ticket đã quá hạn SLA ×1,5. So với trung bình nhóm DEC: ≥ 130% là <b>Quá tải</b>, ≤ 70% là <b>Có thể nhận thêm</b>. <b>Task SynergyHub</b> chưa xong (bỏ task đã hoàn thành/hủy) được cộng cho người được giao, mỗi task 1 điểm, trễ hạn dự kiến ×1,5; tên dự án SynergyHub được khớp tự động với dự án ERP. Bấm 1 dòng để xem danh sách ticket và task.</div>
+        <details class="mini" style="margin-top:8px"><summary>ⓘ Cách tính tồn đọng &amp; điểm tải</summary><div class="hint">        Ticket <b>đang tồn tại thời điểm hiện tại</b> của các dự án đã chọn ở bộ lọc (không phụ thuộc khoảng ngày), chia theo <b>thành viên nhóm DEC</b> đang được assign (người DEC chưa có tồn hiện 0). Ticket giao nhiều người thì tính cho mỗi người. <b>Điểm tải</b> = Σ trọng số ưu tiên (Critical/Urgent 3 · High 2 · Medium 1 · Low/khác 0,5), ticket đã quá hạn SLA ×1,5. So với trung bình nhóm DEC: ≥ 130% là <b>Quá tải</b>, ≤ 70% là <b>Có thể nhận thêm</b>. <b>Task SynergyHub</b> chưa xong (bỏ task đã hoàn thành/hủy) được cộng cho người được giao, mỗi task 1 điểm, trễ hạn dự kiến ×1,5; tên dự án SynergyHub được khớp tự động với dự án ERP. Bấm 1 dòng để xem danh sách ticket và task. Ticket assign cho đúng 1 người DEC tính cho người đó; từ 2 người DEC trở lên vào nhóm "Chưa xác định".</div></details>
       </div>
       <div class="kpis" id="blKpis"></div>
       <div id="blSuggest"></div>
@@ -300,7 +303,7 @@ async function load(){
     const d = data.diagnostics||{};
     const hid = data.members.filter(m=>!isSup(m) && !isHdl(m) && m.total>0).length;
     compactFilters(true);
-    setStatus('ok', (hid ? `(${hid} người ngoài Nhóm CS/DEC bị ẩn — xem cảnh báo bên dưới) ` : '') + `Xong — ${data.totals.members} thành viên, ${data.totals.ticketAssigns} lượt ticket (${data.totals.distinctTickets} ticket) và ${data.totals.taskAssigns} lượt task`+(sources.includes('ticket') && data.mode==='assigned' ? ` · ${d.todos||0} lượt giao việc trong khoảng ngày` : ''));
+    setStatus('ok', `✓ ${data.totals.distinctTickets} ticket · ${data.totals.taskAssigns} task`+(sources.includes('ticket') && data.mode==='assigned' ? ` · ${d.todos||0} lượt giao việc trong khoảng ngày` : ''));
   }catch(err){ console.error(err); setStatus('err','Lỗi: '+err.message); }
   finally{ $('btnLoad').disabled = false; }
 }
@@ -323,9 +326,12 @@ function renderAll(){
     +`<label class="grp ${grpSel.support?'on':''}" title="${esc(Object.entries((data.groups && data.groups.ownersByProject) || {}).map(([c,o])=>pName(c)+': '+(o.length ? o.map(e=>e.split('@')[0]).join(', ') : '(chưa có owner)')).join('\n'))}"><input type="checkbox" data-g="support" ${grpSel.support?'checked':''}> Nhóm CS — owner dự án <small>(${cnt(isSup)})</small></label>`
     +`<label class="grp ${grpSel.handler?'on':''}"><input type="checkbox" data-g="handler" ${grpSel.handler?'checked':''}> Nhóm DEC — ${esc((data.groups && data.groups.decGroup) || 'Team DEV- CS2')} <small>(${cnt(isHdl)})</small></label>`;
   const outside = data.members.filter(m=>!isSup(m) && !isHdl(m) && m.total>0).sort((a,b)=>b.total-a.total);
-  if(outside.length) $('grpChips').insertAdjacentHTML('beforeend', '<div class="msg" style="width:100%;margin:6px 0 0">⚠ <b>'+outside.length+' người có ticket/task nhưng không thuộc Nhóm CS hay Nhóm DEC</b> nên không hiện: '+outside.map(m=>esc(label(m))+' ('+m.total+')').join(', ')+'.'+(!handlerSet.size ? ' <b>Nhóm DEC đang rỗng</b> — chưa đọc được User Group trên ERP (xem cảnh báo phía trên).' : ' Nếu đây là người xử lý, cần thêm họ vào User Group <i>'+esc((data.groups && data.groups.decGroup) || 'Team DEV- CS2')+'</i> trên ERP (hoặc vào cs-owners.json nếu là owner).')+'</div>');
+  // ghi chú gọn: người ngoài 2 nhóm + owner dự án — gom vào 1 dòng, bấm mới mở chi tiết
+  const notes = [];
+  if(outside.length) notes.push('<details class="mini"><summary>⚠ '+outside.length+' người ngoài Nhóm CS/DEC — không hiển thị</summary><div>'+outside.map(m=>esc(label(m))+' ('+m.total+')').join(', ')+'.<br>Nếu là người xử lý, thêm vào User Group <i>'+esc((data.groups && data.groups.decGroup) || 'Team DEV- CS2')+'</i> trên ERP (hoặc cs-owners.json nếu là owner).'+(!handlerSet.size ? ' <b>Nhóm DEC đang rỗng</b> — chưa đọc được User Group trên ERP.' : '')+'</div></details>');
   const obp = (data.groups && data.groups.ownersByProject) || {};
-  if(Object.keys(obp).length) $('grpChips').insertAdjacentHTML('beforeend', '<div class="hint" style="width:100%;margin-top:4px">Owner: '+Object.entries(obp).map(([c,o])=>'<b>'+esc(pName(c))+'</b> '+(o.length ? esc(o.map(e=>e.split('@')[0]).join(', ')) : '<i>chưa có</i>')).join(' · ')+'</div>');
+  if(Object.keys(obp).length) notes.push('<details class="mini"><summary>ⓘ Owner dự án</summary><div>'+Object.entries(obp).map(([c,o])=>'<b>'+esc(pName(c))+'</b> '+(o.length ? esc(o.map(e=>e.split('@')[0]).join(', ')) : '<i>chưa có</i>')).join(' · ')+'</div></details>');
+  $('grpNotes').innerHTML = notes.length ? '<div class="notes">'+notes.join('')+'</div>' : '';
   $('grpChips').querySelectorAll('input').forEach(i=>i.onchange=()=>{ grpSel[i.dataset.g] = i.checked; renderAll(); });
   const shown = data.members.filter(inGroup);
   $('memChips').innerHTML = '<span class="t">Thành viên:</span>'+shown.map(m=>'<label class="'+(memSel.has(m.key)?'on':'')+'" title="'+esc(m.email||m.key)+'"><input type="checkbox" data-m="'+esc(m.key)+'"'+(memSel.has(m.key)?' checked':'')+'> '+esc(label(m))+' <small>('+m.total+')</small></label>').join('')
@@ -338,6 +344,8 @@ function renderAll(){
 function renderTab(){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.dataset.tab===tab));
   ['cmp','cards','detail','backlog'].forEach(k=>$('tab-'+k).style.display = k===tab ? '' : 'none');
+  // tab Tồn đọng dùng riêng nhóm DEC + trạng thái → ẩn bộ lọc thành viên và hàng số tổng của 3 tab đầu
+  $('memPanel').style.display = tab==='backlog' ? 'none' : ''; $('kpis').style.display = tab==='backlog' ? 'none' : ''; // thành viên nằm ở bộ lọc đầu trang
   if(tab==='cmp'){ renderLead(); renderTable(); if($('chartWrap').open) renderCharts(); } else if(tab==='cards') renderCards(); else if(tab==='backlog') loadBacklog(); else renderDetail();
 }
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{ tab = t.dataset.tab; if(data) renderTab(); });
@@ -502,6 +510,8 @@ function renderCards(){
   $('cardGrid').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>openDetail(b.dataset.d));
 }
 $('cardSort').onchange = renderCards;
+// bộ lọc Nhóm (đầu trang) dùng được cả trước khi lấy dữ liệu
+$('grpChips').querySelectorAll('input').forEach(i=>i.onchange=()=>{ grpSel[i.dataset.g] = i.checked; i.parentElement.classList.toggle('on', i.checked); if(data) renderAll(); });
 
 /* ---------- TAB 3: báo cáo chi tiết cho manager ---------- */
 function openByPrio(m){ const o = { p1:0, high:0, medium:0, low:0 }; m.items.filter(i=>i.kind==='ticket' && i.status!=='Closed').forEach(i=>o[prioGroup(i.priority)]++); return o; }
@@ -757,9 +767,13 @@ function blMembers(){
   BL.rows.filter(t=>BL.statuses.has(t.status)).forEach(t=>{
     const g = prioGroup(t.priority); const overdue = !!t._sla_due && t._sla_due < now; const age = ageOf(t);
     const it = { ...t, g, overdue, age, w: W[g]*(overdue?1.5:1) };
-    const who = parseAsg(t._assign); (who.length ? who : ['']).forEach(e=>{
-      const key = e ? e.split('@')[0] : '';
-      const m = map.get(key) || { ...blank(key), email:e };
+    // quy tắc: đang assign cho ĐÚNG 1 người nhóm DEC → tính cho người đó; từ 2 người DEC trở lên → "Chưa xác định"
+    const who = parseAsg(t._assign); const dec = who.filter(e=>handlerSet.has(e.split('@')[0]));
+    const keysFor = dec.length === 1 ? dec : dec.length >= 2 ? ['__multi'] : (who.length ? who : ['']);
+    if (dec.length >= 2) it.decWho = dec.map(e=>label({ key: e.split('@')[0] })).join(', ');
+    keysFor.forEach(e=>{
+      const key = e === '__multi' ? '__multi' : e ? e.split('@')[0] : '';
+      const m = map.get(key) || { ...blank(key), email: e === '__multi' ? '' : e };
       m.items.push(it); m[g]++; if(overdue) m.overdue++; m.score += it.w; m.ageSum += age; m.oldest = Math.max(m.oldest, age); m.projects[t.project] = (m.projects[t.project]||0)+1;
       map.set(key, m);
     });
@@ -771,19 +785,19 @@ function blMembers(){
     m.tasks.push(it); if(it.overdue) m.tOverdue++; m.score += it.w; m.projects[it.project] = (m.projects[it.project]||0)+1; map.set(key, m);
   }));
   // chỉ nhóm DEC (+ dòng "Chưa giao ai"); thành viên DEC chưa có tồn vẫn hiện với 0 để thấy ai còn trống
-  BL.outside = [...map.values()].filter(m=>m.key && !handlerSet.has(m.key));
+  BL.outside = [...map.values()].filter(m=>m.key && m.key !== '__multi' && !handlerSet.has(m.key));
   handlerSet.forEach(k=>{ if(!map.has(k)) map.set(k, blank(k)); });
-  const list = [...map.values()].filter(m=>!m.key || handlerSet.has(m.key)).map(m=>({ ...m, count:m.items.length, tcount:m.tasks.length, score:r1(m.score), avgAge:m.items.length ? r1(m.ageSum/m.items.length) : 0 }));
-  const people = list.filter(m=>m.key);
+  const list = [...map.values()].filter(m=>!m.key || m.key === '__multi' || handlerSet.has(m.key)).map(m=>({ ...m, count:m.items.length, tcount:m.tasks.length, score:r1(m.score), avgAge:m.items.length ? r1(m.ageSum/m.items.length) : 0 }));
+  const people = list.filter(m=>m.key && m.key !== '__multi');
   const avgScore = people.length ? people.reduce((s,m)=>s+m.score,0)/people.length : 0;
   const avgCount = people.length ? people.reduce((s,m)=>s+m.count,0)/people.length : 0;
   const avgTask = people.length ? people.reduce((s,m)=>s+m.tasks.length,0)/people.length : 0;
-  list.forEach(m=>{ m.pct = avgScore ? Math.round(m.score/avgScore*100) : (m.key ? 0 : null); m.level = !m.key ? '' : m.pct>=130 ? 'hi' : m.pct<=70 ? 'lo' : 'ok'; m.items.sort((a,b)=>(b.overdue-a.overdue) || (W[b.g]-W[a.g]) || b.age-a.age); m.tasks.sort((a,b)=>(b.overdue-a.overdue) || String(a.planned||'9').localeCompare(String(b.planned||'9'))); });
-  list.sort((a,b)=>(!a.key)-(!b.key) || b.score-a.score);
+  list.forEach(m=>{ m.pct = avgScore ? Math.round(m.score/avgScore*100) : (m.key ? 0 : null); if (m.key === '__multi') m.pct = null; m.level = !m.key || m.key === '__multi' ? '' : m.pct>=130 ? 'hi' : m.pct<=70 ? 'lo' : 'ok'; m.items.sort((a,b)=>(b.overdue-a.overdue) || (W[b.g]-W[a.g]) || b.age-a.age); m.tasks.sort((a,b)=>(b.overdue-a.overdue) || String(a.planned||'9').localeCompare(String(b.planned||'9'))); });
+  list.sort((a,b)=>(!a.key || a.key==='__multi')-(!b.key || b.key==='__multi') || b.score-a.score);
   return { list, people, avgScore:r1(avgScore), avgCount:r1(avgCount), avgTask:r1(avgTask) };
 }
 const LV = { hi:'🔴 Quá tải', ok:'Cân bằng', lo:'🟢 Có thể nhận thêm' };
-const blName = m => m.key ? label(m) : '(Chưa giao ai)';
+const blName = m => m.key === '__multi' ? '(Chưa xác định — ≥ 2 người DEC)' : m.key ? label(m) : '(Chưa giao ai)';
 function renderBacklog(){
   const { list, people, avgScore, avgCount, avgTask } = blMembers();
   const shownK = new Map(); list.forEach(m=>m.tasks.forEach(i=>shownK.set(i.name+'|'+i.subject, i))); const kOd = [...shownK.values()].filter(i=>i.overdue).length;
@@ -791,25 +805,27 @@ function renderBacklog(){
   const now = nowVN(); const shownT = new Map(); list.forEach(m=>m.items.forEach(i=>shownT.set(i.name, i)));
   const all = new Set(shownT.keys()); const od = [...shownT.values()].filter(i=>i.overdue).length;
   const outT = new Set((BL.outside||[]).flatMap(m=>m.items.map(i=>i.name)).filter(n=>!all.has(n)));
-  const un = (list.find(m=>!m.key)||{count:0}).count;
+  const un = (list.find(m=>!m.key)||{count:0}).count; const multi = (list.find(m=>m.key==='__multi')||{count:0}).count;
   $('blKpis').innerHTML = `<div class="kpi"><div class="l">Ticket tồn đọng</div><div class="v">${all.size}</div><div class="d">${pSel.size} dự án · ${[...BL.statuses].join(', ')}</div></div>`
     +(BL.withTasks ? `<div class="kpi"><div class="l">Task SynergyHub chưa xong</div><div class="v">${BL.taskErr ? '—' : shownK.size}</div><div class="d">${BL.taskErr ? 'lỗi: '+esc(BL.taskErr) : kOd+' task đã trễ hạn dự kiến'}</div></div>` : '')
     +`<div class="kpi k2"><div class="l">Đã quá hạn SLA</div><div class="v">${od}</div><div class="d">${all.size ? Math.round(od/all.size*100) : 0}% số ticket tồn</div></div>`
     +`<div class="kpi k3"><div class="l">Nhóm DEC</div><div class="v">${people.length}</div><div class="d">TB ${avgCount} ticket${BL.withTasks ? ' + '+avgTask+' task' : ''} · ${avgScore} điểm/người</div></div>`
-    +`<div class="kpi k4"><div class="l">Chưa giao cho ai</div><div class="v">${un}</div><div class="d">cần assign người xử lý</div></div>`;
+    +`<div class="kpi k4"><div class="l">Chưa giao cho ai</div><div class="v">${un}</div><div class="d">cần assign người xử lý</div></div>`
+    +`<div class="kpi k2"><div class="l">Chưa xác định người DEC</div><div class="v">${multi}</div><div class="d">ticket đang assign ≥ 2 người DEC</div></div>`;
   // ---- bảng tải trực quan từng thành viên ----
   const PCOL = Object.fromEntries(PRIO.map(([k,,col])=>[k,col]));
-  const people2 = list.filter(m=>m.key).sort((a,b)=>b.score-a.score);
+  const people2 = list.filter(m=>m.key && m.key !== '__multi').sort((a,b)=>b.score-a.score);
+  const multiM = list.find(m=>m.key === '__multi');
   const unM = list.find(m=>!m.key);
   const maxS = Math.max(1, avgScore * 1.6, ...people2.map(m=>m.score), unM ? unM.score : 0);
   const ini = n => String(n||'?').trim().slice(0,1).toUpperCase();
   const segs = m => PRIO.map(([k])=>{ const w = m.items.filter(i=>i.g===k).reduce((s,i)=>s+i.w,0); return w ? '<i style="width:'+(w/maxS*100)+'%;background:'+PCOL[k]+'" title="'+k+': '+r1(w)+' điểm"></i>' : ''; }).join('')
     + (BL.withTasks && m.tasks.length ? '<i style="width:'+(m.tasks.reduce((s,i)=>s+i.w,0)/maxS*100)+'%;background:#7A5BA6" title="Task SynergyHub"></i>' : '');
-  const card = (m, cls) => '<div class="wbc '+cls+'"><div class="top"><div class="av">'+(m.key ? ini(blName(m)) : '?')+'</div><div><div class="nm">'+esc(blName(m))+'</div>'+(m.key ? '<span class="ld '+m.level+'">'+LV[m.level]+'</span> <span class="hint">'+(m.pct==null?'':m.pct+'% tải TB')+'</span>' : '<span class="hint">cần assign người xử lý</span>')+'</div>'
+  const card = (m, cls) => '<div class="wbc '+cls+'"><div class="top"><div class="av">'+(m.key && m.key !== '__multi' ? ini(blName(m)) : '?')+'</div><div><div class="nm">'+esc(blName(m))+'</div>'+(m.key === '__multi' ? '<span class="hint">cần chốt 1 người DEC phụ trách</span>' : m.key ? '<span class="ld '+m.level+'">'+LV[m.level]+'</span> <span class="hint">'+(m.pct==null?'':m.pct+'% tải TB')+'</span>' : '<span class="hint">cần assign người xử lý</span>')+'</div>'
     + '<div class="sc"><b>'+m.score+'</b><span>điểm tải</span></div></div>'
-    + '<div class="bar">'+segs(m)+(m.key && avgScore ? '<span class="avg" style="left:'+(avgScore/maxS*100)+'%" title="Trung bình nhóm: '+avgScore+' điểm"></span>' : '')+'</div>'
+    + '<div class="bar">'+segs(m)+(m.key && m.key !== '__multi' && avgScore ? '<span class="avg" style="left:'+(avgScore/maxS*100)+'%" title="Trung bình nhóm: '+avgScore+' điểm"></span>' : '')+'</div>'
     + '<div class="st"><span><b>'+m.count+'</b> ticket</span>'+(BL.withTasks && m.key ? '<span><b>'+m.tcount+'</b> task</span>' : '')+'<span class="'+(m.overdue?'r':'')+'"><b>'+m.overdue+'</b> quá SLA</span>'+(m.tOverdue ? '<span class="r"><b>'+m.tOverdue+'</b> task trễ</span>' : '')+(m.oldest ? '<span>cũ nhất <b>'+m.oldest+'</b> ngày</span>' : '')+'</div></div>';
-  $('blBoard').innerHTML = people2.map(m=>card(m, m.level)).join('') + (unM && unM.count ? card(unM, 'un') : '');
+  $('blBoard').innerHTML = people2.map(m=>card(m, m.level)).join('') + (multiM && multiM.count ? card(multiM, 'un') : '') + (unM && unM.count ? card(unM, 'un') : '');
   $('blLegend').innerHTML = PRIO.map(([k,lab,col])=>'<span><i style="background:'+col+'"></i>'+lab+'</span>').join('') + (BL.withTasks ? '<span><i style="background:#7A5BA6"></i>Task SynergyHub</span>' : '') + '<span><i style="background:#12233D;width:3px"></i>Trung bình nhóm</span>';
 
   // ---- gợi ý chia lại: mô phỏng chuyển ticket từ người quá tải sang người còn trống, tới khi gần mức trung bình ----
@@ -834,13 +850,14 @@ function renderBacklog(){
       + unAssign.map(u=>'<div class="mv" style="background:#FFFBF2"><div class="who">Chưa giao<span class="ar">→</span>'+esc(blName(u.to))+'<div class="hint" style="font-weight:400">giao '+u.items.length+' ticket</div></div><div class="what">'+tkList(u.items)+'</div></div>').join('')
       + '<div class="hint">Sau khi chia: '+[...sim.values()].map(x=>esc(blName(x.m))+' '+r1(x.m.score)+' → <b>'+r1(x.score)+'</b>').join(' · ')+' điểm (TB '+avgScore+'). Ưu tiên chuyển ticket mức thấp, chưa quá hạn để người mới nhận dễ tiếp quản; ticket quá SLA nên để người đang nắm xử lý dứt điểm.</div>'
     : '<div class="hint">Tải đang khá đều giữa các thành viên nhóm DEC — chưa cần chia lại.</div>';
+  if (multiM && multiM.count) $('blPlan').innerHTML += '<div class="mv" style="background:#FFFBF2"><div class="who">Chưa xác định<div class="hint" style="font-weight:400">'+multiM.count+' ticket assign ≥ 2 người DEC</div></div><div class="what">Chốt 1 người DEC phụ trách chính cho: '+multiM.items.map(i=>'<a target="_blank" rel="noopener" href="'+esc(BL.erpUrl)+'/app/ticket/'+encodeURIComponent(i.name)+'">'+esc(i.name)+'</a> <span class="hint">('+esc(i.decWho||'')+')</span>').join(' · ')+'</div></div>';
   $('blSuggest').innerHTML = '';
   // bảng
   const link = n => BL.erpUrl ? '<a target="_blank" rel="noopener" href="'+esc(BL.erpUrl)+'/app/ticket/'+encodeURIComponent(n)+'">'+esc(n)+'</a>' : esc(n);
   const head = '<tr><th style="text-align:left">Thành viên</th><th>Ticket tồn</th><th>Critical/Urgent</th><th>High</th><th>Medium</th><th>Low/khác</th><th>Quá SLA</th><th>Task SH</th><th>Task trễ hạn</th><th>Tuổi TB (ngày)</th><th>Cũ nhất (ngày)</th><th>Điểm tải</th><th>% so TB</th><th style="text-align:left">Mức tải</th><th style="text-align:left">Dự án</th></tr>';
   const rows = list.map(m=>{
     const det = BL.open.has(m.key) ? '<tr class="bl-det"><td colspan="15"><table><tr><th>Ticket</th><th>Dự án</th><th>Tiêu đề</th><th>Ưu tiên</th><th>Trạng thái</th><th>Mở lúc</th><th>Tuổi</th><th>Hạn SLA / hạn task</th></tr>'
-      + m.items.map(i=>'<tr><td>'+link(i.name)+'</td><td>'+esc(pName(i.project))+'</td><td style="text-align:left">'+esc(i.subject||'')+'</td><td>'+esc(i.priority||'')+'</td><td>'+esc(i.status)+'</td><td>'+esc(fmtD(String(i.opening_date||'').slice(0,10)))+'</td><td>'+i.age+'</td><td'+(i.overdue?' class="od"':'')+'>'+esc(i._sla_due||'')+(i.overdue?' ⚠':'')+'</td></tr>').join('')
+      + m.items.map(i=>'<tr><td>'+link(i.name)+'</td><td>'+esc(pName(i.project))+'</td><td style="text-align:left">'+esc(i.subject||'')+(i.decWho?'<div class="hint">Đang assign: '+esc(i.decWho)+'</div>':'')+'</td><td>'+esc(i.priority||'')+'</td><td>'+esc(i.status)+'</td><td>'+esc(fmtD(String(i.opening_date||'').slice(0,10)))+'</td><td>'+i.age+'</td><td'+(i.overdue?' class="od"':'')+'>'+esc(i._sla_due||'')+(i.overdue?' ⚠':'')+'</td></tr>').join('')
       + m.tasks.map(i=>'<tr><td><span class="tg">Task</span> '+esc(i.name)+'</td><td title="SynergyHub: '+esc(i.shProject)+'">'+esc(pName(i.project))+'</td><td style="text-align:left">'+esc(i.subject||'')+'</td><td>—</td><td>'+esc(i.status)+'</td><td>—</td><td>—</td><td'+(i.overdue?' class="od"':'')+'>'+esc(fmtD(i.planned))+(i.overdue?' ⚠':'')+'</td></tr>').join('')+'</table></td></tr>' : '';
     return '<tr class="bl-row" data-k="'+esc(m.key)+'"><td style="text-align:left;font-weight:600">'+(BL.open.has(m.key)?'▾ ':'▸ ')+esc(blName(m))+'</td><td><b>'+m.count+'</b></td><td>'+m.p1+'</td><td>'+m.high+'</td><td>'+m.medium+'</td><td>'+m.low+'</td><td'+(m.overdue?' class="od"':'')+'>'+m.overdue+'</td><td>'+(m.key?m.tcount:'—')+'</td><td'+(m.tOverdue?' class="od"':'')+'>'+(m.key?m.tOverdue:'—')+'</td><td>'+m.avgAge+'</td><td>'+m.oldest+'</td><td><b>'+m.score+'</b></td><td>'+(m.pct==null||!m.key?'—':m.pct+'%')+'</td><td style="text-align:left">'+(m.level?'<span class="ld '+m.level+'">'+LV[m.level]+'</span>':'')+'</td><td style="text-align:left">'+Object.entries(m.projects).sort((a,b)=>b[1]-a[1]).map(([c,n])=>'<span class="tg">'+esc(pName(c))+' '+n+'</span>').join(' ')+'</td></tr>'+det;
   }).join('');

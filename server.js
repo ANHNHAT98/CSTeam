@@ -1022,6 +1022,19 @@ app.post('/api/kpi/defect-decision', requireAuth, async (req, res) => {
   catch (e) { console.error('[kpi/defect-decision] lỗi:', e.message); res.status(400).json({ error: e.message }); }
 });
 
+/* ---------- Chẩn đoán người xử lý của 1 ticket (vì sao tab Tồn đọng không thấy người được assign) ----------
+   GET /api/debug/ticket-assign?name=TKT-...  → _assign từ danh sách ERP, từ bản ghi Ticket, và các ToDo tài khoản API nhìn thấy */
+app.get('/api/debug/ticket-assign', requireAuth, async (req, res) => {
+  const name = String(req.query.name || '').trim();
+  if (!/^[\w.-]{3,40}$/.test(name)) return res.status(400).json({ error: 'Thiếu / sai mã ticket.' });
+  const out = { name, build: BUILD, assignFix: '2026-12-03 (đọc Assigned To từ bản ghi ticket)' };
+  try { const r = await erp.fetchTicketsByNames([name]); const t = r[0] || null; out.list = t ? { status: t.status, project: t.project, _assign: t._assign == null ? '(không có trường _assign)' : t._assign } : '(danh sách không trả ticket này)'; } catch (e) { out.list = 'lỗi: ' + e.message; }
+  try { const d = await erp.getDoc('Ticket', name); out.doc = { status: d.status, _assign: d._assign == null ? '(không có trường _assign)' : d._assign }; } catch (e) { out.doc = 'lỗi: ' + e.message; }
+  try { const all = await erp.fetchTodoAssignees([name], {}); const open = await erp.fetchTodoAssignees([name], { activeOnly: true }); out.todoNotCancelled = all[name] || []; out.todoOpen = open[name] || []; } catch (e) { out.todo = 'lỗi: ' + e.message; }
+  out.erpUser = process.env.ERP_USER ? process.env.ERP_USER.replace(/(.{3}).*(@.*)/, '$1***$2') : (process.env.ERP_API_KEY ? 'API key' : '(chưa cấu hình)');
+  res.json(out);
+});
+
 /* ---------- Báo Cáo CS & AM: ticket của các dự án kèm HẠN SLA tính từ Opening On theo Priority (dự phòng khi ticket chưa có Estimated Deadline) ----------
    GET /api/bao-cao/cs-am/tickets?projects=[...]&statuses=[...]&limit=
    Mỗi ticket thêm trường _sla_due = Opening On + ngưỡng SLA xử lý theo Priority (Critical 1h, Urgent 4h liên tục; High 8h, Medium 72h, Low 120h giờ làm việc, trừ ngày lễ). */
