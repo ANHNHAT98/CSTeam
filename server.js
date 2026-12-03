@@ -347,13 +347,16 @@ app.get('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
   try {
     let hit = penaltyCache.get(key);
     if (!hit || req.query.refresh || Date.now() - hit.at > 5 * 60 * 1000) {
-      const from = (() => { const d = new Date(`${qq.start}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 6); return d.toISOString().slice(0, 10); })();
+      const t0 = Date.now();
+      // lùi 3 tháng trước đầu quý (giống skill): bắt ticket tồn đóng trong quý + tra lỗi lặp 90 ngày
+      const from = (() => { const d = new Date(`${qq.start}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 3); return d.toISOString().slice(0, 10); })();
+      const causeId = jira.findCauseFieldId ? await jira.findCauseFieldId().catch(() => null) : null;
       const project = process.env.ABI_JIRA_PROJECT || 'HQ';
-      const [{ issues }, causeField] = await Promise.all([
-        jira.searchIssuesWithTicketPriority({ jql: `project = "${project}" AND created >= "${from} 00:00" AND created <= "${qq.end} 23:59" ORDER BY created DESC`, maxTotal: 3000 }),
-        jira.findCauseFieldId ? jira.findCauseFieldId().catch(() => null) : null,
-      ]);
-      let rows = issues.map((i) => abiPenalty.rowFromIssue(i, { causeField }));
+      const fields = ['summary', 'status', 'created', 'resolutiondate', 'assignee', 'comment', 'customfield_10120', 'customfield_11227', 'customfield_11228', 'customfield_11230', 'customfield_11233', causeId].filter(Boolean);
+      const { issues } = await jira.searchIssuesWithTicketPriority({ jql: `project = "${project}" AND created >= "${from} 00:00" AND created <= "${qq.end} 23:59" ORDER BY created DESC`, maxTotal: 3000, fields });
+      let rows = issues.map((i) => abiPenalty.rowFromIssue(i, { causeField: causeId }));
+      issues.length = 0; // giải phóng bộ nhớ dữ liệu thô
+      console.log(`[penalty-abi] ${key}: ${rows.length} ticket Jira trong ${Math.round((Date.now() - t0) / 1000)}s`);
       // Jira không trả field SLA trong kết quả tìm kiếm → đọc SLA "Time to resolution" từng ticket
       const need = rows.filter((r) => !r.hasSla && /^P[1-4]$/.test(r.prio) && (!r.resolved || r.resolved.slice(0, 10) >= qq.start)).map((r) => r.key);
       if (need.length) {

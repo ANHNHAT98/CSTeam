@@ -60,13 +60,13 @@ async function jiraFetch(pathAndQuery, options = {}) {
  * (API cu /rest/api/3/search da bi Atlassian go bo - xem CHANGE-2046). API moi
  * phan trang bang con tro nextPageToken thay vi startAt/total.
  */
-async function searchIssues({ jql, maxTotal = 3000 }) {
+async function searchIssues({ jql, maxTotal = 3000, fields = ['*all'] }) {
   const pageSize = 100;
   let nextPageToken;
   let all = [];
   // eslint-disable-next-line no-constant-condition
   while (true) {
-    const body = { jql, maxResults: pageSize, fields: ['*all'] };
+    const body = { jql, maxResults: pageSize, fields };
     if (nextPageToken) body.nextPageToken = nextPageToken;
     const data = await jiraFetch('/rest/api/3/search/jql', { method: 'POST', body: JSON.stringify(body) });
     const issues = Array.isArray(data.issues) ? data.issues : [];
@@ -170,12 +170,14 @@ function extractSelectValue(rawFieldValue) {
  *  - fields.hqTicketId = gia tri field custom "HQ Ticket ID" (vd "TKT-20260831-00058", co the rong/None)
  * Ca 2 deu la field custom cua Jira, KHONG dung field chuan (fields.priority / issue.key) vi la field khac.
  */
-async function searchIssuesWithTicketPriority({ jql, maxTotal }) {
-  const [issues, ticketPriorityFieldId, hqTicketIdFieldId] = await Promise.all([
-    searchIssues({ jql, maxTotal }),
+async function searchIssuesWithTicketPriority({ jql, maxTotal, fields }) {
+  const [ticketPriorityFieldId, hqTicketIdFieldId] = await Promise.all([
     resolveFieldId('Ticket priority', { preferType: 'dropdown' }).catch(() => null),
     resolveFieldId('HQ Ticket ID').catch(() => null),
   ]);
+  // fields: chỉ lấy các field cần (giảm dung lượng / RAM) — tự thêm field Ticket priority & HQ Ticket ID
+  const want = fields ? [...new Set([...fields, ticketPriorityFieldId, hqTicketIdFieldId].filter(Boolean))] : undefined;
+  const issues = await searchIssues({ jql, maxTotal, ...(want ? { fields: want } : {}) });
   issues.forEach((issue) => {
     const priorityRaw = ticketPriorityFieldId ? issue.fields[ticketPriorityFieldId] : undefined;
     issue.fields.ticketPriorityDropdown = extractSelectValue(priorityRaw);
