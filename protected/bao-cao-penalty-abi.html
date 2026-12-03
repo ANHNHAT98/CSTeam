@@ -44,18 +44,33 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
   .dirty{outline:2px solid var(--y);}
   details.box summary{cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;}
+  .cmask{position:fixed;inset:0;background:rgba(10,20,36,.55);z-index:55;display:none;align-items:flex-start;justify-content:center;padding:30px 16px;overflow:auto;}
+  .cmask.on{display:flex;} .cmodal{background:#fff;border-radius:12px;width:min(1100px,100%);box-shadow:0 20px 60px rgba(0,0,0,.25);}
+  .chead{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--grid-line);} .chead h2{flex:1;} .cbody{padding:14px 18px 20px;}
+  .cbody h3{margin:16px 0 6px;} .by{font-size:11px;border-radius:20px;padding:1px 8px;white-space:nowrap;} .by.cs{background:#E6F4EC;color:var(--g);} .by.auto{background:#EAF1F8;color:var(--blueprint);} .by.hq{background:#FFF4DC;color:var(--y);}
   /* slide */
   .smask{position:fixed;inset:0;background:rgba(10,20,36,.82);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;}
   .smask.on{display:flex;} .sbar{display:flex;gap:8px;} .sbar button{background:#fff;color:var(--blueprint);} .sbar button.primary{background:var(--blueprint);color:#fff;border-color:#fff;}
   .sframe{width:min(96vw,calc((100vh - 90px) * 16 / 9));aspect-ratio:16/9;}
   .slide{width:1280px;height:720px;background:#fff;transform-origin:top left;position:relative;overflow:hidden;color:var(--ink);font-family:'IBM Plex Sans',sans-serif;}
-  .slide .sh{background:#12233D;color:#fff;padding:20px 32px;display:flex;align-items:center;gap:18px;}
-  .slide .sh h1{color:#fff;font-size:27px;margin:0;} .slide .sh .m{font-size:14px;color:#B9C6D6;margin-top:4px;}
-  .slide .sb{padding:14px 32px;display:grid;grid-template-columns:1.05fr 1fr;gap:18px;}
-  .slide .money{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
-  .slide .money div{border-radius:12px;padding:10px 14px;} .slide .money .l{font-size:12.5px;font-weight:700;text-transform:uppercase;color:var(--muted);} .slide .money .v{font-family:'Space Grotesk',sans-serif;font-size:28px;font-weight:700;margin-top:2px;} .slide .money .d{font-size:12.5px;color:var(--muted);}
-  .slide table{font-size:13.5px;} .slide th{font-size:12.5px;padding:6px 8px;} .slide td{padding:6px 8px;}
-  .slide .sf{position:absolute;left:32px;right:32px;bottom:12px;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;}
+  /* slide theo mẫu Báo cáo CS & AM (thanh đỏ, số mục, tiêu đề xanh, bảng xanh) */
+  .slide .sl-bar{position:absolute;left:60px;top:30px;width:7px;height:86px;background:#C0392B;}
+  .slide .sl-num{position:absolute;left:76px;top:31px;min-width:150px;padding:0 12px;height:30px;background:#C0392B;color:#fff;border-radius:6px;text-align:center;font-weight:700;font-size:15px;line-height:30px;font-family:Arial,sans-serif;}
+  .slide .sl-title{position:absolute;left:73px;top:64px;font-size:32px;font-weight:700;color:#0F2B66;white-space:nowrap;font-family:Arial,sans-serif;}
+  .slide .sl-brand{position:absolute;right:50px;top:24px;font-size:26px;font-weight:700;color:#1F4E9E;letter-spacing:.02em;font-family:Arial,sans-serif;}
+  .slide .sl-brand small{display:block;font-size:8px;font-weight:400;color:#5B7089;text-align:right;letter-spacing:0;}
+  .slide .sl-wrap{position:absolute;left:40px;right:40px;top:126px;bottom:30px;display:flex;flex-direction:column;gap:14px;font-family:Arial,sans-serif;}
+  .slide .kbox{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  .slide .kbox > div{border:2px solid #fff;background:#E9EDF4;border-top:8px solid #2E6DB8;padding:10px 14px;}
+  .slide .kbox > div.red{border-top-color:#C0392B;background:#FBE3E1;} .slide .kbox > div.amb{border-top-color:#E0A21B;background:#FFF3D6;}
+  .slide .kbox .l{font-size:13px;font-weight:700;color:#0F2B66;text-transform:uppercase;} .slide .kbox .v{font-size:30px;font-weight:700;margin-top:4px;color:#12233D;} .slide .kbox .d{font-size:12.5px;color:#4A5D78;margin-top:2px;}
+  .slide .kbox > div.red .v{color:#C0392B;} .slide .kbox > div.amb .v{color:#B7791F;}
+  .slide .two{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;flex:1;min-height:0;}
+  .slide .blk{display:flex;flex-direction:column;min-height:0;} .slide .blk .h{background:#2E6DB8;color:#fff;font-weight:700;font-size:16px;padding:8px 12px;}
+  .slide .blk .c{background:#E9EDF4;flex:1;padding:10px 12px;}
+  .slide table.sl{width:100%;border-collapse:collapse;font-size:14px;} .slide table.sl th{background:#2E6DB8;color:#fff;font-weight:600;padding:6px 8px;border:2px solid #fff;font-size:13px;}
+  .slide table.sl td{padding:4px 8px;border:2px solid #fff;} .slide table.sl tr:nth-child(odd) td{background:#D0D8E8;} .slide table.sl tr:nth-child(even) td{background:#E9EDF4;}
+  .slide .sf{position:absolute;left:40px;right:40px;bottom:10px;font-size:11px;color:#5B7089;display:flex;justify-content:space-between;font-family:Arial,sans-serif;}
   @media print{ .ops-topbar,.no-print,button{display:none !important;} body{background:#fff;} .panel{break-inside:avoid;} }
   @media (max-width:900px){ .cards{grid-template-columns:repeat(2,minmax(0,1fr));} .grid2{grid-template-columns:1fr;} }
 </style>
@@ -66,31 +81,31 @@
   <h1>💸 Báo cáo penalty L2 – ABI theo quý</h1>
   <p class="sub">Tính KPI L2 và tiền phạt theo điều khoản <i>ABI_L2_Penalty_Clause v2.0</i>: <b>Resolution P1–P4</b> lấy trực tiếp từ ticket Jira HQ (Ticket B, tính vào quý được đóng), <b>System Stability</b> theo 2 kịch bản (chính thức / xấu nhất), tiền phạt = Σ(Breach × Tỷ trọng) × Chi phí L2 (30% phí user quý), trần 50%. Theo dõi từng ngày trong quý; có slide cho manager.</p>
 
-  <div class="panel bar no-print">
-    <label class="field">Quý<select id="selQ"></select></label>
-    <button type="button" class="primary" id="loadBtn">⟳ Lấy dữ liệu Jira</button>
-    <span style="flex:1"></span>
-    <button type="button" id="saveBtn">💾 Lưu &amp; tính lại</button>
-    <button type="button" class="primary" id="slideBtn">🖥 Slide manager</button>
-    <button type="button" id="xlsBtn">⬇ Xuất Excel</button>
-  </div>
-  <div id="msg"></div>
-  <div id="report" style="display:none">
-    <div class="panel">
-      <h2>Tham số quý</h2>
+  <div class="panel">
+      <h2>Quý &amp; tham số tính phạt</h2>
       <div class="bar">
+        <label class="field">Quý<select id="selQ"></select></label>
         <label class="field">Phí dịch vụ hỗ trợ theo user của quý (VNĐ, chưa VAT)<input type="text" id="pFee" style="width:220px" inputmode="numeric"></label>
         <label class="field" style="flex:1;min-width:240px">Nguồn số phí<input type="text" id="pFeeSrc" placeholder="vd: mail kế toán 01/12, file ABI_DS USER_Q4"></label>
         <label class="field">Quý thứ mấy áp dụng phạt<input type="number" id="pQIdx" min="1" max="40" style="width:110px"></label>
         <label class="field">Trần phạt 50%<select id="pCap"><option value="1">Áp dụng</option><option value="0">Không áp dụng</option></select></label>
       </div>
+      <div class="bar no-print" style="margin-top:10px">
+        <button type="button" class="primary" id="saveBtn">⟳ Lưu, lấy dữ liệu Jira &amp; tính lại</button>
+        <button type="button" id="confBtn">✅ Các phần đã chốt</button>
+        <span style="flex:1"></span>
+        <button type="button" class="primary" id="slideBtn">🖥 Slide manager</button>
+        <button type="button" id="xlsBtn">⬇ Xuất Excel</button>
+      </div>
       <div class="hint" id="pHint" style="margin-top:6px"></div>
-    </div>
+  </div>
+  <div id="msg"></div>
+  <div id="report" style="display:none">
 
     <div class="panel"><div class="cards" id="cards"></div></div>
 
     <div class="panel">
-      <h2>1. Resolution theo mức ưu tiên <span class="hint">(Ticket B đóng trong kỳ, sau loại trừ)</span></h2>
+      <h2>1. Resolution theo mức ưu tiên <span class="hint">(chỉ ticket đã resolve trên Jira trong quý, sau loại trừ)</span></h2>
       <table id="tRes"></table>
     </div>
     <div class="grid2">
@@ -105,13 +120,13 @@
     </div>
     <div class="grid2">
       <div class="panel"><h2>5. Ticket vi phạm nhiều nhất</h2><table id="tTop"></table></div>
-      <div class="panel"><h2>6. Đầu mục cần chốt trước khi ký biên bản SLA quý</h2><div id="todo"></div></div>
+      <div class="panel"><h2 style="display:flex;gap:8px;align-items:center">6. Đầu mục cần chốt trước khi ký biên bản SLA quý <button type="button" class="sm no-print" id="confBtn2" style="margin-left:auto">✅ Xem phần đã chốt</button></h2><div id="todo"></div></div>
     </div>
 
     <div class="panel">
       <details class="box" id="boxTickets"><summary>7. Danh sách Ticket B (<span id="tbCount">0</span>) — loại trừ, CR, trách nhiệm P1</summary>
         <div class="bar no-print" style="margin:10px 0">
-          <label class="field">Lọc<select id="tbFilter"><option value="kpi">Tính KPI trong kỳ</option><option value="viol">Chỉ vi phạm</option><option value="open">Đang mở (chuyển kỳ)</option><option value="excl">Bị loại trừ</option><option value="p1">P1</option><option value="all">Tất cả</option></select></label>
+          <label class="field">Lọc<select id="tbFilter"><option value="kpi">Đã resolve trong quý (tính KPI)</option><option value="viol">Chỉ vi phạm</option><option value="open">Đang mở (chuyển kỳ)</option><option value="excl">Bị loại trừ</option><option value="p1">P1</option><option value="all">Tất cả</option></select></label>
           <input type="text" id="tbSearch" placeholder="Tìm mã / tiêu đề…" style="min-width:240px">
           <span class="hint">Ô sửa được: Loại trừ, Lý do, P1 do HQSOFT, Mã CR, Ngày release CR, Ghi chú CS → bấm <b>Lưu &amp; tính lại</b>.</span>
         </div>
@@ -128,6 +143,7 @@
   </div>
 </div>
 
+<div id="confMask" class="cmask"><div class="cmodal"><div class="chead"><h2 style="margin:0">✅ Các phần đã chốt để tính penalty <span id="confQ" class="hint"></span></h2><button type="button" id="confClose" class="sm">✕ Đóng</button></div><div class="cbody" id="confBody"></div></div></div>
 <div id="slideMask" class="smask"><div class="sbar no-print"><button type="button" id="slidePng" class="primary">⬇ Tải ảnh PNG</button><button type="button" id="slideFull">⛶ Toàn màn hình</button><button type="button" id="slideClose">✕ Đóng</button></div><div class="sframe"><div id="slide" class="slide"></div></div></div>
 
 <script>
@@ -158,15 +174,15 @@ $('selQ').innerHTML = quarters().map((k) => '<option value="'+k+'">'+k.replace(/
 
 async function load(refresh){
   const q = $('selQ').value; history.replaceState(null, '', '?quarter=' + q);
-  say('info', 'Đang lấy ticket Jira HQ và tính phạt… (lần đầu có thể mất 20–40 giây)'); $('loadBtn').disabled = true;
+  say('info', 'Đang lấy ticket Jira HQ và tính phạt… (lần đầu có thể mất 20–40 giây)'); $('saveBtn').disabled = true;
   try{
     D = await api('/api/bao-cao/penalty-abi?quarter=' + q + (refresh ? '&refresh=1' : ''));
     // giữ nguyên mọi chỉnh sửa đã lưu (kể cả "Không loại trừ" chặn tự loại trùng)
-    ED = { tickets: JSON.parse(JSON.stringify(D.edits || {})), stability: D.stability.map((c) => ({ ...c })), dismissed: [...(D.dismissed || [])] };
+    ED = { tickets: JSON.parse(JSON.stringify(D.edits || {})), stability: D.stability.map((c) => ({ ...c, official: c.officialByHq ? 'wait' : c.official, worst: c.worstByHq ? 'wait' : c.worst })), dismissed: [...(D.dismissed || [])] };
     say('', ''); $('report').style.display = ''; renderAll();
     if (!D.fee) say('warn', 'Chưa nhập <b>phí dịch vụ hỗ trợ theo user của quý</b> — tiền phạt đang tính = 0. Nhập ở "Tham số quý" rồi bấm <b>Lưu &amp; tính lại</b>.');
   }catch(e){ say('err', esc(e.message)); }
-  finally{ $('loadBtn').disabled = false; }
+  finally{ $('saveBtn').disabled = false; }
 }
 
 function renderAll(){ renderParams(); renderCards(); renderRes(); renderStab(); renderMoney(); renderChart(); renderTop(); renderTodo(); renderTickets(); renderCand(); }
@@ -176,6 +192,15 @@ function renderParams(){
     + ' · Chi phí L2 = 30% × phí user = <b>' + VND(D.penalty.official.l2) + '</b> · Room P1 do HQSOFT: <b>' + D.roomP1 + '</b> ticket/quý (quý 1–2 được 2, từ quý 3 còn 1)'
     + ' · Jira lấy lúc ' + esc(new Date(D.fetchedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})) + (D.saved.savedAt ? ' · Lưu gần nhất ' + esc(new Date(D.saved.savedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})) + (D.saved.savedBy ? ' (' + esc(D.saved.savedBy) + ')' : '') : '');
   ['pFee','pFeeSrc','pQIdx','pCap'].forEach((id) => $(id).oninput = $(id).onchange = () => $(id).classList.add('dirty'));
+}
+/* Ô "Ticket resolve trên Jira trong quý": chỉ ticket đã resolve trong quý (P1–P4, sau loại trừ) — thanh Đạt / Vi phạm */
+function resolvedCard(cls){
+  const fail = D.res.reduce((s2, r) => s2 + r.fail, 0); const pass = D.counts.inKpi - fail; const n = D.counts.inKpi || 1;
+  return '<div class="'+cls+'" title="Chỉ tính ticket Jira HQ mức P1–P4 đã RESOLVE trong quý (ticket chưa resolve chuyển sang quý sau), sau khi loại trừ ticket trùng / Điều 1.3">'
+    + '<div class="l">Ticket đã resolve trong quý</div>'
+    + '<div class="v">'+D.counts.inKpi+' <span style="font-size:15px;font-weight:600;color:#5B7089">ticket</span></div>'
+    + '<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:6px 0 4px;background:#fff"><i style="width:'+(pass/n*100)+'%;background:#2E7D4F"></i><i style="width:'+(fail/n*100)+'%;background:#B42318"></i></div>'
+    + '<div class="d"><b style="color:#2E7D4F">'+pass+' đạt</b> · <b style="color:#B42318">'+fail+' vi phạm</b> · '+D.counts.excluded+' loại trừ · '+D.counts.open+' chưa resolve (chuyển kỳ)</div></div>';
 }
 function renderCards(){
   const o = D.penalty.official, w = D.penalty.worst;
@@ -187,12 +212,12 @@ function renderCards(){
     + '<div class="card '+(D.resWeighted > 0 ? 'red' : 'green')+'"><div class="l">Breach Resolution có trọng số</div><div class="v">'+P(D.resWeighted,2)+'</div><div class="d">'+D.res.filter((r) => r.breach > 0).map((r) => r.prio).join(', ')+(D.res.some((r) => r.breach > 0) ? ' đang breach' : 'đều đạt KPI')+'</div></div>'
     + '<div class="card '+(D.stabOff.breach > 0 ? 'red' : 'green')+'"><div class="l">Stability – chính thức</div><div class="v">'+D.stabOff.total+' sự cố</div><div class="d">breach '+P(D.stabOff.breach,0)+'</div></div>'
     + '<div class="card '+(D.stabWorst.breach > 0 ? (D.stabWorst.breach >= .6 ? 'red' : 'yellow') : 'green')+'"><div class="l">Stability – xấu nhất</div><div class="v">'+D.stabWorst.total+' sự cố</div><div class="d">breach '+P(D.stabWorst.breach,0)+'</div></div>'
-    + '<div class="card"><div class="l">Ticket B tính KPI</div><div class="v">'+D.counts.inKpi+'</div><div class="d">'+D.res.reduce((s, r) => s + r.fail, 0)+' vi phạm · '+D.counts.excluded+' loại trừ</div></div>'
-    + '<div class="card '+(D.res.reduce((s, r) => s + r.openOverdue, 0) ? 'yellow' : '')+'"><div class="l">Đang mở chuyển kỳ</div><div class="v">'+D.counts.open+'</div><div class="d">'+D.res.reduce((s, r) => s + r.openOverdue, 0)+' đã quá hạn</div></div>';
+    + resolvedCard('card')
+    + '<div class="card '+(D.res.reduce((s, r) => s + r.openOverdue, 0) ? 'yellow' : '')+'"><div class="l">Chưa resolve (chuyển kỳ)</div><div class="v">'+D.counts.open+'</div><div class="d">'+D.res.reduce((s, r) => s + r.openOverdue, 0)+' đã quá hạn</div></div>';
 }
 function renderRes(){
   const r = D.res; const tot = (k) => r.reduce((s, x) => s + x[k], 0);
-  $('tRes').innerHTML = '<tr><th>Mức</th><th class="n">Tính KPI</th><th class="n">Đạt</th><th class="n">Vi phạm</th><th class="n">Tỷ lệ đạt</th><th class="n">KPI</th><th>Nhóm &lt; 10?</th><th class="n">Breach</th><th class="n">Tỷ trọng</th><th class="n">Breach × Tỷ trọng</th><th class="n">Đang mở</th><th class="n">Mở quá hạn</th><th class="n">Loại trừ</th></tr>'
+  $('tRes').innerHTML = '<tr><th>Mức</th><th class="n">Đã resolve</th><th class="n">Đạt</th><th class="n">Vi phạm</th><th class="n">Tỷ lệ đạt</th><th class="n">KPI</th><th>Nhóm &lt; 10?</th><th class="n">Breach</th><th class="n">Tỷ trọng</th><th class="n">Breach × Tỷ trọng</th><th class="n">Đang mở</th><th class="n">Mở quá hạn</th><th class="n">Loại trừ</th></tr>'
     + r.map((x) => '<tr><td><b>'+x.prio+'</b></td><td class="n">'+x.count+'</td><td class="n">'+x.pass+'</td><td class="n'+(x.fail?' bad':'')+'">'+x.fail+'</td><td class="n '+(x.rate==null?'':x.rate>=x.kpi?'ok':'bad')+'">'+P(x.rate)+'</td><td class="n">'+P(x.kpi,0)+'</td><td>'+esc(x.smallGroup)+'</td><td class="n'+(x.breach?' bad':'')+'">'+P(x.breach)+'</td><td class="n">'+P(x.weight,0)+'</td><td class="n"><b>'+P(x.weighted,2)+'</b></td><td class="n">'+x.openCarry+'</td><td class="n'+(x.openOverdue?' warn':'')+'">'+x.openOverdue+'</td><td class="n">'+x.excluded+'</td></tr>').join('')
     + '<tr class="tot"><td>Tổng</td><td class="n">'+tot('count')+'</td><td class="n">'+tot('pass')+'</td><td class="n">'+tot('fail')+'</td><td class="n">'+P(tot('count') ? tot('pass')/tot('count') : null)+'</td><td></td><td></td><td></td><td class="n">'+P(r.reduce((s,x)=>s+x.weight,0),0)+'</td><td class="n">'+P(D.resWeighted,2)+'</td><td class="n">'+tot('openCarry')+'</td><td class="n">'+tot('openOverdue')+'</td><td class="n">'+tot('excluded')+'</td></tr>';
 }
@@ -237,6 +262,23 @@ function renderTop(){
 }
 function renderTodo(){ $('todo').innerHTML = '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.65">' + D.todo.map((t) => '<li>'+esc(t)+'</li>').join('') + '</ul>'; }
 
+/* ---- Popup: các phần đã chốt ---- */
+function openConfirmed(){
+  if (!D) return; const c = D.confirmed; const by = (b) => '<span class="by '+(b==='CS'?'cs':/HQ/.test(b)?'hq':'auto')+'">'+esc(b)+'</span>';
+  const tbl = (head, rows) => rows.length ? '<table><tr>'+head.map((h) => '<th>'+h+'</th>').join('')+'</tr>'+rows.join('')+'</table>' : '<div class="hint">Chưa có.</div>';
+  $('confQ').textContent = '· ' + D.quarter.label;
+  $('confBody').innerHTML = '<h3 style="margin-top:0">Tham số</h3><table><tr><th>Hạng mục</th><th>Giá trị</th></tr>'
+      + '<tr><td>Phí dịch vụ hỗ trợ theo user của quý</td><td><b>'+VND(c.params.fee)+'</b>'+(c.params.feeSource?' <span class="hint">· '+esc(c.params.feeSource)+'</span>':'')+'</td></tr>'
+      + '<tr><td>Chi phí L2 (30%)</td><td>'+VND(D.penalty.official.l2)+'</td></tr><tr><td>Quý thứ mấy áp dụng phạt / room P1</td><td>'+c.params.quarterIndex+' / '+c.params.roomP1+' ticket</td></tr>'
+      + '<tr><td>Trần phạt 50%</td><td>'+(c.params.cap?'Áp dụng':'Không áp dụng')+'</td></tr><tr><td>Lưu gần nhất</td><td>'+(c.params.savedAt ? esc(new Date(c.params.savedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}))+(c.params.savedBy?' · '+esc(c.params.savedBy):'') : 'chưa lưu')+'</td></tr></table>'
+    + '<h3>Ticket B bị loại trừ ('+c.exclusions.length+')</h3>' + tbl(['Ticket','Mức','Tiêu đề','Loại trừ','Lý do','Chốt bởi'], c.exclusions.map((x) => '<tr><td>'+tk(x.key)+'</td><td>'+x.prio+'</td><td>'+esc(x.summary)+'</td><td>'+esc(x.excl)+'</td><td class="hint">'+esc(x.reason)+'</td><td>'+by(x.by)+'</td></tr>'))
+    + '<h3>Miễn tính sau release CR ('+c.crSkip.length+')</h3>' + tbl(['Ticket','Mức','Tiêu đề','Mã CR','Release'], c.crSkip.map((x) => '<tr><td>'+tk(x.key)+'</td><td>'+x.prio+'</td><td>'+esc(x.summary)+'</td><td>'+esc(x.cr)+'</td><td>'+esc(x.crDate)+'</td></tr>'))
+    + '<h3>Trách nhiệm ticket P1 ('+c.p1.length+')</h3>' + tbl(['Ticket','Tiêu đề','Do HQSOFT?','Nguyên nhân','Chốt bởi'], c.p1.map((x) => '<tr><td>'+tk(x.key)+'</td><td>'+esc(x.summary)+'</td><td class="'+(x.flag==='Y'?'bad':'ok')+'">'+(x.flag==='Y'?'Có (Y)':'Không (N)')+'</td><td class="hint">'+esc(x.cause)+'</td><td>'+by(x.by)+'</td></tr>'))
+    + '<h3>System Stability — phân loại chính thức ('+c.stability.length+')</h3>' + tbl(['Ticket','Hiện tượng','Phân loại','Đếm','RCA / nguyên nhân','Chốt bởi'], c.stability.map((x) => '<tr><td>'+tk(x.ticket)+'</td><td>'+esc(x.symptom)+'</td><td>'+esc(x.official)+'</td><td class="n">'+x.counted+'</td><td class="hint">'+esc(x.rca)+'</td><td>'+by(x.by)+'</td></tr>'))
+    + '<div class="hint" style="margin-top:12px"><span class="by cs">CS</span> = CS đã chốt và lưu · <span class="by hq">theo nguyên nhân HQ</span> = lấy từ nguyên nhân HQSOFT phản hồi trên Jira (ticket đã đóng quá 02 ngày làm việc, ABI không phản đối) · <span class="by auto">tool tự nhận</span> = tool tự loại ticket trùng. Phần chưa có ở đây vẫn đang chờ chốt (mục 6).</div>';
+  $('confMask').classList.add('on');
+}
+
 /* ---- 7. Ticket B (sửa được) ---- */
 function renderTickets(){
   const f = $('tbFilter').value; const q = $('tbSearch').value.trim().toLowerCase();
@@ -246,11 +288,11 @@ function renderTickets(){
   const exOpt = (cur) => '<option value="">—</option><option value="__none"'+(cur==='__none'?' selected':'')+'>Không loại trừ</option>' + D.excl.map((x) => '<option'+(cur===x?' selected':'')+'>'+esc(x)+'</option>').join('');
   $('tTickets').innerHTML = '<tr><th>Jira</th><th>Mức</th><th>Tiêu đề</th><th>Tạo</th><th>Resolve</th><th class="n">Cam kết / xử lý (h)</th><th>Kết quả</th><th>Kỳ</th><th style="width:170px">Loại trừ</th><th style="width:170px">Lý do</th><th style="width:70px">P1 HQ?</th><th style="width:90px">Mã CR</th><th style="width:120px">Release CR</th><th style="width:160px">Ghi chú CS</th></tr>'
     + list.map((t) => { const e = ED.tickets[t.key] || {}; const ex = e.excl || (t.exclAuto ? '' : t.excl);
-      return '<tr><td>'+tk(t.key)+'</td><td>'+t.prio+'</td><td>'+esc(t.summary)+(t.ss?'<div class="hint">'+esc(t.ss)+'</div>':'')+'</td><td>'+fmtDT(t.created)+'</td><td>'+fmtDT(t.resolved)+'</td>'
+      return '<tr><td>'+tk(t.key)+'</td><td>'+t.prio+'</td><td>'+esc(t.summary)+(t.ss?'<div class="hint">'+esc(t.ss)+'</div>':'')+(t.cause?'<div class="hint" title="'+esc(t.cause.text)+'">🔎 Nguyên nhân HQ: '+esc(t.cause.text.slice(0,120))+'</div>':'')+'</td><td>'+fmtDT(t.created)+'</td><td>'+fmtDT(t.resolved)+'</td>'
         + '<td class="n">'+(t.goalH==null?'—':Math.round(t.goalH*10)/10)+' / '+(t.elH==null?'—':Math.round(t.elH*10)/10)+'</td><td class="'+(t.result==='Đạt'?'ok':/Vi phạm|quá hạn/.test(t.result)?'bad':'')+'">'+esc(t.result)+'</td><td>'+esc(t.period.replace('Chưa đóng → chuyển kỳ','Chuyển kỳ'))+(t.crSkip?'<div class="hint">CR ổn định</div>':'')+'</td>'
         + '<td><select data-k="'+t.key+'" data-f="excl">'+exOpt(ex)+'</select>'+(t.exclAuto && !e.excl ? '<div class="hint">tự loại: Trùng ticket</div>' : '')+'</td>'
         + '<td><input type="text" data-k="'+t.key+'" data-f="exclReason" value="'+esc(e.exclReason != null ? e.exclReason : t.exclReason)+'"></td>'
-        + '<td>'+(t.prio==='P1' ? '<select data-k="'+t.key+'" data-f="p1Flag">'+['?','Y','N'].map((v) => '<option'+((e.p1Flag||t.p1Flag)===v?' selected':'')+'>'+v+'</option>').join('')+'</select>' : '')+'</td>'
+        + '<td>'+(t.prio==='P1' ? '<select data-k="'+t.key+'" data-f="p1Flag">'+['?','Y','N'].map((v) => '<option'+((e.p1Flag||t.p1Flag)===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'+(t.p1Auto?'<div class="hint">theo nguyên nhân HQ</div>':'') : '')+'</td>'
         + '<td><input type="text" data-k="'+t.key+'" data-f="crCode" value="'+esc(e.crCode||'')+'"></td><td><input type="date" data-k="'+t.key+'" data-f="crDate" value="'+esc(e.crDate||'')+'"></td>'
         + '<td><input type="text" data-k="'+t.key+'" data-f="csNote" value="'+esc(e.csNote||'')+'"></td></tr>'; }).join('');
   $('tTickets').querySelectorAll('[data-k]').forEach((el) => { el.oninput = el.onchange = () => { const k = el.dataset.k; ED.tickets[k] = { ...(ED.tickets[k]||{}), [el.dataset.f]: el.value }; el.classList.add('dirty'); }; });
@@ -266,9 +308,9 @@ function renderCand(){
     + ED.stability.map((c, i) => { const s = byKey[c.ticket] || {};
       return '<tr><td>'+(i+1)+'</td><td><input type="text" data-i="'+i+'" data-f="ticket" value="'+esc(c.ticket)+'">'+(c.isNew?'<div class="tag" style="margin-top:3px">mới tự lọc</div>':'')+'</td><td><input type="date" data-i="'+i+'" data-f="created" value="'+esc(c.created)+'"></td><td>'+esc(c.priority||'')+'</td>'
         + '<td><input type="text" data-i="'+i+'" data-f="symptom" value="'+esc(c.symptom)+'"></td><td><input type="text" data-i="'+i+'" data-f="origin" value="'+esc(c.origin||'')+'"></td>'
-        + '<td><input type="text" data-i="'+i+'" data-f="rca" value="'+esc(c.rca||'')+'" placeholder="RCA từ mail…"><div class="hint">'+esc(c.source||'')+'</div></td>'
+        + '<td><input type="text" data-i="'+i+'" data-f="rca" value="'+esc(c.rca||'')+'" placeholder="RCA từ mail…"><div class="hint">'+esc(c.source||'')+'</div>'+(s.hqCause?'<div class="hint" title="'+esc(s.hqCause)+'">🔎 HQ ('+esc(s.hqCauseSource||'')+'): '+esc(String(s.hqCause).slice(0,90))+' → <b>'+esc(D.classes[s.hqClass]||'')+'</b></div>':'')+'</td>'
         + '<td><select data-i="'+i+'" data-f="inPeriod"><option'+(c.inPeriod==='Y'?' selected':'')+'>Y</option><option'+(c.inPeriod==='N'?' selected':'')+'>N</option></select></td>'
-        + '<td><select data-i="'+i+'" data-f="official">'+opt(c.official)+'</select></td><td><select data-i="'+i+'" data-f="worst">'+opt(c.worst)+'</select></td>'
+        + '<td><select data-i="'+i+'" data-f="official">'+opt(s.officialByHq ? 'wait' : c.official)+'</select>'+(s.officialByHq?'<div class="hint">đang tính: <b>'+esc(D.classes[s.official])+'</b> (theo nguyên nhân HQ)</div>':'')+'</td><td><select data-i="'+i+'" data-f="worst">'+opt(s.worstByHq ? 'wait' : c.worst)+'</select>'+(s.worstByHq?'<div class="hint">đang tính: <b>'+esc(D.classes[s.worst])+'</b> (theo nguyên nhân HQ)</div>':'')+'</td>'
         + '<td><input type="text" data-i="'+i+'" data-f="release" value="'+esc(c.release||'')+'"></td><td class="n">'+(s.officialCount||0)+' / '+(s.worstCount||0)+'</td><td><button type="button" class="sm danger" data-del="'+i+'">Bỏ</button></td></tr>'; }).join('');
   $('tCand').querySelectorAll('[data-i]').forEach((el) => { el.oninput = el.onchange = () => { const c = ED.stability[+el.dataset.i]; c[el.dataset.f] = el.value; delete c.isNew; el.classList.add('dirty'); }; });
   $('tCand').querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { const c = ED.stability.splice(+b.dataset.del, 1)[0]; if (c && c.auto) ED.dismissed.push(c.ticket); renderCand(); });
@@ -276,11 +318,12 @@ function renderCand(){
 $('addCand').onclick = () => { ED.stability.push({ ticket:'', created: D.quarter.start, priority:'', symptom:'', origin:'', rca:'', source:'Nhập tay', official:'wait', worst:'room1', release:'', inPeriod:'Y' }); renderCand(); };
 
 $('saveBtn').onclick = async () => {
-  if (!D) return; $('saveBtn').disabled = true; say('info', 'Đang lưu và tính lại…');
+  if (!D) { await load(true); return; }
+  $('saveBtn').disabled = true; say('info', 'Đang lưu, lấy dữ liệu Jira mới nhất và tính lại…');
   try{
     await api('/api/bao-cao/penalty-abi', { quarter: D.quarter.key, fee: Number(String($('pFee').value).replace(/[^\d]/g, '')) || 0, feeSource: $('pFeeSrc').value, quarterIndex: Number($('pQIdx').value) || 1, cap: $('pCap').value === '1',
-      tickets: ED.tickets, stability: ED.stability.filter((c) => c.ticket).map((c) => { const { isNew, auto, officialCount, worstCount, ...rest } = c; return rest; }), dismissed: ED.dismissed });
-    await load(false); say('ok', 'Đã lưu và tính lại tiền phạt.');
+      tickets: ED.tickets, stability: ED.stability.filter((c) => c.ticket).map((c) => { const { isNew, auto, officialCount, worstCount, hqCause, hqCauseSource, hqClass, officialByHq, worstByHq, ...rest } = c; return rest; }), dismissed: ED.dismissed });
+    await load(true); say('ok', 'Đã lưu, cập nhật Jira và tính lại tiền phạt.');
   }catch(e){ say('err', esc(e.message)); }
   finally{ $('saveBtn').disabled = false; }
 };
@@ -288,20 +331,40 @@ $('saveBtn').onclick = async () => {
 /* ---- Slide manager ---- */
 function slideHtml(){
   const o = D.penalty.official, w = D.penalty.worst; const last = D.daily[D.daily.length - 1] || {};
-  return '<div class="sh"><div><h1>Penalty L2 – ABI · '+esc(D.quarter.label)+'</h1><div class="m">Kỳ '+fmtD(D.quarter.start)+' – '+fmtD(D.quarter.end)+' · số liệu Jira tới '+fmtD(last.date||'')+' · quý thứ '+D.quarterIndex+' áp dụng phạt</div></div></div>'
-    + '<div class="sb"><div>'
-    + '<div class="money"><div style="background:#FDECEC"><div class="l">Tiền phạt chính thức</div><div class="v" style="color:#B42318">'+VND(o.penalty)+'</div><div class="d">'+P(o.pctFee)+' phí user quý · breach '+P(o.total,2)+'</div></div>'
-    + '<div style="background:#FFF4DC"><div class="l">Kịch bản xấu nhất</div><div class="v" style="color:#B7791F">'+VND(w.penalty)+'</div><div class="d">'+P(w.pctFee)+' phí user'+(D.cap && w.before > w.penalty ? ' · đã chạm trần 50%' : '')+'</div></div>'
-    + '<div style="background:#EAF1F8"><div class="l">Chi phí L2 (30% phí user)</div><div class="v">'+VND(o.l2)+'</div><div class="d">'+(D.cap ? 'trần '+VND(o.cap) : 'không áp dụng trần')+'</div></div>'
-    + '<div style="background:#EAF1F8"><div class="l">Ticket B tính KPI</div><div class="v">'+D.counts.inKpi+'</div><div class="d">'+D.res.reduce((s, r) => s + r.fail, 0)+' vi phạm · '+D.counts.open+' đang mở chuyển kỳ</div></div></div>'
-    + '<h3 style="margin:10px 0 4px">Resolution theo mức ưu tiên</h3><table><tr><th>Mức</th><th class="n">Ticket</th><th class="n">Vi phạm</th><th class="n">Tỷ lệ đạt</th><th class="n">KPI</th><th class="n">Breach × TT</th></tr>'
-    + D.res.map((x) => '<tr><td><b>'+x.prio+'</b></td><td class="n">'+x.count+'</td><td class="n">'+x.fail+'</td><td class="n '+(x.rate==null?'':x.rate>=x.kpi?'ok':'bad')+'">'+P(x.rate)+'</td><td class="n">'+P(x.kpi,0)+'</td><td class="n"><b>'+P(x.weighted,2)+'</b></td></tr>').join('') + '</table></div>'
-    + '<div><h3 style="margin:0 0 6px">System Stability</h3><table><tr><th>Thành phần</th><th class="n">Chính thức</th><th class="n">Xấu nhất</th></tr>'
-    + [['Lặp lại + kéo theo','repeat'],['Miss build','missbuild'],['Room 1 vượt room','room1'],['Room 2 vượt room','room2'],['P1 do HQSOFT vượt room','p1Over']].map(([l,k]) => '<tr><td>'+l+'</td><td class="n">'+D.stabOff[k]+'</td><td class="n">'+D.stabWorst[k]+'</td></tr>').join('')
-    + '<tr class="tot"><td>Tổng sự cố → breach</td><td class="n">'+D.stabOff.total+' → '+P(D.stabOff.breach,0)+'</td><td class="n">'+D.stabWorst.total+' → '+P(D.stabWorst.breach,0)+'</td></tr></table>'
-    + '<h3 style="margin:14px 0 6px">Ticket vi phạm nhiều nhất</h3><table><tr><th>Ticket</th><th>Mức</th><th>Tiêu đề</th><th class="n">Vượt</th></tr>'
-    + (D.topViol.slice(0, 5).map((t) => '<tr><td><b>'+esc(t.key)+'</b></td><td>'+t.prio+'</td><td>'+esc(t.summary.slice(0, 48))+'</td><td class="n bad">+'+t.overH+'h</td></tr>').join('') || '<tr><td colspan="4" class="hint">Không có</td></tr>') + '</table></div></div>'
-    + '<div class="sf"><span>Căn cứ: ABI_L2_Penalty_Clause v2.0 · Resolution theo SLA Jira HQ · tiền phạt khấu trừ hoá đơn kỳ sau khi ký biên bản SLA quý</span><span>HQSOFT Ops Console</span></div>';
+  // biểu đồ ngang: tỷ lệ đạt từng mức P so với KPI
+  const bars = '<svg viewBox="0 0 560 250" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="font-family:Arial">'
+    + [0, .25, .5, .75, 1].map((f) => '<line x1="'+(70+f*340)+'" x2="'+(70+f*340)+'" y1="10" y2="215" stroke="#C8D2E0"/><text x="'+(70+f*340)+'" y="232" font-size="12" fill="#4A5D78" text-anchor="middle">'+(f*100)+'%</text>').join('')
+    + D.res.map((x, i) => { const y = 18 + i * 50; const rate = x.rate == null ? 0 : x.rate; const ok = x.rate == null || x.breach === 0; const col = ok ? '#2E7D4F' : '#C0392B';
+        return '<text x="8" y="'+(y+20)+'" font-size="18" font-weight="700" fill="#0F2B66">'+x.prio+'</text>'
+          + '<rect x="70" y="'+y+'" width="340" height="28" fill="#fff"/><rect x="70" y="'+y+'" width="'+(rate*340)+'" height="28" fill="'+col+'"/>'
+          + '<line x1="'+(70+x.kpi*340)+'" x2="'+(70+x.kpi*340)+'" y1="'+(y-5)+'" y2="'+(y+33)+'" stroke="#12233D" stroke-width="3"/>'
+          + '<text x="'+(70+Math.max(rate*340, 0)+6)+'" y="'+(y+19)+'" font-size="14" font-weight="700" fill="'+(rate*340 > 280 ? '#fff' : col)+'"'+(rate*340 > 280 ? ' text-anchor="end" dx="-12"' : '')+'>'+(x.rate == null ? 'chưa có' : P(x.rate))+'</text>'
+          + '<text x="420" y="'+(y+12)+'" font-size="12.5" fill="#4A5D78">'+x.count+' ticket · '+x.fail+' VP</text><text x="420" y="'+(y+27)+'" font-size="12" font-weight="700" fill="'+col+'">breach×TT '+P(x.weighted,2)+'</text>'; }).join('')
+    + '<text x="70" y="248" font-size="11" fill="#4A5D78">Vạch đen = KPI (P1/P2 95%, P3/P4 90%) · nhóm &lt; 10 ticket, ≤ 1 vi phạm được xem là đạt</text></svg>';
+  // diễn biến tiền phạt theo tuần
+  const wk = D.daily.filter((x, i) => i % 7 === 6 || i === D.daily.length - 1);
+  const max = Math.max(1, ...wk.map((x) => x.penaltyWorst), D.cap ? (o.cap || 0) : 0);
+  const X = (i) => 40 + (wk.length < 2 ? 0 : i * 440 / (wk.length - 1)); const Y = (v) => 130 - v / max * 115;
+  const line = (k, col) => '<polyline fill="none" stroke="'+col+'" stroke-width="3" points="'+wk.map((x, i) => X(i)+','+Y(x[k])).join(' ')+'"/>' + wk.map((x, i) => '<circle cx="'+X(i)+'" cy="'+Y(x[k])+'" r="3.5" fill="'+col+'"/>').join('');
+  const trend = '<svg viewBox="0 0 500 160" width="100%" height="122" style="font-family:Arial">'
+    + (D.cap && o.cap ? '<line x1="40" x2="480" y1="'+Y(o.cap)+'" y2="'+Y(o.cap)+'" stroke="#E0A21B" stroke-dasharray="5 4"/><text x="480" y="'+(Y(o.cap)-4)+'" font-size="11" fill="#B7791F" text-anchor="end">trần '+VNDs(o.cap)+'</text>' : '')
+    + line('penaltyWorst', '#C0392B') + line('penaltyOff', '#2E6DB8')
+    + wk.map((x, i) => (wk.length <= 8 || i % 2 === 0 || i === wk.length - 1) ? '<text x="'+X(i)+'" y="152" font-size="11" fill="#4A5D78" text-anchor="middle">'+fmtD(x.date)+'</text>' : '').join('')
+    + '<text x="40" y="12" font-size="11" fill="#4A5D78">— xấu nhất (đỏ) · chính thức (xanh)</text></svg>';
+  const st = [['Lặp lại + kéo theo','repeat'],['Miss build','missbuild'],['Room 1 / Room 2 vượt room',null],['P1 do HQSOFT vượt room','p1Over']];
+  return '<div class="sl-bar"></div><div class="sl-num">ABI · '+esc(D.quarter.label)+'</div><div class="sl-title">Penalty L2 – KPI Resolution &amp; System Stability</div>'
+    + '<div class="sl-brand">HQSOFT<small>Distribution &amp; Retail Solution Expert</small></div>'
+    + '<div class="sl-wrap"><div class="kbox">'
+    + '<div class="'+(o.penalty > 0 ? 'red' : '')+'"><div class="l">Tiền phạt chính thức</div><div class="v">'+VND(o.penalty)+'</div><div class="d">'+P(o.pctFee)+' phí user quý · breach '+P(o.total,2)+'</div></div>'
+    + '<div class="amb"><div class="l">Kịch bản xấu nhất</div><div class="v">'+VND(w.penalty)+'</div><div class="d">'+P(w.pctFee)+' phí user'+(D.cap && w.before > w.penalty ? ' · chạm trần 50%' : '')+'</div></div>'
+    + '<div><div class="l">Chi phí L2 (30% phí user)</div><div class="v">'+VND(o.l2)+'</div><div class="d">'+(D.cap ? 'trần phạt '+VND(o.cap) : 'không áp dụng trần')+'</div></div>'
+    + resolvedCard('')+'</div>'
+    + '<div class="two"><div class="blk"><div class="h">Resolution theo mức ưu tiên — tỷ lệ đạt so với KPI</div><div class="c">'+bars+'</div></div>'
+    + '<div class="blk"><div class="h">Diễn biến tiền phạt trong quý &amp; System Stability</div><div class="c">'+trend
+    + '<table class="sl"><tr><th style="text-align:left">Stability</th><th>Chính thức</th><th>Xấu nhất</th></tr>'
+    + st.map(([l, k]) => '<tr><td>'+l+'</td><td style="text-align:center">'+(k ? D.stabOff[k] : D.stabOff.room1 + D.stabOff.room2)+'</td><td style="text-align:center">'+(k ? D.stabWorst[k] : D.stabWorst.room1 + D.stabWorst.room2)+'</td></tr>').join('')
+    + '<tr><td><b>Tổng sự cố → breach</b></td><td style="text-align:center"><b>'+D.stabOff.total+' → '+P(D.stabOff.breach,0)+'</b></td><td style="text-align:center"><b>'+D.stabWorst.total+' → '+P(D.stabWorst.breach,0)+'</b></td></tr></table></div></div></div></div>'
+    + '<div class="sf"><span>Kỳ '+fmtD(D.quarter.start)+' – '+fmtD(D.quarter.end)+' · số liệu Jira tới '+fmtD(last.date||'')+' · quý thứ '+D.quarterIndex+' áp dụng phạt · căn cứ ABI_L2_Penalty_Clause v2.0</span><span>HQSOFT Ops Console</span></div>';
 }
 function fitSlide(){ const f = document.querySelector('.sframe'); $('slide').style.transform = 'scale(' + (f.clientWidth / 1280) + ')'; }
 $('slideBtn').onclick = () => { if (!D) return; $('slide').innerHTML = slideHtml(); $('slideMask').classList.add('on'); fitSlide(); };
@@ -331,8 +394,10 @@ $('xlsBtn').onclick = () => {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(D.daily.map((x) => ({ Ngày: x.date, Đóng: x.closed, 'Vi phạm': x.violated, 'Breach Res': x.resWeighted, 'Stability CT': x.stabOff, 'Stability XN': x.stabWorst, 'Phạt CT': x.penaltyOff, 'Phạt XN': x.penaltyWorst }))), 'Theo_ngay');
   XLSX.writeFile(wb, 'ABI_L2_Penalty_' + D.quarter.key + '.xlsx');
 };
-$('loadBtn').onclick = () => load(true);
 $('selQ').onchange = () => load(false);
+$('confBtn').onclick = $('confBtn2').onclick = openConfirmed;
+$('confClose').onclick = () => $('confMask').classList.remove('on');
+$('confMask').addEventListener('mousedown', (e) => { if (e.target === $('confMask')) $('confMask').classList.remove('on'); });
 load(false);
 </script>
 </body>

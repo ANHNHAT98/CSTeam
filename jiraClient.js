@@ -185,7 +185,19 @@ async function searchIssuesWithTicketPriority({ jql, maxTotal }) {
   return { issues, ticketPriorityFieldId, hqTicketIdFieldId };
 }
 
+/** Tìm field custom chứa nguyên nhân / root cause (tên có "nguyên nhân", "root cause", "RCA"), không có trả null. */
+let causeFieldCache;
+async function findCauseFieldId() {
+  if (causeFieldCache !== undefined) return causeFieldCache;
+  const allFields = await jiraFetch('/rest/api/3/field');
+  const re = /nguy[eê]n nh[aâ]n|root ?cause|\brca\b/i;
+  const f = (Array.isArray(allFields) ? allFields : []).find((x) => x.custom && re.test(String(x.name || '')));
+  causeFieldCache = f ? f.id : null;
+  return causeFieldCache;
+}
+
 module.exports = {
+  findCauseFieldId,
   isConfigured,
   searchIssues,
   searchIssuesWithTicketPriority,

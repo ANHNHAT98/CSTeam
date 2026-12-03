@@ -70,7 +70,33 @@ const textOf = (v) => {
   if (v.content) { const out = []; const walk = (n) => { if (!n) return; if (n.text) out.push(n.text); (n.content || []).forEach(walk); }; walk(v); return out.join(' '); }
   return '';
 };
-function rowFromIssue(i) {
+/* Nguyên nhân HQ phản hồi: field "Nguyên nhân / Root cause" trên Jira (nếu có) → không có thì lấy comment mới nhất của HQSOFT có chữ "nguyên nhân / root cause / RCA". */
+const CAUSE_KW = /nguy[eê]n nh[aâ]n|root ?cause|\brca\b/i;
+function causeOf(f, causeField) {
+  const fv = causeField ? clean(textOf(f[causeField])) : '';
+  if (fv) return { text: fv.slice(0, 600), source: 'field Jira', at: '' };
+  const cs = ((f.comment && f.comment.comments) || []).slice().reverse();
+  for (const c of cs) {
+    const body = clean(textOf(c.body)); const mail = String((c.author && c.author.emailAddress) || '').toLowerCase();
+    const name = String((c.author && c.author.displayName) || '');
+    if (!CAUSE_KW.test(body)) continue;
+    if (mail && !/hqsoft/.test(mail) && !/hqsoft|hq soft/i.test(name)) continue; // chỉ lấy phản hồi của HQSOFT
+    const i = body.search(CAUSE_KW);
+    return { text: body.slice(Math.max(0, i), i + 600), source: 'comment ' + (name || mail || 'HQSOFT'), at: String(c.created || '').slice(0, 10) };
+  }
+  return null;
+}
+/* Phân loại gợi ý từ nguyên nhân HQ (theo bảng phân loại Điều 1.2 / 1.3). */
+const CAUSE_RULES = [
+  ['excl13', /\bsap\b|h[aạ] t[aầ]ng|server (c[uủ]a )?abi|m[aạ]ng (internet|n[oộ]i b[oộ])|b[eê]n th[uứ] (ba|3)|vendor|viettel|middleware|d[uữ] li[eệ]u (do|t[uừ]|c[uủ]a) (abi|sap|kh)|user (thao t[aá]c|nh[aậ]p)|thao t[aá]c (sai|ch[uư]a [dđ][uú]ng)|c[aấ]u h[iì]nh (c[uủ]a |ph[ií]a )?abi|ngo[aà]i ph[aạ]m vi|kh[oô]ng (ph[aả]i )?l[oỗ]i (c[uủ]a )?(h[eệ] th[oố]ng|hqsoft|ph[aầ]n m[eề]m)|ch[oờ] abi/i],
+  ['missbuild', /r[oớ]t build|thi[eế]u build|miss ?build|sai build|deploy (thi[eế]u|sai|nh[aầ]m)|up (thi[eế]u|sai)|source (c[uũ]|ch[uư]a c[aậ]p nh[aậ]t)|ch[uư]a (deploy|c[aậ]p nh[aậ]t b[aả]n)|kh[oô]ng c[oó] rc/i],
+  ['repeat', /ch[uư]a (fix|kh[aắ]c ph[uụ]c|x[uử] l[yý]|s[uử]a) (tri[eệ]t [dđ][eể]|h[eế]t)|l[aặ]p l[aạ]i|t[aá]i (di[eễ]n|ph[aá]t|xu[aấ]t hi[eệ]n)|l[oỗ]i c[uũ]/i],
+  ['keotheo', /k[eé]o theo|do (b[aả]n|l[aầ]n) (s[uử]a|fix|release|c[aậ]p nh[aậ]t) (tr[uướ][oớ]c|l[aầ]n tr[uướ][oớ]c)|ph[aá]t sinh (sau|t[uừ]) (b[aả]n )?(release|c[aậ]p nh[aậ]t|s[uử]a)|[aả]nh h[uưở][oở]ng (t[uừ]|do) (b[aả]n )?(release|fix)/i],
+  ['workaround', /workaround|gi[aả]i ph[aá]p t[aạ]m|x[uử] l[yý] t[aạ]m|t[aạ]m th[oờ]i/i],
+];
+function classifyCause(text) { if (!text) return ''; for (const [k, re] of CAUSE_RULES) if (re.test(text)) return k; return 'new'; }
+
+function rowFromIssue(i, opts = {}) {
   const f = i.fields || {};
   const t = f.customfield_10120 || {}; const cc = t.completedCycles || []; const on = t.ongoingCycle;
   const goal = ((on || cc[0] || {}).goalDuration || {}).millis;
@@ -81,6 +107,7 @@ function rowFromIssue(i) {
     prio, module: textOf(f.customfield_11228), goalH: goal == null ? null : goal / 3600000, elH: (cc.length || on) ? el / 3600000 : null,
     summary: clean(f.summary).slice(0, 160), ss: clean(textOf(f.customfield_11233)), note: clean(textOf(f.customfield_11230)).slice(0, 200),
     assignee: (f.assignee && f.assignee.displayName) || '', hasSla: Boolean(f.customfield_10120),
+    cause: causeOf(f, opts.causeField),
   };
 }
 
@@ -150,8 +177,12 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
     const crSkip = Boolean(e.crCode && e.crDate && (r.prio === 'P3' || r.prio === 'P4') && networkDays(e.crDate, r.created) <= cfg.crStableDays);
     const countKpi = period === 'Trong kỳ' && !excl && !crSkip && result !== 'Chưa có SLA';
     const p1In = r.prio === 'P1' && !excl && (period === 'Trong kỳ' || inQ(r.created));
-    const p1Flag = r.prio === 'P1' ? (e.p1Flag || '?') : '';
-    return { ...r, goalH: goal, result, period, excl, exclReason, exclAuto, crCode: e.crCode || '', crDate: e.crDate || '', crSkip, countKpi, violation: countKpi && result === 'Vi phạm', p1In, p1Flag, csNote: e.csNote || '' };
+    const causeClass = r.cause ? classifyCause(r.cause.text) : '';
+    // P1 chưa chốt → gợi ý từ nguyên nhân HQ: Điều 1.3 → N; lỗi lặp / kéo theo / build / lỗi phần mềm → Y
+    const p1Set = e.p1Flag === 'Y' || e.p1Flag === 'N' ? e.p1Flag : '';
+    const p1Auto = r.prio === 'P1' && !p1Set && causeClass ? (causeClass === 'excl13' ? 'N' : causeClass === 'workaround' ? '' : 'Y') : '';
+    const p1Flag = r.prio === 'P1' ? (p1Set || p1Auto || '?') : '';
+    return { ...r, goalH: goal, result, period, excl, exclReason, exclAuto, crCode: e.crCode || '', crDate: e.crDate || '', crSkip, countKpi, violation: countKpi && result === 'Vi phạm', p1In, p1Flag, p1Auto: Boolean(p1Auto), causeClass, csNote: e.csNote || '' };
   });
 
   // 1. Resolution theo mức P
@@ -181,7 +212,25 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
   // đã lưu danh sách → ứng viên mới tự lọc chỉ là gợi ý (Chờ phân loại ở cả 2 kịch bản) cho tới khi CS xem
   if (savedSt) { const have = new Set(savedSt.map((c) => c.ticket)); stability = [...savedSt, ...auto.filter((c) => !have.has(c.ticket) && !(saved.dismissed || []).includes(c.ticket)).map((c) => ({ ...c, official: 'wait', worst: 'wait', isNew: true }))]; }
   else stability = auto.filter((c) => !(saved.dismissed || []).includes(c.ticket));
-  stability = stability.map((c) => ({ ...c, inPeriod: c.inPeriod === 'Y' || c.inPeriod === 'N' ? c.inPeriod : (inQ(c.created) ? 'Y' : 'N') }));
+  // ticket có nguyên nhân HQ là lặp lại / kéo theo / miss build → thêm vào ứng viên nếu chưa có
+  const tByKey = Object.fromEntries(tickets.map((t) => [t.key, t]));
+  const haveC = new Set(stability.map((c) => c.ticket));
+  tickets.filter((t) => !t.excl && ['repeat', 'keotheo', 'missbuild'].includes(t.causeClass) && inQ(t.created) && !haveC.has(t.key) && !(saved.dismissed || []).includes(t.key))
+    .forEach((t) => stability.push({ ticket: t.key, created: day(t.created), priority: t.prio, symptom: t.summary, origin: '', origin_resolved: '', rca: '', source: 'Nguyên nhân HQ phản hồi', official: 'wait', worst: 'wait', release: t.causeClass === 'missbuild' ? `REL-? (${t.key})` : '', todo: 'Đối chiếu RCA với ABI', auto: true, isNew: savedSt ? true : undefined }));
+  // áp nguyên nhân HQ: ticket đã đóng mà ABI không phản đối (Điều 1.2: quá 02 ngày làm việc coi như đồng ý) → dùng làm phân loại CHÍNH THỨC nếu CS chưa chốt;
+  // kịch bản xấu nhất: nguyên nhân bất lợi (lặp/kéo theo/build) giữ nguyên, nguyên nhân có lợi (Điều 1.3/mới/workaround) vẫn tính Room 2 vì ABI có thể chưa đồng ý
+  const DONE = /closed|resolved|done|completed|ho[aà]n t[aấ]t/i;
+  stability = stability.map((c) => {
+    const t = tByKey[c.ticket]; const out = { ...c, inPeriod: c.inPeriod === 'Y' || c.inPeriod === 'N' ? c.inPeriod : (inQ(c.created) ? 'Y' : 'N') };
+    if (t && t.cause) {
+      out.hqCause = t.cause.text; out.hqCauseSource = t.cause.source + (t.cause.at ? ' ' + t.cause.at : ''); out.hqClass = t.causeClass;
+      if (!out.rca) out.rca = t.cause.text.slice(0, 300);
+      const closedOk = t.resolved && DONE.test(t.status) && networkDays(t.resolved, now.toISOString().slice(0, 10)) > 2;
+      if (out.official === 'wait' && closedOk) { out.official = t.causeClass; out.officialByHq = true; }
+      if (out.worst === 'wait' || out.isNew || out.auto) { out.worst = ['repeat', 'keotheo', 'missbuild'].includes(t.causeClass) ? t.causeClass : 'room2'; out.worstByHq = true; }
+    }
+    return out;
+  });
   const countScen = (field) => {
     const cnt = { repeat: 0, missbuild: 0, room1: 0, room2: 0 }; const seenRel = new Set(); let r1 = 0; let r2 = 0;
     stability.forEach((c) => {
@@ -239,13 +288,22 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
     !fee && 'Chưa nhập phí dịch vụ hỗ trợ theo user của quý — tiền phạt đang = 0.',
   ].filter(Boolean);
 
+  // các phần đã chốt dùng để tính phạt (popup "Đã chốt")
+  const confirmed = {
+    params: { fee, feeSource: saved.feeSource || '', quarterIndex: qIndex, roomP1, cap, savedAt: saved.savedAt || null, savedBy: saved.savedBy || '' },
+    exclusions: tickets.filter((t) => t.excl && t.period === 'Trong kỳ').map((t) => ({ key: t.key, prio: t.prio, summary: t.summary, excl: t.excl, reason: t.exclReason, by: t.exclAuto ? 'tool tự nhận' : 'CS' })),
+    crSkip: tickets.filter((t) => t.crSkip).map((t) => ({ key: t.key, prio: t.prio, summary: t.summary, cr: t.crCode, crDate: t.crDate })),
+    p1: tickets.filter((t) => t.p1In && t.p1Flag !== '?').map((t) => ({ key: t.key, summary: t.summary, flag: t.p1Flag, by: t.p1Auto ? 'theo nguyên nhân HQ' : 'CS', cause: t.cause ? t.cause.text.slice(0, 200) : '' })),
+    stability: stability.filter((c) => c.inPeriod === 'Y' && c.official !== 'wait').map((c) => ({ ticket: c.ticket, symptom: c.symptom, official: CLASS[c.official], counted: c.officialCount || 0, by: c.officialByHq ? 'theo nguyên nhân HQ' : 'CS', rca: (c.rca || '').slice(0, 200) })),
+  };
+
   // top ticket vi phạm (gồm ticket tồn từ quý trước)
   const topViol = tickets.filter((t) => t.violation).sort((a, b) => (b.elH - b.goalH) - (a.elH - a.goalH)).slice(0, 10)
     .map((t) => ({ key: t.key, prio: t.prio, summary: t.summary, overH: Math.round((t.elH - t.goalH) * 10) / 10, carried: day(t.created) < qq.start }));
 
   return {
     quarter: qq, quarterIndex: qIndex, roomP1, fee, feeSource: saved.feeSource || '', cap, cfg: { kpi: cfg.kpi, weight: cfg.weight, smallGroup: cfg.smallGroup, room1: cfg.room1, room2: cfg.room2, l2Rate: cfg.l2Rate, capRate: cfg.capRate },
-    tickets, res, resWeighted, stability, stabOff, stabWorst, penalty, daily, todo, topViol,
+    tickets, res, resWeighted, stability, stabOff, stabWorst, penalty, daily, todo, topViol, confirmed,
     counts: { total: tickets.length, inKpi: tickets.filter((t) => t.countKpi).length, open: tickets.filter((t) => t.period === 'Chưa đóng → chuyển kỳ' && !t.excl).length, excluded: tickets.filter((t) => t.period === 'Trong kỳ' && !t.countKpi).length },
     excl: EXCL, classes: CLASS,
   };

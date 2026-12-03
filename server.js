@@ -349,8 +349,11 @@ app.get('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
     if (!hit || req.query.refresh || Date.now() - hit.at > 5 * 60 * 1000) {
       const from = (() => { const d = new Date(`${qq.start}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 6); return d.toISOString().slice(0, 10); })();
       const project = process.env.ABI_JIRA_PROJECT || 'HQ';
-      const { issues } = await jira.searchIssuesWithTicketPriority({ jql: `project = "${project}" AND created >= "${from} 00:00" AND created <= "${qq.end} 23:59" ORDER BY created DESC`, maxTotal: 3000 });
-      let rows = issues.map(abiPenalty.rowFromIssue);
+      const [{ issues }, causeField] = await Promise.all([
+        jira.searchIssuesWithTicketPriority({ jql: `project = "${project}" AND created >= "${from} 00:00" AND created <= "${qq.end} 23:59" ORDER BY created DESC`, maxTotal: 3000 }),
+        jira.findCauseFieldId ? jira.findCauseFieldId().catch(() => null) : null,
+      ]);
+      let rows = issues.map((i) => abiPenalty.rowFromIssue(i, { causeField }));
       // Jira không trả field SLA trong kết quả tìm kiếm → đọc SLA "Time to resolution" từng ticket
       const need = rows.filter((r) => !r.hasSla && /^P[1-4]$/.test(r.prio) && (!r.resolved || r.resolved.slice(0, 10) >= qq.start)).map((r) => r.key);
       if (need.length) {
