@@ -372,7 +372,7 @@ app.get('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
       }
       hit = { at: Date.now(), rows }; penaltyCache.set(key, hit);
     }
-    const valid = (r) => /^P[1-4]$/.test(r.prio) && !/cancel|won.?t do/i.test(r.status);
+    const valid = (r) => /^P[1-4]$/.test(r.prio) && !/cancel|won.?t do/i.test(r.status); // chỉ P1–P4 (điều khoản phạt không có S), bỏ ticket Canceled
     const inScope = hit.rows.filter((r) => valid(r) && (!r.resolved || r.resolved.slice(0, 10) >= qq.start));
     const history = hit.rows.filter((r) => valid(r) && r.resolved && r.resolved.slice(0, 10) < qq.start);
     const saved = await abiPenalty.getSaved(key);

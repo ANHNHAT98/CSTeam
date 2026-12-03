@@ -88,10 +88,11 @@
         <label class="field">Phí dịch vụ hỗ trợ theo user của quý (VNĐ, chưa VAT)<input type="text" id="pFee" style="width:220px" inputmode="numeric"></label>
         <label class="field" style="flex:1;min-width:240px">Nguồn số phí<input type="text" id="pFeeSrc" placeholder="vd: mail kế toán 01/12, file ABI_DS USER_Q4"></label>
         <label class="field">Quý thứ mấy áp dụng phạt<input type="number" id="pQIdx" min="1" max="40" style="width:110px"></label>
-        <label class="field">Trần phạt 50%<select id="pCap"><option value="1">Áp dụng</option><option value="0">Không áp dụng</option></select></label>
+        <div class="field">Trần phạt<span style="font-size:13.5px;color:var(--ink);font-weight:600;padding:8px 0">50% Chi phí L2 — áp dụng</span></div>
       </div>
       <div class="bar no-print" style="margin-top:10px">
         <button type="button" class="primary" id="saveBtn">⟳ Lưu, lấy dữ liệu Jira &amp; tính lại</button>
+        <button type="button" id="logicBtn">📘 Logic tính đã chốt</button>
         <button type="button" id="confBtn">✅ Các phần đã chốt</button>
         <span style="flex:1"></span>
         <button type="button" class="primary" id="slideBtn">🖥 Slide manager</button>
@@ -118,13 +119,10 @@
       <div class="legend"><span><i style="background:#B42318"></i>Tiền phạt kịch bản xấu nhất</span><span><i style="background:#1F4E79"></i>Tiền phạt chính thức</span><span id="chartNote"></span></div>
       <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Bảng theo ngày</summary><div style="max-height:360px;overflow:auto;margin-top:6px"><table id="tDaily"></table></div></details>
     </div>
-    <div class="grid2">
-      <div class="panel"><h2>5. Ticket vi phạm nhiều nhất</h2><table id="tTop"></table></div>
-      <div class="panel"><h2 style="display:flex;gap:8px;align-items:center">6. Đầu mục cần chốt trước khi ký biên bản SLA quý <button type="button" class="sm no-print" id="confBtn2" style="margin-left:auto">✅ Xem phần đã chốt</button></h2><div id="todo"></div></div>
-    </div>
+    <div class="panel"><h2>5. Ticket vi phạm nhiều nhất</h2><table id="tTop"></table></div>
 
     <div class="panel">
-      <details class="box" id="boxTickets"><summary>7. Danh sách Ticket B (<span id="tbCount">0</span>) — loại trừ, CR, trách nhiệm P1</summary>
+      <details class="box" id="boxTickets"><summary>6. Danh sách Ticket B (<span id="tbCount">0</span>) — loại trừ, CR, trách nhiệm P1</summary>
         <div class="bar no-print" style="margin:10px 0">
           <label class="field">Lọc<select id="tbFilter"><option value="kpi">Đã resolve trong quý (tính KPI)</option><option value="viol">Chỉ vi phạm</option><option value="open">Đang mở (chuyển kỳ)</option><option value="excl">Bị loại trừ</option><option value="p1">P1</option><option value="all">Tất cả</option></select></label>
           <input type="text" id="tbSearch" placeholder="Tìm mã / tiêu đề…" style="min-width:240px">
@@ -134,7 +132,7 @@
       </details>
     </div>
     <div class="panel">
-      <details class="box" id="boxStab"><summary>8. Ứng viên System Stability (<span id="stCount">0</span>) — phân loại theo RCA</summary>
+      <details class="box" id="boxStab"><summary>7. Ứng viên System Stability (<span id="stCount">0</span>) — phân loại theo RCA</summary>
         <div class="hint" style="margin:8px 0">Tool tự lọc ứng viên từ Jira (tiêu đề "Lần 2/3", giống ticket đã resolve trong 90 ngày cùng module, ghi chú rớt build). <b>Chính thức</b> = phân loại đã có căn cứ (RCA thống nhất / ABI xác nhận); <b>Xấu nhất</b> = phân loại bất lợi nhất ABI có thể đưa ra. Miss build đếm 1 lần mỗi mã release; Room 1 trừ 1, Room 2 trừ 5 ticket/quý theo thứ tự dòng.</div>
         <div style="overflow:auto"><table class="ed" id="tCand"></table></div>
         <button type="button" class="sm no-print" id="addCand" style="margin-top:8px">+ Thêm ứng viên</button>
@@ -187,13 +185,13 @@ async function load(refresh){
   finally{ $('saveBtn').disabled = false; }
 }
 
-function renderAll(){ renderParams(); renderCards(); renderRes(); renderStab(); renderMoney(); renderChart(); renderTop(); renderTodo(); renderTickets(); renderCand(); }
+function renderAll(){ renderParams(); renderCards(); renderRes(); renderStab(); renderMoney(); renderChart(); renderTop(); renderTickets(); renderCand(); }
 function renderParams(){
-  $('pFee').value = D.fee ? D.fee.toLocaleString('vi-VN') : ''; $('pFeeSrc').value = D.feeSource || ''; $('pQIdx').value = D.quarterIndex; $('pCap').value = D.cap ? '1' : '0';
+  $('pFee').value = D.fee ? D.fee.toLocaleString('vi-VN') : ''; $('pFeeSrc').value = D.feeSource || ''; $('pQIdx').value = D.quarterIndex;
   $('pHint').innerHTML = 'Kỳ ' + esc(D.quarter.label) + ': ' + fmtD(D.quarter.start) + '/' + D.quarter.start.slice(0,4) + ' – ' + fmtD(D.quarter.end) + '/' + D.quarter.end.slice(0,4)
     + ' · Chi phí L2 = 30% × phí user = <b>' + VND(D.penalty.official.l2) + '</b> · Room P1 do HQSOFT: <b>' + D.roomP1 + '</b> ticket/quý (quý 1–2 được 2, từ quý 3 còn 1)'
     + ' · Jira lấy lúc ' + esc(new Date(D.fetchedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})) + (D.saved.savedAt ? ' · Lưu gần nhất ' + esc(new Date(D.saved.savedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})) + (D.saved.savedBy ? ' (' + esc(D.saved.savedBy) + ')' : '') : '');
-  ['pFee','pFeeSrc','pQIdx','pCap'].forEach((id) => $(id).oninput = $(id).onchange = () => $(id).classList.add('dirty'));
+  ['pFee','pFeeSrc','pQIdx'].forEach((id) => $(id).oninput = $(id).onchange = () => $(id).classList.add('dirty'));
 }
 /* Ô "Ticket resolve trên Jira trong quý": chỉ ticket đã resolve trong quý (P1–P4, sau loại trừ) — thanh Đạt / Vi phạm */
 function resolvedCard(cls){
@@ -223,6 +221,7 @@ function renderRes(){
     + r.map((x) => '<tr><td><b>'+x.prio+'</b></td><td class="n">'+x.count+'</td><td class="n">'+x.pass+'</td><td class="n'+(x.fail?' bad':'')+'">'+x.fail+'</td><td class="n '+(x.rate==null?'':x.rate>=x.kpi?'ok':'bad')+'">'+P(x.rate)+'</td><td class="n">'+P(x.kpi,0)+'</td><td>'+esc(x.smallGroup)+'</td><td class="n'+(x.breach?' bad':'')+'">'+P(x.breach)+'</td><td class="n">'+P(x.weight,0)+'</td><td class="n"><b>'+P(x.weighted,2)+'</b></td><td class="n">'+x.openCarry+'</td><td class="n'+(x.openOverdue?' warn':'')+'">'+x.openOverdue+'</td><td class="n">'+x.excluded+'</td></tr>').join('')
     + '<tr class="tot"><td>Tổng</td><td class="n">'+tot('count')+'</td><td class="n">'+tot('pass')+'</td><td class="n">'+tot('fail')+'</td><td class="n">'+P(tot('count') ? tot('pass')/tot('count') : null)+'</td><td></td><td></td><td></td><td class="n">'+P(r.reduce((s,x)=>s+x.weight,0),0)+'</td><td class="n">'+P(D.resWeighted,2)+'</td><td class="n">'+tot('openCarry')+'</td><td class="n">'+tot('openOverdue')+'</td><td class="n">'+tot('excluded')+'</td></tr>';
 }
+
 function renderStab(){
   const o = D.stabOff, w = D.stabWorst;
   const row = (l, a, b, note) => '<tr><td>'+l+'</td><td class="n">'+a+'</td><td class="n">'+b+'</td><td class="hint">'+(note||'')+'</td></tr>';
@@ -234,7 +233,7 @@ function renderStab(){
     + '<tr class="tot"><td>Breach Stability</td><td class="n">'+P(o.breach,0)+'</td><td class="n">'+P(w.breach,0)+'</td><td></td></tr>'
     + '<tr class="tot"><td>Breach × Tỷ trọng (30%)</td><td class="n">'+P(o.weighted,2)+'</td><td class="n">'+P(w.weighted,2)+'</td><td></td></tr>';
   const wait = D.stability.filter((c) => c.inPeriod === 'Y' && c.official === 'wait').length; const nw = D.stability.filter((c) => c.isNew).length;
-  $('stabHint').innerHTML = (wait ? wait + ' ứng viên đang "Chờ phân loại". ' : '') + (nw ? '<b>' + nw + ' ứng viên mới tự lọc</b> chưa được xem (đang tính "Chờ phân loại" ở cả 2 kịch bản). ' : '') + 'Chi tiết ở mục 8.';
+  $('stabHint').innerHTML = (wait ? wait + ' ứng viên đang "Chờ phân loại". ' : '') + (nw ? '<b>' + nw + ' ứng viên mới tự lọc</b> chưa được xem (đang tính "Chờ phân loại" ở cả 2 kịch bản). ' : '') + 'Chỉ đếm ticket đã resolve trong quý. Chi tiết ở mục 7.';
 }
 function renderMoney(){
   const o = D.penalty.official, w = D.penalty.worst;
@@ -264,11 +263,48 @@ function renderTop(){
 }
 function renderTodo(){ $('todo').innerHTML = '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.65">' + D.todo.map((t) => '<li>'+esc(t)+'</li>').join('') + '</ul>'; }
 
+/* ---- Popup: logic tính đã chốt (theo điều khoản ABI_L2_Penalty_Clause v2.0 + quyết định áp dụng) ---- */
+function openLogic(){
+  if (!D) return; const c = D.cfg;
+  const goal = (D.goals || []).map((g) => '<tr><td><b>'+g.prio+'</b></td><td class="n">'+(Math.round(g.goalH*100)/100)+' giờ</td><td>'+(g.fromJira ? 'SLA "Time to resolution" trên Jira' : '<span class="hint">mặc định (chưa có ticket)</span>')+'</td><td class="n">'+P(c.kpi[g.prio],0)+'</td><td class="n">'+P(c.weight[g.prio],0)+'</td></tr>').join('');
+  const li = (a) => '<ul style="margin:4px 0 0;padding-left:20px;line-height:1.7;font-size:13px">'+a.map((x) => '<li>'+x+'</li>').join('')+'</ul>';
+  $('confQ').textContent = '· ' + D.quarter.label;
+  document.querySelector('#confMask h2').firstChild.textContent = '📘 Logic tính penalty đã chốt ';
+  $('confBody').innerHTML = '<h3 style="margin-top:0">Đã chốt khi áp dụng</h3>' + li([
+      '<b>Giờ cam kết giải quyết</b> lấy theo bảng SLA <b>"Time to resolution"</b> trên Jira (bảng dưới). <b>Chỉ tính P1–P4</b>; Service Request S1–S4 không có trong điều khoản phạt nên không đưa vào.',
+      '<b>Resolution chỉ tính ticket đã resolve trên Jira trong quý</b>; ticket chưa resolve chuyển sang quý sau, tính theo tổng thời gian thực tế.',
+      'Chỉ bỏ ticket <b>Canceled</b>; <b>không tự loại ticket trùng</b> (ticket nào chạy SLA Time to resolution thì tính). CS vẫn loại tay được ở mục 6 khi có căn cứ Điều 1.3.',
+      '<b>System Stability chỉ tính ticket đã resolve</b> trong quý; ticket chưa resolve chưa đếm.',
+      '<b>Áp dụng trần 50%</b> Chi phí Hỗ trợ kỹ thuật L2.',
+      'Nguyên nhân HQSOFT phản hồi trên Jira dùng để phân loại Stability / trách nhiệm P1 khi CS chưa chốt tay.'])
+    + '<h3>Giờ cam kết, KPI và tỷ trọng</h3><table><tr><th>Mức</th><th class="n">Giờ cam kết (giờ làm việc)</th><th>Nguồn</th><th class="n">KPI tỷ lệ đạt</th><th class="n">Tỷ trọng phạt</th></tr>'+goal
+    + '<tr class="tot"><td>System Stability</td><td colspan="3">bậc thang theo số sự cố / quý</td><td class="n">'+P(c.weight.stability,0)+'</td></tr></table>'
+    + '<h3>Resolution (Điều 1.2, 2.1, 5.3)</h3>' + li([
+      'Tỷ lệ đạt = ticket B có thời gian Resolution ≤ cam kết ÷ ticket B đã resolve trong quý. Thời gian = elapsed của SLA Time to resolution (đã dừng khi chờ ABI).',
+      'Breach = KPI − tỷ lệ đạt (≥ 0). Nhóm có &lt; '+c.smallGroup+' ticket trong quý được xem là đạt nếu vi phạm ≤ 01 ticket.',
+      'Tính theo tổng ticket lũy kế 03 tháng, không lấy trung bình tỷ lệ các tháng.',
+      'Ticket CR: P3/P4 phát sinh trong 10 ngày làm việc đầu sau release CR không tính (Điều 1.3).'])
+    + '<h3>System Stability (Điều 1.2, 5.3 d)</h3>' + li([
+      'Số sự cố = lỗi lặp lại + lỗi kéo theo + miss build (mỗi release 01 lần) + ticket P1 do HQSOFT vượt room.',
+      'Lỗi lặp lại: cùng nguyên nhân gốc (căn cứ RCA) phát sinh lại trong 90 ngày kể từ ngày giải quyết.',
+      'Room 1 (lặp lại chưa có RCA): '+c.room1+' ticket/quý không đếm · Room 2 (chưa thống nhất RCA / nghi kéo theo): '+c.room2+' ticket/quý không đếm.',
+      'Room P1 do HQSOFT: quý 1–2 kể từ khi áp dụng được 02 ticket/quý, từ quý 3 còn 01 (quý này: '+D.roomP1+').',
+      'Không đếm: ticket mở lại, workaround đã thống nhất chờ bản sửa, nguyên nhân thuộc Điều 1.3.',
+      'Breach: &lt; 4 sự cố → 0% · 4–6 → 30% · 7–9 → 60% · ≥ 10 → 100%.'])
+    + '<h3>Tiền phạt (Điều 2, 5.2)</h3>' + li([
+      'Chi phí L2 = '+P(c.l2Rate,0)+' tổng phí dịch vụ hỗ trợ theo user của quý (chưa VAT).',
+      'Tiền phạt = Σ(Breach × Tỷ trọng) × Chi phí L2, tối đa '+P(c.capRate,0)+' Chi phí L2.',
+      'Khấu trừ vào hoá đơn phí hỗ trợ kỳ thanh toán kế tiếp, sau khi hai bên ký Biên bản xác nhận SLA quý.'])
+    + '<h3>Loại trừ (Điều 1.3)</h3>' + li(['Thời gian chờ ABI / bên thứ ba do ABI chỉ định; hạ tầng ngoài phạm vi HQSOFT; hệ thống không do HQSOFT cung cấp (SAP/ERP, middleware…) trừ khi nguyên nhân gốc ở phần HQSOFT làm; bảo trì đã được ABI chấp thuận; giải pháp đã chứng minh nhưng ABI chưa cho triển khai; bất khả kháng.']);
+  $('confMask').classList.add('on');
+}
+
 /* ---- Popup: các phần đã chốt ---- */
 function openConfirmed(){
   if (!D) return; const c = D.confirmed; const by = (b) => '<span class="by '+(b==='CS'?'cs':/HQ/.test(b)?'hq':'auto')+'">'+esc(b)+'</span>';
   const tbl = (head, rows) => rows.length ? '<table><tr>'+head.map((h) => '<th>'+h+'</th>').join('')+'</tr>'+rows.join('')+'</table>' : '<div class="hint">Chưa có.</div>';
   $('confQ').textContent = '· ' + D.quarter.label;
+  document.querySelector('#confMask h2').firstChild.textContent = '✅ Các phần đã chốt để tính penalty ';
   $('confBody').innerHTML = '<h3 style="margin-top:0">Tham số</h3><table><tr><th>Hạng mục</th><th>Giá trị</th></tr>'
       + '<tr><td>Phí dịch vụ hỗ trợ theo user của quý</td><td><b>'+VND(c.params.fee)+'</b>'+(c.params.feeSource?' <span class="hint">· '+esc(c.params.feeSource)+'</span>':'')+'</td></tr>'
       + '<tr><td>Chi phí L2 (30%)</td><td>'+VND(D.penalty.official.l2)+'</td></tr><tr><td>Quý thứ mấy áp dụng phạt / room P1</td><td>'+c.params.quarterIndex+' / '+c.params.roomP1+' ticket</td></tr>'
@@ -277,7 +313,7 @@ function openConfirmed(){
     + '<h3>Miễn tính sau release CR ('+c.crSkip.length+')</h3>' + tbl(['Ticket','Mức','Tiêu đề','Mã CR','Release'], c.crSkip.map((x) => '<tr><td>'+tk(x.key)+'</td><td>'+x.prio+'</td><td>'+esc(x.summary)+'</td><td>'+esc(x.cr)+'</td><td>'+esc(x.crDate)+'</td></tr>'))
     + '<h3>Trách nhiệm ticket P1 ('+c.p1.length+')</h3>' + tbl(['Ticket','Tiêu đề','Do HQSOFT?','Nguyên nhân','Chốt bởi'], c.p1.map((x) => '<tr><td>'+tk(x.key)+'</td><td>'+esc(x.summary)+'</td><td class="'+(x.flag==='Y'?'bad':'ok')+'">'+(x.flag==='Y'?'Có (Y)':'Không (N)')+'</td><td class="hint">'+esc(x.cause)+'</td><td>'+by(x.by)+'</td></tr>'))
     + '<h3>System Stability — phân loại chính thức ('+c.stability.length+')</h3>' + tbl(['Ticket','Hiện tượng','Phân loại','Đếm','RCA / nguyên nhân','Chốt bởi'], c.stability.map((x) => '<tr><td>'+tk(x.ticket)+'</td><td>'+esc(x.symptom)+'</td><td>'+esc(x.official)+'</td><td class="n">'+x.counted+'</td><td class="hint">'+esc(x.rca)+'</td><td>'+by(x.by)+'</td></tr>'))
-    + '<div class="hint" style="margin-top:12px"><span class="by cs">CS</span> = CS đã chốt và lưu · <span class="by hq">theo nguyên nhân HQ</span> = lấy từ nguyên nhân HQSOFT phản hồi trên Jira (ticket đã đóng quá 02 ngày làm việc, ABI không phản đối) · <span class="by auto">tool tự nhận</span> = tool tự loại ticket trùng. Phần chưa có ở đây vẫn đang chờ chốt (mục 6).</div>';
+    + '<div class="hint" style="margin-top:12px"><span class="by cs">CS</span> = CS đã chốt và lưu · <span class="by hq">theo nguyên nhân HQ</span> = lấy từ nguyên nhân HQSOFT phản hồi trên Jira (ticket đã đóng quá 02 ngày làm việc, ABI không phản đối) · <span class="by auto">tool tự nhận</span> = tool tự loại ticket trùng. Phần chưa có ở đây vẫn đang chờ chốt.</div>';
   $('confMask').classList.add('on');
 }
 
@@ -308,7 +344,7 @@ function renderCand(){
   $('stCount').textContent = ED.stability.length;
   $('tCand').innerHTML = '<tr><th>#</th><th style="width:90px">Ticket B</th><th style="width:120px">Ngày tạo</th><th>Mức</th><th style="min-width:200px">Hiện tượng</th><th style="width:90px">Ticket gốc</th><th style="min-width:200px">RCA / nguồn</th><th style="width:60px">Thuộc kỳ</th><th style="width:200px">Phân loại chính thức</th><th style="width:200px">Phân loại xấu nhất</th><th style="width:120px">Mã release</th><th class="n">Đếm CT/XN</th><th></th></tr>'
     + ED.stability.map((c, i) => { const s = byKey[c.ticket] || {};
-      return '<tr><td>'+(i+1)+'</td><td><input type="text" data-i="'+i+'" data-f="ticket" value="'+esc(c.ticket)+'">'+(c.isNew?'<div class="tag" style="margin-top:3px">mới tự lọc</div>':'')+'</td><td><input type="date" data-i="'+i+'" data-f="created" value="'+esc(c.created)+'"></td><td>'+esc(c.priority||'')+'</td>'
+      return '<tr><td>'+(i+1)+'</td><td><input type="text" data-i="'+i+'" data-f="ticket" value="'+esc(c.ticket)+'">'+(c.isNew?'<div class="tag" style="margin-top:3px">mới tự lọc</div>':'')+(s.notResolved?'<div class="tag" style="margin-top:3px;color:#B7791F">chưa resolve – chưa đếm</div>':'')+'</td><td><input type="date" data-i="'+i+'" data-f="created" value="'+esc(c.created)+'"></td><td>'+esc(c.priority||'')+'</td>'
         + '<td><input type="text" data-i="'+i+'" data-f="symptom" value="'+esc(c.symptom)+'"></td><td><input type="text" data-i="'+i+'" data-f="origin" value="'+esc(c.origin||'')+'"></td>'
         + '<td><input type="text" data-i="'+i+'" data-f="rca" value="'+esc(c.rca||'')+'" placeholder="RCA từ mail…"><div class="hint">'+esc(c.source||'')+'</div>'+(s.hqCause?'<div class="hint" title="'+esc(s.hqCause)+'">🔎 HQ ('+esc(s.hqCauseSource||'')+'): '+esc(String(s.hqCause).slice(0,90))+' → <b>'+esc(D.classes[s.hqClass]||'')+'</b></div>':'')+'</td>'
         + '<td><select data-i="'+i+'" data-f="inPeriod"><option'+(c.inPeriod==='Y'?' selected':'')+'>Y</option><option'+(c.inPeriod==='N'?' selected':'')+'>N</option></select></td>'
@@ -323,7 +359,7 @@ $('saveBtn').onclick = async () => {
   if (!D) { await load(true); return; }
   $('saveBtn').disabled = true; say('info', 'Đang lưu, lấy dữ liệu Jira mới nhất và tính lại…');
   try{
-    await api('/api/bao-cao/penalty-abi', { quarter: D.quarter.key, fee: Number(String($('pFee').value).replace(/[^\d]/g, '')) || 0, feeSource: $('pFeeSrc').value, quarterIndex: Number($('pQIdx').value) || 1, cap: $('pCap').value === '1',
+    await api('/api/bao-cao/penalty-abi', { quarter: D.quarter.key, fee: Number(String($('pFee').value).replace(/[^\d]/g, '')) || 0, feeSource: $('pFeeSrc').value, quarterIndex: Number($('pQIdx').value) || 1, cap: true,
       tickets: ED.tickets, stability: ED.stability.filter((c) => c.ticket).map((c) => { const { isNew, auto, officialCount, worstCount, hqCause, hqCauseSource, hqClass, officialByHq, worstByHq, ...rest } = c; return rest; }), dismissed: ED.dismissed });
     await load(true); say('ok', 'Đã lưu, cập nhật Jira và tính lại tiền phạt.');
   }catch(e){ say('err', esc(e.message)); }
@@ -397,7 +433,8 @@ $('xlsBtn').onclick = () => {
   XLSX.writeFile(wb, 'ABI_L2_Penalty_' + D.quarter.key + '.xlsx');
 };
 $('selQ').onchange = () => load(false);
-$('confBtn').onclick = $('confBtn2').onclick = openConfirmed;
+$('confBtn').onclick = openConfirmed;
+$('logicBtn').onclick = openLogic;
 $('confClose').onclick = () => $('confMask').classList.remove('on');
 $('confMask').addEventListener('mousedown', (e) => { if (e.target === $('confMask')) $('confMask').classList.remove('on'); });
 load(false);

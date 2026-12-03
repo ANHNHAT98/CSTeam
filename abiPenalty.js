@@ -14,10 +14,11 @@ const { HOLIDAYS } = require('./ticketDefaults');
 const store = createListStore({ repoFilePath: 'data/abi-penalty.json', localFile: 'data/abi-penalty.json' });
 
 const PRIOS = ['P1', 'P2', 'P3', 'P4'];
+const SPRIOS = ['S1', 'S2', 'S3', 'S4']; // Service Request: theo dõi Resolution (không có tỷ trọng phạt trong bảng 5.3)
 const DEFAULTS = {
   kpi: { P1: 0.95, P2: 0.95, P3: 0.90, P4: 0.90 },
   weight: { P1: 0.25, P2: 0.25, P3: 0.10, P4: 0.10, stability: 0.30 },
-  goalH: { P1: 4, P2: 8, P3: 24, P4: 40 },        // chỉ dùng khi Jira không trả giờ cam kết
+  goalH: { P1: 4, P2: 8, P3: 24, P4: 40, S1: 6, S2: 24, S3: 40, S4: 40 }, // chỉ dùng khi Jira không trả giờ cam kết
   smallGroup: 10, smallGroupAllowed: 1, room1: 1, room2: 5, repeatDays: 90, crStableDays: 10,
   l2Rate: 0.30, capRate: 0.50,
   steps: [[0, 0], [4, 0.30], [7, 0.60], [10, 1.0]],
@@ -161,7 +162,7 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
   const qIndex = Number(saved.quarterIndex) || quarterIndexDefault(qq.key);
   const roomP1 = qIndex <= 2 ? 2 : 1;
   const fee = Number(saved.fee) || 0;
-  const cap = saved.cap !== false;
+  const cap = true; // đã chốt: luôn áp dụng trần 50% Chi phí L2
   const ed = saved.tickets || {};
   const dup = autoDuplicates(rawRows);
   const inQ = (d) => d && day(d) >= qq.start && day(d) <= qq.end;
@@ -171,7 +172,7 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
     const goal = r.goalH != null ? r.goalH : cfg.goalH[r.prio];
     const el = r.elH;
     let excl = e.excl === '__none' ? '' : (e.excl || ''); let exclReason = e.exclReason || ''; let exclAuto = false;
-    if (!e.excl && dup[r.key]) { excl = 'Trùng ticket'; exclReason = dup[r.key]; exclAuto = true; }
+    // đã chốt: chỉ tính theo Time to resolution, bỏ ticket Canceled — KHÔNG tự loại ticket trùng (CS vẫn loại tay được)
     const result = !r.resolved ? (el != null && el > goal ? 'Đang xử lý – đã quá hạn' : 'Đang xử lý') : (el == null ? 'Chưa có SLA' : el <= goal ? 'Đạt' : 'Vi phạm');
     const period = !r.resolved ? 'Chưa đóng → chuyển kỳ' : inQ(r.resolved) ? 'Trong kỳ' : 'Ngoài kỳ';
     const crSkip = Boolean(e.crCode && e.crDate && (r.prio === 'P3' || r.prio === 'P4') && networkDays(e.crDate, r.created) <= cfg.crStableDays);
@@ -203,11 +204,23 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
     };
   });
   const resWeighted = res.reduce((s, r) => s + r.weighted, 0);
+  // Service Request S1–S4: theo dõi Resolution theo Time to resolution (không có tỷ trọng phạt)
+  const resS = SPRIOS.map((p) => {
+    const list = tickets.filter((t) => t.prio === p); const k = list.filter((t) => t.countKpi);
+    const pass = k.filter((t) => t.result === 'Đạt').length;
+    return { prio: p, count: k.length, pass, fail: k.length - pass, rate: k.length ? pass / k.length : null, openCarry: list.filter((t) => t.period === 'Chưa đóng → chuyển kỳ' && !t.excl).length, openOverdue: list.filter((t) => t.result === 'Đang xử lý – đã quá hạn' && !t.excl).length };
+  });
+  // bảng giờ cam kết lấy từ SLA "Time to resolution" trên Jira (giá trị phổ biến nhất của từng mức)
+  const goals = PRIOS.map((p) => {
+    const m = new Map(); rawRows.filter((r) => r.prio === p && r.goalH != null).forEach((r) => { const g = Math.round(r.goalH * 100) / 100; m.set(g, (m.get(g) || 0) + 1); });
+    const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0];
+    return { prio: p, goalH: top ? top[0] : cfg.goalH[p], fromJira: Boolean(top), tickets: rawRows.filter((r) => r.prio === p).length };
+  });
 
   // 2. System Stability (2 kịch bản)
   const savedSt = Array.isArray(saved.stability) ? saved.stability : null;
   const exclKeys = new Set(tickets.filter((t) => t.excl).map((t) => t.key));
-  const auto = autoCandidates(rawRows.filter((r) => !exclKeys.has(r.key)), history, qq);
+  const auto = autoCandidates(rawRows.filter((r) => !exclKeys.has(r.key) && PRIOS.includes(r.prio)), history.filter((r) => PRIOS.includes(r.prio)), qq);
   let stability;
   // đã lưu danh sách → ứng viên mới tự lọc chỉ là gợi ý (Chờ phân loại ở cả 2 kịch bản) cho tới khi CS xem
   if (savedSt) { const have = new Set(savedSt.map((c) => c.ticket)); stability = [...savedSt, ...auto.filter((c) => !have.has(c.ticket) && !(saved.dismissed || []).includes(c.ticket)).map((c) => ({ ...c, official: 'wait', worst: 'wait', isNew: true }))]; }
@@ -221,7 +234,11 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
   // kịch bản xấu nhất: nguyên nhân bất lợi (lặp/kéo theo/build) giữ nguyên, nguyên nhân có lợi (Điều 1.3/mới/workaround) vẫn tính Room 2 vì ABI có thể chưa đồng ý
   const DONE = /closed|resolved|done|completed|ho[aà]n t[aấ]t/i;
   stability = stability.map((c) => {
-    const t = tByKey[c.ticket]; const out = { ...c, inPeriod: c.inPeriod === 'Y' || c.inPeriod === 'N' ? c.inPeriod : (inQ(c.created) ? 'Y' : 'N') };
+    // đã chốt: System Stability chỉ tính ticket đã RESOLVE (trong quý); ticket chưa resolve chưa đếm
+    const t = tByKey[c.ticket];
+    const resolvedAt = t ? day(t.resolved) : '';
+    const autoIn = t ? (resolvedAt && inQ(resolvedAt) ? 'Y' : 'N') : (inQ(c.created) ? 'Y' : 'N');
+    const out = { ...c, resolvedAt, notResolved: Boolean(t && !t.resolved), inPeriod: t && !t.resolved ? 'N' : (c.inPeriod === 'Y' || c.inPeriod === 'N' ? c.inPeriod : autoIn) };
     if (t && t.cause) {
       out.hqCause = t.cause.text; out.hqCauseSource = t.cause.source + (t.cause.at ? ' ' + t.cause.at : ''); out.hqClass = t.causeClass;
       if (!out.rca) out.rca = t.cause.text.slice(0, 300);
@@ -267,7 +284,7 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
       const ok = !k.length || (k.length < cfg.smallGroup && fail <= cfg.smallGroupAllowed);
       const b = ok ? 0 : Math.max(0, cfg.kpi[p] - rate); w += b * cfg.weight[p]; per[p] = { n: k.length, fail, rate };
     });
-    const sOff = stability.filter((c) => c.officialCount && c.created <= d).length; const sW = stability.filter((c) => c.worstCount && c.created <= d).length;
+    const sOff = stability.filter((c) => c.officialCount && (c.resolvedAt || c.created) <= d).length; const sW = stability.filter((c) => c.worstCount && (c.resolvedAt || c.created) <= d).length;
     const p1o = tickets.filter((t) => t.p1In && t.p1Flag === 'Y' && day(t.created) <= d).length; const p1w = tickets.filter((t) => t.p1In && t.p1Flag !== 'N' && day(t.created) <= d).length;
     const tOff = sOff + Math.max(0, p1o - roomP1); const tW = sW + Math.max(0, p1w - roomP1);
     const pOff = Math.min((w + step(tOff) * cfg.weight.stability) * l2, cap ? cfg.capRate * l2 : Infinity);
@@ -298,13 +315,13 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
   };
 
   // top ticket vi phạm (gồm ticket tồn từ quý trước)
-  const topViol = tickets.filter((t) => t.violation).sort((a, b) => (b.elH - b.goalH) - (a.elH - a.goalH)).slice(0, 10)
+  const topViol = tickets.filter((t) => t.violation && PRIOS.includes(t.prio)).sort((a, b) => (b.elH - b.goalH) - (a.elH - a.goalH)).slice(0, 10)
     .map((t) => ({ key: t.key, prio: t.prio, summary: t.summary, overH: Math.round((t.elH - t.goalH) * 10) / 10, carried: day(t.created) < qq.start }));
 
   return {
     quarter: qq, quarterIndex: qIndex, roomP1, fee, feeSource: saved.feeSource || '', cap, cfg: { kpi: cfg.kpi, weight: cfg.weight, smallGroup: cfg.smallGroup, room1: cfg.room1, room2: cfg.room2, l2Rate: cfg.l2Rate, capRate: cfg.capRate },
-    tickets, res, resWeighted, stability, stabOff, stabWorst, penalty, daily, todo, topViol, confirmed,
-    counts: { total: tickets.length, inKpi: tickets.filter((t) => t.countKpi).length, open: tickets.filter((t) => t.period === 'Chưa đóng → chuyển kỳ' && !t.excl).length, excluded: tickets.filter((t) => t.period === 'Trong kỳ' && !t.countKpi).length },
+    tickets, res, resS, goals, resWeighted, stability, stabOff, stabWorst, penalty, daily, todo, topViol, confirmed,
+    counts: (() => { const P = tickets.filter((t) => PRIOS.includes(t.prio)); return { total: P.length, inKpi: P.filter((t) => t.countKpi).length, open: P.filter((t) => t.period === 'Chưa đóng → chuyển kỳ' && !t.excl).length, excluded: P.filter((t) => t.period === 'Trong kỳ' && !t.countKpi).length, sResolved: tickets.filter((t) => SPRIOS.includes(t.prio) && t.countKpi).length }; })(),
     excl: EXCL, classes: CLASS,
   };
 }
