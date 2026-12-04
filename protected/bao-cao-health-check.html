@@ -119,7 +119,7 @@
 <div class="ops-topbar"><a href="/">← HQSoft Ops Console</a><span class="crumb">/ báo cáo / health-check tuần</span></div>
 <div class="wrap">
   <h1>🩺 Báo Cáo Health-Check tuần</h1>
-  <p class="sub">Sức khoẻ dự án theo tuần (COM-05), <b>tính toàn bộ từ ERP — không cần nhập gì</b>. Chọn dự án và tuần, tool tự chấm <b>Xanh / Vàng / Đỏ</b> cho 5 mục và bảng KPI tháng; bấm <b>In / Lưu PDF</b> để trình họp AM &amp; CS thứ 6.</p>
+  <p class="sub">Sức khoẻ dự án theo tuần (COM-05), <b>tính toàn bộ từ ERP (dự án ABI: từ Jira HQ) — không cần nhập gì</b>. Chọn dự án và tuần, tool tự chấm <b>Xanh / Vàng / Đỏ</b> cho 5 mục và bảng KPI tháng; bấm <b>In / Lưu PDF</b> để trình họp AM &amp; CS thứ 6.</p>
 
   <div class="panel bar no-print">
     <label class="field">Dự án<select id="selProject"></select></label>
@@ -198,7 +198,7 @@ async function load(){
   const p = $('selProject').value || q.get('project') || 'MerapLion_eSales';
   const w = $('selWeek').value || q.get('week') || todayVN();
   history.replaceState(null, '', '?project='+encodeURIComponent(p)+'&week='+mondayOf(w));
-  say('info', 'Đang lấy ticket từ ERP…'); $('loadBtn').disabled = true;
+  say('info', 'Đang lấy ticket từ ' + (/^ABI/.test(p) ? 'Jira HQ' : 'ERP') + '…'); $('loadBtn').disabled = true;
   try{
     D = await api('/api/bao-cao/health-check?project='+encodeURIComponent(p)+'&week='+encodeURIComponent(w));
     fillProjects(D.projects, D.project); $('selWeek').value = D.weekStart;
@@ -219,7 +219,7 @@ function renderHead(){
   $('overall').className = 'big ' + ov; $('overall').textContent = LV[ov];
   const pn = ($('selProject').selectedOptions[0] || {}).textContent || D.project;
   $('hTitle').textContent = pn + ' · tuần ' + fmtD(D.weekStart) + ' – ' + fmtD(D.weekEnd);
-  $('hMeta').innerHTML = 'Số liệu ERP lúc ' + esc(fmtDT(D.metrics.computedAt)) + ' · ' + D.metrics.totalLoaded + ' ticket (đang mở + mở trong 3 tháng) · Họp AM &amp; CS thứ 6 ' + fmtD(addDays(D.weekStart, 4));
+  $('hMeta').innerHTML = '<b>Nguồn ticket: '+SRC()+'</b> · số liệu lúc ' + esc(fmtDT(D.metrics.computedAt)) + ' · ' + D.metrics.totalLoaded + ' ticket (đang mở + mở trong 3 tháng) · Họp AM &amp; CS thứ 6 ' + fmtD(addDays(D.weekStart, 4));
   $('hist').innerHTML = (D.history || []).slice().reverse().map((h) => '<span class="lv '+(h.levels && h.levels.overall || 'green')+'" title="Tuần '+fmtD(h.weekStart)+'"><a href="?project='+encodeURIComponent(D.project)+'&week='+h.weekStart+'" style="color:inherit;text-decoration:none">'+fmtD(h.weekStart)+'</a></span>').join('') || '<span class="meta">Chưa lưu tuần nào</span>';
 }
 /* số liệu chính hiển thị to trên thẻ overview / slide của từng mục */
@@ -270,7 +270,7 @@ function slideHtml(){
     + '<div class="blk"><div class="h">KPI support '+(m1 ? 'tháng '+mLabel(m1.month) : '')+' &amp; cần chú ý</div><div class="c">'+kpi
     + (bad.length ? '<div style="font-weight:700;color:#0F2B66;margin:4px 0 4px">Cần chú ý</div><ul class="note" style="margin:0;padding-left:18px">'+bad.map(([k, l]) => '<li><b>'+l.replace(/^\d\.\s*/, '')+':</b> '+esc(D.metrics.suggest[k].why.slice(0, 2).join('; '))+'</li>').join('')+'</ul>' : '<div class="note">Cả 5 mục đều Xanh.</div>')
     + '</div></div></div>'
-    + '<div class="sf"><span>Nguồn: ERP HQSOFT · số liệu lúc '+esc(fmtDT(D.metrics.computedAt))+' · họp AM &amp; CS thứ 6 '+fmtD(addDays(D.weekStart, 4))+'</span></div>';
+    + '<div class="sf"><span>Nguồn: '+(D.source==='jira'?'Jira HQ (ABI)':'ERP HQSOFT')+' · số liệu lúc '+esc(fmtDT(D.metrics.computedAt))+' · họp AM &amp; CS thứ 6 '+fmtD(addDays(D.weekStart, 4))+'</span></div>';
 }
 function fitSlide(){ const f = document.querySelector('.sframe'); $('slide').style.transform = 'scale(' + (f.clientWidth / 1280) + ')'; }
 function openSlide(){ if (!D) return; $('slide').innerHTML = slideHtml(); $('slideMask').classList.add('on'); fitSlide(); }
@@ -316,18 +316,19 @@ function renderKpi(){
       .map(([l, k, sub]) => '<tr'+(sub?' class="sub"':'')+'><td>'+l+'</td><td class="n">'+m2[k]+'</td><td class="n">'+m1[k]+'</td><td class="n">'+m0[k]+'</td><td class="n">'+both[k]+'</td></tr>').join('')
     + [['SLA First Response (% đạt)', (x) => P(x.frt.pct)], ['SLA Resolution (% đạt)', (x) => P(x.res.pct)], ['Điểm SLA Resolution có trọng số', (x) => P(x.weighted)]]
       .map(([l, f]) => '<tr><td>'+l+'</td><td class="n">'+f(m2)+'</td><td class="n">'+f(m1)+'</td><td class="n">'+f(m0)+'</td><td class="n">'+f(both)+'</td></tr>').join('') + '</table>';
-  const pt = '<table class="kpi"><tr><th>Priority (ERP)</th><th style="text-align:right">Ticket '+mLabel(m2.month)+'</th><th style="text-align:right">Ticket '+mLabel(m1.month)+'</th><th style="text-align:right">FR đạt '+mLabel(m1.month)+'</th><th style="text-align:right">RES đạt '+mLabel(m1.month)+'</th><th style="text-align:right">RES đạt '+mLabel(m2.month)+'–'+mLabel(m1.month)+'</th><th style="text-align:right">Mục tiêu</th><th>Ngưỡng Resolution</th></tr>'
+  const pt = '<table class="kpi"><tr><th>Priority ('+SRC()+')</th><th style="text-align:right">Ticket '+mLabel(m2.month)+'</th><th style="text-align:right">Ticket '+mLabel(m1.month)+'</th><th style="text-align:right">FR đạt '+mLabel(m1.month)+'</th><th style="text-align:right">RES đạt '+mLabel(m1.month)+'</th><th style="text-align:right">RES đạt '+mLabel(m2.month)+'–'+mLabel(m1.month)+'</th><th style="text-align:right">Mục tiêu</th><th>Ngưỡng Resolution</th></tr>'
     + K.prios.map((p) => '<tr><td><b>'+p.priority+'</b></td><td class="n">'+p.m2+'</td><td class="n">'+p.m1+'</td><td class="n">'+P(p.frtM1)+'</td><td class="n"'+(p.resM1!=null&&p.resM1<p.target?' style="color:var(--r);font-weight:700"':'')+'>'+P(p.resM1)+'</td><td class="n">'+P(p.resBoth)+'</td><td class="n">'+p.target+'%</td><td>'+p.threshold+'</td></tr>').join('') + '</table>';
   $('kpiPanel').style.display = '';
   $('kpiPanel').innerHTML = '<h2>📊 KPI sức khoẻ support — '+mLabel(m2.month)+', '+mLabel(m1.month)+' thực tế · '+mLabel(m0.month)+' tới nay</h2>'
-    + '<div class="hint">Tính sẵn từ ERP theo tháng tạo ticket; đánh giá Đạt / Chưa đạt theo tháng '+mLabel(m1.month)+' (tháng đã chốt).</div>'
+    + '<div class="hint">Tính sẵn từ '+SRC()+(D.source==='jira'?' (SLA Time to first response / Time to resolution của Jira)':'')+' theo tháng tạo ticket; đánh giá Đạt / Chưa đạt theo tháng '+mLabel(m1.month)+' (tháng đã chốt).</div>'
     + tiles + '<h3>1. Bảng chấm KPI</h3>' + kt + '<h3>2. Ticket theo tháng</h3>' + mt + '<h3>3. SLA theo mức ưu tiên</h3>' + pt;
 }
 
 /* ---- 5 mục (chỉ xem) ---- */
 function head(k, label){ const s = D.metrics.suggest[k];
   return '<div class="sec-head"><h2>'+label+'</h2><span class="lv '+s.level+'">'+LV[s.level]+'</span></div><div class="why">'+esc(s.why.join(' · '))+'</div><div class="hint" style="margin:-2px 0 6px">Quy tắc: '+RULE[k]+'</div>'; }
-const tk = (n) => D.erpUrl ? '<a class="tk" target="_blank" rel="noopener" href="'+esc(D.erpUrl)+'/app/ticket/'+encodeURIComponent(n)+'">'+esc(n)+'</a>' : esc(n);
+const SRC = () => (D && D.source === 'jira') ? 'Jira' : 'ERP';
+const tk = (n) => { const u = D.ticketUrl || (D.erpUrl ? D.erpUrl + '/app/ticket/' : ''); return u ? '<a class="tk" target="_blank" rel="noopener" href="'+esc(u)+encodeURIComponent(n)+'">'+esc(n)+'</a>' : esc(n); };
 function tList(title, list){
   if (!list || !list.length) return '';
   return '<details class="list"><summary>'+esc(title)+' ('+list.length+')</summary><table><tr><th>Ticket</th><th>Tiêu đề</th><th>Priority</th><th>Trạng thái</th><th>Mở lúc</th><th>Hạn SLA</th><th>Người xử lý</th></tr>'
@@ -359,13 +360,13 @@ function renderRelease(){
 function renderComplain(){
   const all = D.metrics.complaintsAll || [];
   $('sec-complain').innerHTML = head('complain', SEC[3][1])
-    + '<div class="tiles">'+tile('Complain trong tuần', all.length, '', all.length>=2?'bad':all.length?'warn':'')+tile('Từ ticket ERP', (D.metrics.complainErp||[]).length, 'loại yêu cầu / tiêu đề phàn nàn')+tile('Từ KPI CS03', (D.cs03||[]).length, 'complaint đã ghi nhận')+tile('Nghiêm trọng', all.filter((c) => c.serious).length, 'là ticket P1', all.some((c) => c.serious)?'bad':'')+'</div>'
-    + (all.length ? '<div class="chips">'+all.map((c) => '<span class="chip">'+(c.source==='ERP' ? tk(c.ticket) : esc(c.source||''))+' · '+esc(String(c.content||'').slice(0,70))+'</span>').join('')+'</div>' : '');
+    + '<div class="tiles">'+tile('Complain trong tuần', all.length, '', all.length>=2?'bad':all.length?'warn':'')+tile('Từ ticket '+SRC(), (D.metrics.complainErp||[]).length, 'loại yêu cầu / tiêu đề phàn nàn')+tile('Từ KPI CS03', (D.cs03||[]).length, 'complaint đã ghi nhận')+tile('Nghiêm trọng', all.filter((c) => c.serious).length, 'là ticket P1', all.some((c) => c.serious)?'bad':'')+'</div>'
+    + (all.length ? '<div class="chips">'+all.map((c) => '<span class="chip">'+((c.source==='ERP'||c.source==='Jira') ? tk(c.ticket) : esc(c.source||''))+' · '+esc(String(c.content||'').slice(0,70))+'</span>').join('')+'</div>' : '');
 }
 function renderRisk(){
   const r = D.metrics.risk || { items: [] };
   $('sec-risk').innerHTML = head('risk', SEC[4][1])
-    + (r.items.length ? '<table style="margin-top:6px"><tr><th style="width:90px">Mức</th><th>Rủi ro (suy ra từ ERP)</th></tr>'+r.items.map((x) => '<tr><td><span class="lv '+x.level+'">'+LV[x.level]+'</span></td><td>'+esc(x.text)+'</td></tr>').join('')+'</table>' : '')
+    + (r.items.length ? '<table style="margin-top:6px"><tr><th style="width:90px">Mức</th><th>Rủi ro (suy ra từ '+SRC()+')</th></tr>'+r.items.map((x) => '<tr><td><span class="lv '+x.level+'">'+LV[x.level]+'</span></td><td>'+esc(x.text)+'</td></tr>').join('')+'</table>' : '')
     + tList('Ticket mở quá 30 ngày', r.old30List);
 }
 

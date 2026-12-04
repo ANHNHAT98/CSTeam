@@ -200,6 +200,7 @@ async function findCauseFieldId() {
 
 module.exports = {
   findCauseFieldId,
+  resolveFieldId,
   isConfigured,
   searchIssues,
   searchIssuesWithTicketPriority,

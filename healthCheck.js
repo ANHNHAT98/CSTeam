@@ -19,7 +19,7 @@ const LEVELS = ['green', 'yellow', 'red'];
 const LEVEL_TXT = { green: 'Xanh', yellow: 'Vàng', red: 'Đỏ' };
 const SECTIONS = ['tickets', 'p1', 'release', 'complain', 'risk'];
 const HQ_SIDE = ['Open', 'Assign', 'Working', 'Re-open']; // HQ đang xử lý; còn lại (Reviewing/Waiting/Pending) = chờ khách
-const isP1 = (p) => /^(critical|urgent)$/i.test(String(p || '').trim());
+const isP1 = (p) => /^(critical|urgent|p1|p2)$/i.test(String(p || '').trim()); // ERP Critical/Urgent · Jira ABI P1/P2
 const SCREEN_RE = /\b([A-Z]{2}\d{4,5})\b/g; // mã màn hình HQSOFT, vd OM45400, AR10100
 const isoDay = (d) => d.toISOString().slice(0, 10);
 // Bảng chấm KPI theo tháng (giống KPI Dashboard của action plan) — mục tiêu mặc định
@@ -36,18 +36,18 @@ function kpiOf(list, prevRepeat) {
   const p1 = list.filter((t) => isP1(t.priority)); const other = list.filter((t) => !isP1(t.priority));
   const rp1 = dec('res', p1); const rot = dec('res', other);
   const p1Rate = rp1.decided ? rp1.pass / rp1.decided : 1; const otRate = rot.decided ? rot.pass / rot.decided : 1;
-  const closed = list.filter((t) => t.status === 'Closed').length;
-  const open = list.filter((t) => BACKLOG_STATUSES.includes(t.status));
+  const closed = list.filter((t) => t.isClosed).length;
+  const open = list.filter((t) => t.isOpen);
   return {
     total: list.length, closed, open: open.length,
-    waitCustomer: open.filter((t) => !HQ_SIDE.includes(t.status)).length, hqOpen: open.filter((t) => HQ_SIDE.includes(t.status)).length,
+    waitCustomer: open.filter((t) => !t.isHq).length, hqOpen: open.filter((t) => t.isHq).length,
     p1: p1.length,
     frt: { ...fr, pct: pct(fr.pass, fr.decided) }, res: { ...rs, pct: pct(rs.pass, rs.decided) },
     weighted: list.length ? Math.round((0.7 * p1Rate + 0.3 * otRate) * 1000) / 10 : null,
     resPending: list.filter((t) => t.res && !t.res.done && t.res.result === 'Đang chờ').length,
     p1res: { ...rp1, pct: pct(rp1.pass, rp1.decided) },
     closedPct: pct(closed, list.length),
-    repeat: list.filter((t) => t.isRepeat || t.status === 'Re-open').length,
+    repeat: list.filter((t) => t.isRepeat || t.isReopen).length,
   };
 }
 
@@ -60,11 +60,12 @@ function monthlyKpi(all, month) {
   all.forEach((t) => { t.isRepeat = t.screens.some((sc) => (byScreen.get(sc) || []).some((o) => o !== t && o.openDay < t.openDay && o.openDay >= addDays(t.openDay, -30))); });
   const per = months.map((m) => ({ month: m, ...kpiOf(all.filter((t) => String(t.openDay).slice(0, 7) === m)) }));
   const both = kpiOf(all.filter((t) => [months[0], months[1]].includes(String(t.openDay).slice(0, 7))));
-  const prios = PRIO_ORDER.map((p) => {
+  const jiraP = all.some((t) => /^P[1-4]$/.test(t.priority));
+  const prios = (jiraP ? ['P1', 'P2', 'P3', 'P4'] : PRIO_ORDER).map((p) => {
     const of = (m) => all.filter((t) => t.priority.toLowerCase() === p.toLowerCase() && (!m || String(t.openDay).slice(0, 7) === m));
     const two = [...of(months[0]), ...of(months[1])]; const last = of(months[1]);
     const r = (l, k) => { const d = l.filter((t) => t[k] && (t[k].done || t[k].result === 'Trượt')); return pct(d.filter((t) => t[k].result === 'Đạt').length, d.length); };
-    return { priority: p, m2: of(months[0]).length, m1: last.length, m0: of(months[2]).length, frtM1: r(last, 'frt'), resM1: r(last, 'res'), resBoth: r(two, 'res'), target: isP1(p) ? 95 : 90, threshold: PRIO_THRESHOLD_TXT[p] };
+    return { priority: p, m2: of(months[0]).length, m1: last.length, m0: of(months[2]).length, frtM1: r(last, 'frt'), resM1: r(last, 'res'), resBoth: r(two, 'res'), target: isP1(p) ? 95 : 90, threshold: jiraP ? 'Theo SLA Jira (Time to resolution)' : PRIO_THRESHOLD_TXT[p] };
   });
   return { months, per, both, prios, targets: KPI_TARGETS };
 }
@@ -72,7 +73,8 @@ function monthlyKpi(all, month) {
 const worst = (arr) => arr.reduce((w, l) => (LEVELS.indexOf(l) > LEVELS.indexOf(w) ? l : w), 'green');
 
 /** Gom số liệu ERP của 1 tuần. rows: ticket ERP (đang mở + mở trong 60 ngày gần nhất), assignees: {name:[email]} */
-function compute(rows, { weekStart, now = vnNow(), assignees = {}, releases = [], complaints = [] }) {
+function compute(rows, { weekStart, now = vnNow(), assignees = {}, releases = [], complaints = [], source = 'erp' }) {
+  const SRC = source === 'jira' ? 'Jira' : 'ERP';
   const ws = mondayOf(weekStart); const we = addDays(ws, 6);
   const today = isoDay(now);
   const asOf = we < today ? we : today; // tuần cũ: tính tới cuối tuần đó
@@ -81,8 +83,14 @@ function compute(rows, { weekStart, now = vnNow(), assignees = {}, releases = []
     if (!r || !r.name || seen.has(r.name)) continue; seen.add(r.name);
     const t = normalize(r);
     t.assign = [...new Set([...t.assign, ...(assignees[r.name] || [])].map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
-    t.res = slaOne(t, 'res', now); t.frt = slaOne(t, 'frt', now);
-    const due = t.openDt ? slaDueAt(t.priority, t.openDt) : null; t.dueStr = due ? fmtNaive(due) : '';
+    // ticket Jira (ABI) mang sẵn cờ trạng thái + kết quả SLA của Jira; ticket ERP tính theo công thức chung
+    t.isOpen = r._open != null ? Boolean(r._open) : BACKLOG_STATUSES.includes(t.status);
+    t.isHq = r._hqSide != null ? Boolean(r._hqSide) : HQ_SIDE.includes(t.status);
+    t.isClosed = r._closed != null ? Boolean(r._closed) : t.status === 'Closed';
+    t.isReopen = r._reopen != null ? Boolean(r._reopen) : t.status === 'Re-open';
+    t.res = r._res !== undefined ? r._res : slaOne(t, 'res', now); t.frt = r._frt !== undefined ? r._frt : slaOne(t, 'frt', now);
+    if (r._due !== undefined) t.dueStr = r._due || '';
+    else { const due = t.openDt ? slaDueAt(t.priority, t.openDt) : null; t.dueStr = due ? fmtNaive(due) : ''; }
     t.screens = [...new Set([...String(t.subject).toUpperCase().matchAll(SCREEN_RE)].map((m) => m[1]))];
     all.push(t);
   }
@@ -90,8 +98,8 @@ function compute(rows, { weekStart, now = vnNow(), assignees = {}, releases = []
     res: t.res ? t.res.result : '', frt: t.frt ? t.frt.result : '', firstResponded: t.firstResponded });
 
   // ---- 1. Ticket đang mở (trạng thái hiện tại) ----
-  const open = all.filter((t) => BACKLOG_STATUSES.includes(t.status));
-  const hqSide = open.filter((t) => HQ_SIDE.includes(t.status));
+  const open = all.filter((t) => t.isOpen);
+  const hqSide = open.filter((t) => t.isHq);
   const overdue = open.filter((t) => t.res && t.res.result === 'Trượt');
   const unassigned = open.filter((t) => !t.assign.length);
   const noResponse = open.filter((t) => !t.firstResponded);
@@ -114,7 +122,7 @@ function compute(rows, { weekStart, now = vnNow(), assignees = {}, releases = []
   const p1Week = inWeek.filter((t) => isP1(t.priority));
   const p1Open = open.filter((t) => isP1(t.priority));
   const p1Late = [...new Set([...p1Week, ...p1Open])].filter((t) => t.res && t.res.result === 'Trượt');
-  const reopen = open.filter((t) => t.status === 'Re-open');
+  const reopen = open.filter((t) => t.isReopen);
   const from30 = addDays(we, -29);
   const groups = new Map();
   all.filter((t) => t.openDay >= from30 && t.openDay <= we).forEach((t) => t.screens.forEach((s) => { const g = groups.get(s) || []; g.push(t); groups.set(s, g); }));
@@ -140,7 +148,7 @@ function compute(rows, { weekStart, now = vnNow(), assignees = {}, releases = []
   // ---- 4. Complain: ticket ERP trong tuần có loại yêu cầu / tiêu đề mang tính phàn nàn + complain ghi nhận (CS03, nhập tay) ----
   const COMPLAIN_RE = /complain|khi[eế]u n[aạ]i|ph[aà]n n[aà]n|ph[aả]n [aá]nh|b[uứ]c x[uú]c|kh[oô]ng h[aà]i l[oò]ng|escalat/i;
   const erpComplain = inWeek.filter((t) => COMPLAIN_RE.test(`${t.requestType} ${t.subject}`))
-    .map((t) => ({ date: t.openDay, channel: 'Ticket ERP', content: t.subject, ticket: t.name, serious: isP1(t.priority), source: 'ERP' }));
+    .map((t) => ({ date: t.openDay, channel: 'Ticket ' + SRC, content: t.subject, ticket: t.name, serious: isP1(t.priority), source: SRC }));
   const comp = [...erpComplain, ...(complaints || [])];
   const serious = comp.filter((c) => c.serious);
   const complainLevel = serious.length || comp.length >= 2 ? 'red' : comp.length ? 'yellow' : 'green';
@@ -175,7 +183,7 @@ function compute(rows, { weekStart, now = vnNow(), assignees = {}, releases = []
       ind('Ticket chưa phản hồi khách', noResponse.length, null, 1, null, 'Xanh 0 · Vàng ≥ 1'),
     ],
     p1: [
-      ind('Ticket P1 (Critical/Urgent) còn mở', p1Open.length, null, null, 1, 'Xanh 0 · Đỏ ≥ 1'),
+      ind(SRC === 'Jira' ? 'Ticket P1/P2 còn mở' : 'Ticket P1 (Critical/Urgent) còn mở', p1Open.length, null, null, 1, 'Xanh 0 · Đỏ ≥ 1'),
       ind('Ticket P1 trễ SLA', p1Late.length, null, null, 1, 'Xanh 0 · Đỏ ≥ 1'),
       ind('Ticket P1 phát sinh trong tuần', p1Week.length, null, 1, null, 'Xanh 0 · Vàng ≥ 1'),
       ind('Ticket Re-open', reopen.length, null, 1, null, 'Xanh 0 · Vàng ≥ 1'),
@@ -201,7 +209,7 @@ function compute(rows, { weekStart, now = vnNow(), assignees = {}, releases = []
   const secLevel = (k) => worst(indicators[k].map((x) => x.level));
 
   return {
-    weekStart: ws, weekEnd: we, asOf, computedAt: fmtNaive(now), totalLoaded: all.length, kpi, indicators,
+    weekStart: ws, weekEnd: we, asOf, computedAt: fmtNaive(now), totalLoaded: all.length, source, kpi, indicators,
     complainErp: erpComplain, complaintsAll: comp, tickets, p1, release: rel, risk: { items: riskItems, old30: old30.length, old30List: old30.map(brief) },
     suggest: {
       tickets: { level: secLevel('tickets'), why: ticketWhy },
@@ -269,4 +277,43 @@ async function save({ project, weekStart, manual, metrics }, by) {
   return doc;
 }
 
-module.exports = { compute, finalLevels, cleanManual, save, getSaved, history, SECTIONS, LEVELS, LEVEL_TXT, store, BACKLOG_STATUSES };
+/* ---------- Nguồn Jira (dự án ABI): issue Jira HQ → dòng dạng ERP + cờ trạng thái + kết quả SLA của Jira ---------- */
+const vnNaive = (iso) => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' '); };
+const slaIso = (t) => (t && (t.iso8601 || t.jira || (t.epochMillis && new Date(t.epochMillis).toISOString()))) || '';
+/** Kết quả 1 SLA Jira: chu kỳ đang chạy → Trượt (đã quá hạn) / Đang chờ; đã xong → Đạt / Trượt. Không có SLA → null. */
+function jiraSlaResult(s) {
+  if (!s || typeof s !== 'object') return null;
+  const cc = Array.isArray(s.completedCycles) ? s.completedCycles : []; const on = s.ongoingCycle;
+  if (on) return { result: on.breached ? 'Trượt' : 'Đang chờ', done: false, due: vnNaive(slaIso(on.breachTime)) };
+  if (cc.length) return { result: cc.some((c) => c.breached) ? 'Trượt' : 'Đạt', done: true, due: vnNaive(slaIso(cc[cc.length - 1].breachTime)), stop: vnNaive(slaIso(cc[0].stopTime)) };
+  return null;
+}
+const CUSTOMER_SIDE_RE = /waiting for (customer|reporter|approval)|pending|ch[oờ] kh[aá]ch|customer|reviewing|uat|confirm/i;
+/** issues: kết quả searchIssuesWithTicketPriority; sla: { key: { frt, res } } (object SLA Jira). Bỏ ticket Canceled / Won't do. */
+function rowsFromJira(issues, sla = {}) {
+  const out = [];
+  for (const i of issues || []) {
+    const f = i.fields || {}; const st = (f.status && f.status.name) || '';
+    if (/cancel|won.?t do/i.test(st)) continue;
+    const cat = String((f.status && f.status.statusCategory && f.status.statusCategory.key) || '').toLowerCase();
+    const done = cat === 'done';
+    const m = String(f.summary || '').match(/\[\s*(P[1-4])\s*\]/i);
+    const prio = String(f.ticketPriorityDropdown || (m ? m[1] : '') || (f.priority && f.priority.name) || '').trim().toUpperCase();
+    const s = sla[i.key] || {};
+    const res = jiraSlaResult(s.res); const frt = jiraSlaResult(s.frt);
+    const a = f.assignee || {};
+    const who = String(a.emailAddress || a.displayName || '').trim();
+    out.push({
+      name: i.key, subject: f.summary || '', status: st, priority: prio, opening_date: vnNaive(f.created),
+      resolution_date: done ? vnNaive(f.resolutiondate) || vnNaive(f.updated) : '',
+      // đã có phản hồi đầu khi chu kỳ First Response đã dừng; ticket không có SLA FR → không tính "chưa phản hồi"
+      first_responded_on: frt ? (frt.done ? (frt.stop || vnNaive(f.created)) : '') : '(không có SLA FR)',
+      _assign: JSON.stringify(who ? [who] : []),
+      _src: 'jira', _open: !done, _closed: done, _hqSide: !done && !CUSTOMER_SIDE_RE.test(st), _reopen: /re-?open/i.test(st),
+      _res: res, _frt: frt, _due: res ? res.due : '',
+    });
+  }
+  return out;
+}
+
+module.exports = { compute, rowsFromJira, jiraSlaResult, finalLevels, cleanManual, save, getSaved, history, SECTIONS, LEVELS, LEVEL_TXT, store, BACKLOG_STATUSES };

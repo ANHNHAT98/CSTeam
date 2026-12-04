@@ -393,20 +393,75 @@ app.get('/bao-cao/health-check', requirePageAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, 'protected', 'bao-cao-health-check.html'));
 });
+/** Ticket Jira HQ (ABI) cho Health-Check: tạo từ fromDay hoặc còn mở, kèm SLA "Time to first response" + "Time to resolution". Cache 5 phút. */
+const healthJiraCache = new Map();
+async function healthJiraRows(fromDay, refresh) {
+  const hit = healthJiraCache.get(fromDay);
+  if (hit && !refresh && Date.now() - hit.at < 5 * 60 * 1000) return hit.rows;
+  const t0 = Date.now();
+  const project = process.env.ABI_JIRA_PROJECT || 'HQ';
+  const resId = 'customfield_10120';
+  const frtId = await jira.resolveFieldId('Time to first response').catch(() => null);
+  const fields = ['summary', 'status', 'created', 'updated', 'resolutiondate', 'assignee', 'priority', resId, frtId].filter(Boolean);
+  const { issues } = await jira.searchIssuesWithTicketPriority({ jql: `project = "${project}" AND (created >= "${fromDay} 00:00" OR statusCategory != Done) ORDER BY created DESC`, maxTotal: 3000, fields });
+  const sla = {}; const need = [];
+  for (const i of issues) {
+    const f = i.fields || {};
+    const s = { res: f[resId] && typeof f[resId] === 'object' ? f[resId] : undefined, frt: frtId && f[frtId] && typeof f[frtId] === 'object' ? f[frtId] : undefined };
+    sla[i.key] = s;
+    if ((!s.res || (frtId && !s.frt) || !frtId) && !/cancel|won.?t do/i.test(String((f.status && f.status.name) || ''))) need.push(i.key);
+  }
+  // Jira có thể không trả field SLA trong kết quả tìm kiếm → đọc SLA từng ticket (tối đa 600)
+  let missing = 0;
+  if (need.length) {
+    const { results, errors } = await jira.getIssuesSlaBulk(need.slice(0, 600));
+    missing = Object.keys(errors).length + Math.max(0, need.length - 600);
+    Object.entries(results).forEach(([k, vals]) => {
+      const res = (vals || []).find((v) => /resolution/i.test(String(v.name || '')));
+      const frt = (vals || []).find((v) => /first response/i.test(String(v.name || '')));
+      sla[k] = { res: sla[k].res || res, frt: sla[k].frt || frt };
+    });
+  }
+  const rows = healthCheck.rowsFromJira(issues, sla);
+  rows.__slaMissing = missing;
+  console.log(`[health-check] Jira ${project}: ${rows.length} ticket (đọc SLA riêng ${need.length}) trong ${Math.round((Date.now() - t0) / 1000)}s`);
+  healthJiraCache.set(fromDay, { at: Date.now(), rows });
+  return rows;
+}
 app.get('/api/bao-cao/health-check', requireAuth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const projects = loadInstructionProjects().map((p) => ({ code: p.code, name: p.name || p.label || p.code }));
   const project = String(req.query.project || 'MerapLion_eSales');
   if (!projects.some((p) => p.code === project)) return res.status(400).json({ error: 'Dự án không hợp lệ.' });
-  if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.', projects });
+  // ABI: ticket lấy từ Jira HQ (SLA đúng theo Jira); các dự án khác lấy từ ERP
+  const useJira = project === (process.env.ABI_HC_PROJECT || 'ABI_eSales_Support') && jira.isConfigured();
+  if (!useJira && !erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.', projects });
   const nowVN = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
   const week = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.week || '')) ? String(req.query.week) : nowVN;
   const { mondayOf, addDays } = require('./weeklyReport');
   const ws = mondayOf(week); const we = addDays(ws, 6);
+  const fromDay = [addDays(ws, -60), (() => { const d = new Date(`${ws.slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 2); return d.toISOString().slice(0, 10); })()].sort()[0];
+  const cs03Of = async () => {
+    const cs03 = (await kpiComplaint.store.readAll().catch(() => [])) || [];
+    return (Array.isArray(cs03) ? cs03 : []).filter((e) => e.project === project && e.date >= ws && e.date <= we)
+      .map((e) => ({ date: e.date, channel: e.channel || '', content: e.note || e.issue || '', ticket: e.issue || '', serious: false, status: '', source: 'CS03', member: e.member }));
+  };
+  if (useJira) {
+    try {
+      const rows = await healthJiraRows(fromDay, Boolean(req.query.refresh));
+      const cs03Week = await cs03Of();
+      const metrics = healthCheck.compute(rows, { weekStart: ws, complaints: cs03Week, source: 'jira' });
+      const compact = rows.map((t) => ({ name: t.name, subject: t.subject, status: t.status, priority: t.priority, opening: t.opening_date }));
+      const jiraBase = String(process.env.JIRA_BASE_URL || '').replace(/\/+$/, '');
+      return res.json({ project, projects, weekStart: ws, weekEnd: we, metrics, cs03: cs03Week, saved: await healthCheck.getSaved(project, ws), history: await healthCheck.history(project), compact,
+        source: 'jira', ticketUrl: jiraBase ? jiraBase + '/browse/' : '', erpUrl: '',
+        warnings: [rows.length >= 3000 ? 'Chạm giới hạn 3000 ticket Jira — số liệu có thể thiếu.' : '', rows.__slaMissing ? `${rows.__slaMissing} ticket không đọc được SLA Jira.` : ''].filter(Boolean) });
+    } catch (e) { console.error('[health-check] lỗi Jira:', e.message); return res.status(502).json({ error: 'Không lấy được dữ liệu Jira: ' + e.message, projects }); }
+  }
   try {
     const [openR, recentR] = await Promise.all([
       erp.fetchTickets({ projects: [project], statuses: healthCheck.BACKLOG_STATUSES, limit: 3000 }),
-      erp.fetchTickets({ projects: [project], openingFrom: [addDays(ws, -60), (() => { const d = new Date(`${ws.slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 2); return d.toISOString().slice(0, 10); })()].sort()[0], openingTo: we, limit: 5000 }),
+      erp.fetchTickets({ projects: [project], openingFrom: fromDay, openingTo: we, limit: 5000 }),
     ]);
     const openRows = openR.data || openR || []; const recent = recentR.data || recentR || [];
     // người xử lý: _assign + ToDo đang mở; ticket mở mà không có ToDo Open → người được giao gần nhất
@@ -418,13 +473,12 @@ app.get('/api/bao-cao/health-check', requireAuth, async (req, res) => {
     const assignees = {}; names.forEach((n) => { assignees[n] = [...(todo[n] || []), ...(last[n] || [])]; });
     const saved = await healthCheck.getSaved(project, ws);
     // complain ghi nhận ở KPI CS03 trong tuần của dự án
-    const cs03 = (await kpiComplaint.store.readAll().catch(() => [])) || [];
-    const cs03Week = (Array.isArray(cs03) ? cs03 : []).filter((e) => e.project === project && e.date >= ws && e.date <= we)
-      .map((e) => ({ date: e.date, channel: e.channel || '', content: e.note || e.issue || '', ticket: e.issue || '', serious: false, status: '', source: 'CS03', member: e.member }));
+    const cs03Week = await cs03Of();
     const metrics = healthCheck.compute([...openRows, ...recent], { weekStart: ws, assignees, complaints: cs03Week });
     // danh sách gọn để trang tự đếm lại "lỗi sau release" khi nhập release mới
     const compact = [...new Map([...openRows, ...recent].map((t) => [t.name, { name: t.name, subject: t.subject || '', status: t.status || '', priority: t.priority || '', opening: t.opening_date || t.creation || '' }])).values()];
     res.json({ project, projects, weekStart: ws, weekEnd: we, metrics, cs03: cs03Week, saved, history: await healthCheck.history(project), compact, erpUrl: erp.getBaseUrl(),
+      source: 'erp', ticketUrl: erp.getBaseUrl() ? erp.getBaseUrl().replace(/\/+$/, '') + '/app/ticket/' : '',
       warnings: [openRows.length >= 3000 || recent.length >= 5000 ? 'Chạm giới hạn số ticket truy vấn — số liệu có thể thiếu.' : ''].filter(Boolean) });
   } catch (e) { console.error('[health-check] lỗi:', e.message); res.status(502).json({ error: 'Không lấy được dữ liệu ERP: ' + e.message, projects }); }
 });
