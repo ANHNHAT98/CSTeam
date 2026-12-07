@@ -226,24 +226,25 @@
   .wow-tile{border:1px solid var(--grid-line-strong);border-radius:9px;padding:10px 12px;background:#fbfcfe;display:flex;align-items:center;gap:10px;}
   .wow-tile .l{flex:0 0 auto;min-width:0;} .wow-tile .sp{flex:1 1 auto;min-width:70px;height:46px;}
   .wow-tile .sp svg{width:100%;height:100%;display:block;overflow:visible;}
-  .wow-tile .v.warn{color:var(--danger);}
   .wow-tile .t{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-family:'IBM Plex Mono',monospace;}
   .wow-tile .v{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;color:var(--ink);margin-top:4px;display:flex;align-items:baseline;gap:8px;}
   .wow-tile .d{font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:#EEF2F6;color:var(--muted);}
   .wow-tile .d.good{background:#E6F2EA;color:var(--success);} .wow-tile .d.bad{background:#FBE9EB;color:var(--danger);}
   .hero{padding:18px 0 8px;} .hero h1{font-size:clamp(24px,2.6vw,32px);margin-bottom:8px;} .hero p{font-size:13.5px;margin-bottom:14px;max-width:900px;}
   .wow-tile .p{font-size:11.5px;color:var(--muted);margin-top:3px;}
-  .wow-body{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:16px;}
-  @media(max-width:1000px){.wow-body{grid-template-columns:1fr;}}
-  .wow-ins{background:#F6F8FB;border:1px solid var(--grid-line);border-radius:9px;padding:12px 14px;font-size:13px;line-height:1.55;}
-  .wow-ins b.h{display:block;font-family:'Space Grotesk',sans-serif;font-size:13.5px;margin-bottom:6px;}
-  .wow-ins ul{margin:0;padding-left:18px;} .wow-ins li{margin-bottom:5px;}
-  .wow-ins li.bad::marker{color:var(--danger);} .wow-ins li.good::marker{color:var(--success);}
   #wowProj{font-variant-numeric:tabular-nums;}
   #wowProj td,#wowProj th{text-align:right;white-space:nowrap;padding:9px 10px;} #wowProj td:first-child,#wowProj th:first-child{text-align:left;}
   #wowProj td:nth-child(2),#wowProj th:nth-child(2){text-align:left;}
   #wowProj td:last-child{font-family:inherit;}
   #wowProj td b{font-weight:600;font-size:14px;}
+  .od{display:inline-flex;align-items:center;gap:10px;justify-content:flex-end;}
+  .od i{display:block;width:110px;height:8px;border-radius:4px;background:#D5DDE7;overflow:hidden;} .od i u{display:block;height:100%;background:var(--danger);}
+  .od em{font-style:normal;color:var(--muted);} .od span{min-width:52px;text-align:right;}
+  .dash-kpi .value{font-size:42px;line-height:1.1;} .dash-kpi .value.ok{color:var(--success);} .dash-kpi .value.low{color:var(--danger);}
+  .kx{font-size:12.5px;color:var(--muted);margin-top:10px;} .kx b{color:var(--ink);} .kx b.r{color:var(--danger);}
+  .kx .row{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;}
+  .kbar{position:relative;height:8px;border-radius:4px;background:#D5DDE7;display:flex;} .kbar i{display:block;height:100%;}
+  .kbar i:first-child{border-radius:4px 0 0 4px;} .kbar s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);}
   .wow-idle{font-size:12px;color:var(--muted);margin-top:8px;}
   .dl{display:inline-block;min-width:30px;text-align:left;font-size:11px;font-weight:700;margin-left:5px;} .dl.good{color:var(--success);} .dl.bad{color:var(--danger);} .dl.flat{color:var(--muted);}
   .ev{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11.5px;font-weight:700;}
@@ -508,36 +509,37 @@
     <span class="status" id="dashStatus"></span>
   </div>
 
-  <div class="panel" id="wowPanel">
-    <div class="wow-head">
-      <div class="panel-title" style="margin:0">Tuần này so với tuần trước</div>
-      <span class="wow-range" id="wowRange"></span>
-    </div>
-    <div class="wow-tiles" id="wowTiles"><div class="wow-tile"><div class="t">Đang tải…</div></div></div>
-    <div>
-      <div style="overflow-x:auto">
-        <table id="wowProj"><thead><tr><th>Dự án</th><th>Đánh giá</th><th>Tồn đọng</th><th>Mới</th><th>Đã đóng</th><th>Quá hạn</th><th>SLA Res</th></tr></thead><tbody id="wowProjBody"></tbody></table>
-        <div class="wow-idle" id="wowIdle"></div>
-      </div>
-    </div>
-  </div>
-
   <div class="dash-grid">
     <div class="panel dash-kpi">
       <div class="label" id="kpiOpenLabel">Tổng ticket đang mở</div>
       <div class="value" id="kpiOpenTotal">—</div>
       <div class="note" id="kpiOpenNote">Các dự án · trạng thái chưa Closed</div>
+      <div class="kx" id="kpiOpenX"></div>
     </div>
     <div class="panel dash-kpi">
       <div class="label" id="kpiFrtLabel">First Response Time (SLA) — % Pass tháng này</div>
       <div class="value" id="kpiFrt">—</div>
       <div class="note" id="kpiFrtNote">Pass nếu W = First Responded On − Opening On &lt; ngưỡng theo Priority</div>
+      <div class="kx" id="kpiFrtX"></div>
     </div>
     <div class="panel dash-kpi">
       <div class="label" id="kpiResLabel">Resolution Time (SLA) — % Pass tháng này</div>
       <div class="value" id="kpiRes">—</div>
       <div class="note" id="kpiResNote">Pass nếu W = Resolution Date − Opening On &lt; ngưỡng theo Priority</div>
+      <div class="kx" id="kpiResX"></div>
     </div>
+  </div>
+
+  <div class="panel" id="wowPanel">
+    <div class="wow-head">
+      <div class="panel-title" style="margin:0">7 ngày qua so với 7 ngày trước đó</div>
+      <span class="wow-range" id="wowRange"></span>
+    </div>
+    <div class="wow-tiles" id="wowTiles"><div class="wow-tile"><div class="t">Đang tải…</div></div></div>
+    <div style="overflow-x:auto">
+      <table id="wowProj"><thead><tr><th>Dự án</th><th title="Điểm = thay đổi Quá hạn × 2 + thay đổi Chưa xong. Từ +3 là Xấu đi, từ −3 là Cải thiện">Đánh giá</th><th title="Ticket đã vượt ngưỡng Resolution / tổng ticket chưa xử lý xong">Quá hạn / Chưa xong</th><th title="Thay đổi số ticket chưa xong so với 7 ngày trước = Mới − Xử lý xong">Tăng / giảm</th><th>Mới</th><th>Xử lý xong</th><th title="Trong số ticket xử lý xong 7 ngày qua">Xong đúng hạn</th></tr></thead><tbody id="wowProjBody"></tbody></table>
+    </div>
+    <div class="wow-idle" id="wowIdle"></div>
   </div>
 
   <div class="dash-cols">
@@ -846,6 +848,7 @@ async function loadDashboard(){
 
 function renderDashboard(rows, period){
   document.getElementById('kpiOpenTotal').textContent = rows.length;
+  document.getElementById('kpiOpenX').innerHTML = '';
   const isAll = !period || period.mode === 'all';
   document.getElementById('kpiOpenLabel').textContent = isAll ? 'Tổng ticket đang mở' : 'Ticket mở trong ' + period.label;
   document.getElementById('kpiOpenNote').textContent = isAll ? 'Các dự án · trạng thái chưa Closed' : 'Các dự án · theo Opening On · mọi trạng thái';
@@ -979,7 +982,7 @@ function computeSlaItems(rows, targetKeywords){
         result = (w < priorityThreshold(priority)) ? 'Pass' : 'Fail';
       }
     }
-    return { project, priority, openDate, w, result };
+    return { project, priority, openDate, w, result, noTarget: !targetRaw };
   });
 
   return { items, fields: { priorityField, openingField, targetField }, missing: false };
@@ -1046,8 +1049,23 @@ function destroyAllCharts(){
   const ln = document.getElementById('slaLowNote'); if (ln) ln.innerHTML = '';
 }
 
+/* Ô SLA đầu trang: thanh % Pass với vạch mục tiêu 90%, điểm trọng số 70/30 và số ticket chưa có mốc (công thức đang tính Fail). */
+function renderKpiSla(key, items, pendingTxt){
+  const val = document.getElementById('kpi' + key), x = document.getElementById('kpi' + key + 'X');
+  val.classList.remove('ok', 'low'); x.innerHTML = '';
+  if (!items.length) { val.textContent = '—'; return; }
+  const rate = passRate(items), pending = items.filter(it => it.noTarget).length;
+  const ok = rate >= 90;
+  val.classList.add(ok ? 'ok' : 'low');
+  const grp = (g) => { const l = items.filter(it => priorityGroup(it.priority) === g); return l.length ? passRate(l).toFixed(0) + '%' : 'không có'; };
+  x.innerHTML = `<div class="kbar" title="Vạch đen: mục tiêu 90%"><i style="width:${rate}%;background:var(--${ok ? 'success' : 'danger'})"></i><s style="left:90%"></s></div>`
+    + `<div class="row"><span title="Critical/Urgent: ${grp(1)} × 70% + còn lại: ${grp(2)} × 30%">Trọng số 70/30: <b>${weightedSlaScore(items).weighted.toFixed(1)}%</b></span>`
+    + (pending ? `<span title="Công thức SLA tính Fail cho ticket chưa có mốc, kể cả khi còn hạn">Gồm <b>${pending}</b> ticket ${pendingTxt} (tính Fail)</span>` : '') + '</div>';
+}
+
 function renderSla(rows, period){
   period = period || getPeriod();
+  renderKpiSla('Frt', [], ''); renderKpiSla('Res', [], '');
   document.getElementById('kpiFrtLabel').textContent = 'First Response Time (SLA) — % Pass ' + period.label;
   document.getElementById('kpiResLabel').textContent = 'Resolution Time (SLA) — % Pass ' + period.label;
   document.getElementById('slaTrendTitle').textContent = 'SLA — So sánh ' + period.trendLabel;
@@ -1201,6 +1219,9 @@ function renderSla(rows, period){
     ? 'Không dò được field Resolution Date từ ERP.'
     : `Pass nếu W = Resolution Date − Opening On < ngưỡng theo Priority (${resMonthItems.length} ticket ${period.label})`;
 
+  renderKpiSla('Frt', frtMissing ? [] : frtMonthItems, 'chưa phản hồi');
+  renderKpiSla('Res', resMissing ? [] : resMonthItems, 'chưa xử lý xong');
+
   /* ---- Theo tuần trong tháng hiện tại (Thứ 2 -> Chủ Nhật) — cả First Response & Resolution ---- */
   function groupByWeek(items){
     const groups = {};
@@ -1291,125 +1312,87 @@ document.getElementById('menuBtn').addEventListener('click', () => {
   setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
 });
 
-/* ---------- Overview quản trị: tuần này (T2 → hiện tại) so với cùng kỳ tuần trước (T2 → cùng thứ, cùng giờ) ----------
-   Tồn đọng / quá hạn / > 30 ngày: chụp tại thời điểm (hiện tại vs đúng 7 ngày trước).
-   Mới / đã đóng / SLA: dòng ticket trong kỳ. SLA FR: ticket mở trong kỳ đã có kết quả (đã phản hồi, hoặc quá hạn chưa phản hồi).
-   SLA Res: ticket đóng trong kỳ, đóng trước ngưỡng theo Priority. */
-const WOW_GOOD = { backlog: -1, newT: 0, closed: 1, frt: 1, res: 1, p1: -1, overdue: -1, old30: -1 };
-function wowCompute(all, from, to){
+/* ---------- Overview: 7 ngày qua so với 7 ngày trước đó ----------
+   Mọi số dùng chung 1 khoảng thời gian nên luôn khớp: thay đổi "Chưa xong" = Mới − Xử lý xong.
+   Tổng ticket đang mở = Chưa xong (chưa có Resolution Date) + Đã xử lý, chờ đóng (có Resolution Date nhưng chưa Closed).
+   Ticket Re-open luôn tính là chưa xong. Quá hạn chỉ xét trong nhóm Chưa xong. */
+function wowPrepare(all, now){
   const pd = (v) => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d; };
-  const out = { backlog: 0, newT: 0, closed: 0, frtP: 0, frtD: 0, resP: 0, resD: 0, p1: 0, overdue: 0, old30: 0, byProj: {} };
-  const P = (p) => out.byProj[p] || (out.byProj[p] = { backlog: 0, newT: 0, closed: 0, resP: 0, resD: 0, overdue: 0 });
+  return all.map(t => {
+    const isOpen = OPEN_STATUSES.includes(t.status);
+    let op = pd(t.opening_date) || pd(t.creation) || new Date(0);
+    if (op > now) op = now;
+    let done = t.status === 'Re-open' ? null : pd(t.resolution_date);
+    if (!done && !isOpen) done = pd(t.modified) || op;
+    if (done && done < op) done = op;
+    if (done && done > now) done = now;
+    return { project: t.project, priority: t.priority, isOpen, op, done, thr: priorityThreshold(t.priority) };
+  });
+}
+/** Dòng ticket trong (from, to] + ảnh chụp tồn tại thời điểm to. */
+function wowCompute(list, from, to){
+  const zero = () => ({ undone: 0, overdue: 0, newT: 0, done: 0, onTime: 0 });
+  const out = { ...zero(), p1: 0, old30: 0, byProj: {} };
   const d30 = new Date(to.getTime() - 30 * 86400000);
-  all.forEach(t => {
-    const op = pd(t.opening_date || t.creation); if (!op || op > to) return;
-    const closedRaw = t.resolution_date || (t.status === 'Closed' ? t.modified : '');
-    const cl = pd(closedRaw);
-    const isClosedNow = !OPEN_STATUSES.includes(t.status);
-    const openAt = cl ? cl > to : !isClosedNow;   // còn mở tại thời điểm "to"
-    const thr = priorityThreshold(t.priority);
-    const pp = P(t.project || '(khác)');
-    if (openAt){
-      out.backlog++; pp.backlog++;
-      if (slaElapsedMinutes(t.priority, op, to) >= thr){ out.overdue++; pp.overdue++; }
-      if (op <= d30) out.old30++;
-    }
-    if (op >= from){
-      out.newT++; pp.newT++;
+  list.forEach(t => {
+    if (t.op > to) return;
+    const pp = out.byProj[t.project] || (out.byProj[t.project] = zero());
+    const add = (k) => { out[k]++; pp[k]++; };
+    if (!t.done || t.done > to){
+      add('undone');
+      if (slaElapsedMinutes(t.priority, t.op, to) >= t.thr) add('overdue');
       if (priorityGroup(t.priority) === 1) out.p1++;
-      const fr = pd(t.first_responded_on);
-      if (fr && fr <= to){ out.frtD++; if (slaElapsedMinutes(t.priority, op, fr) < thr) out.frtP++; }
-      else if (slaElapsedMinutes(t.priority, op, to) >= thr) out.frtD++;
+      if (t.op <= d30) out.old30++;
     }
-    if (cl && cl >= from && cl <= to){
-      out.closed++; pp.closed++;
-      out.resD++; pp.resD++;
-      if (slaElapsedMinutes(t.priority, op, cl) < thr){ out.resP++; pp.resP++; }
+    if (t.op > from) add('newT');
+    if (t.done && t.done > from && t.done <= to){
+      add('done');
+      if (slaElapsedMinutes(t.priority, t.op, t.done) < t.thr) add('onTime');
     }
   });
-  out.frt = out.frtD ? out.frtP / out.frtD * 100 : null;
-  out.res = out.resD ? out.resP / out.resD * 100 : null;
-  Object.values(out.byProj).forEach(p => { p.res = p.resD ? p.resP / p.resD * 100 : null; });
   return out;
 }
-function wowDelta(key, cur, prev, isPct){
-  if (cur == null || prev == null) return { txt: '—', cls: 'flat', raw: 0 };
-  const diff = cur - prev; const dir = WOW_GOOD[key] || 0;
-  const cls = Math.abs(diff) < (isPct ? 0.5 : 1) || !dir ? 'flat' : (diff * dir > 0 ? 'good' : 'bad');
-  const txt = (diff > 0 ? '▲ +' : diff < 0 ? '▼ ' : '± ') + (isPct ? diff.toFixed(1) + '%' : String(Math.round(diff)));
-  return { txt, cls, raw: diff };
-}
 function renderWow(all){
-  const panel = document.getElementById('wowPanel');
-  const now = new Date();
-  const mon = mondayOf(now);
-  const prevTo = new Date(now.getTime() - 7 * 86400000); const prevFrom = new Date(mon.getTime() - 7 * 86400000);
-  const C = wowCompute(all, mon, now), L = wowCompute(all, prevFrom, prevTo);
-  const DOW = ['CN','T2','T3','T4','T5','T6','T7'];
-  const hm = (d) => String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-  document.getElementById('wowRange').textContent = `${fmtDdMm(mon)}–${fmtDdMm(now)} vs ${fmtDdMm(prevFrom)}–${fmtDdMm(prevTo)} · cột: 6 tuần gần nhất`;
-  const pc = (v) => v == null ? '—' : v.toFixed(1) + '%';
-  const tiles = [
-    ['backlog', 'Tồn đọng', C.backlog, L.backlog, false],
-    ['closed', 'Đã đóng', C.closed, L.closed, false],
-    ['newT', 'Ticket mới', C.newT, L.newT, false],
-    ['p1', 'Critical / Urgent', C.p1, L.p1, false],
-    ['frt', 'SLA First Response', C.frt, L.frt, true],
-    ['res', 'SLA Resolution', C.res, L.res, true],
-    ['overdue', 'Quá hạn SLA', C.overdue, L.overdue, false],
-    ['old30', 'Mở > 30 ngày', C.old30, L.old30, false],
-  ];
-  // 6 tuần: 5 tuần trước (trọn tuần) + tuần này (tới hiện tại)
-  const weeks = [5, 4, 3, 2, 1].map(n => { const f = new Date(mon.getTime() - n * 7 * 86400000); const t = new Date(f.getTime() + 7 * 86400000 - 1); return { f, t, m: wowCompute(all, f, t) }; });
-  weeks.push({ f: mon, t: now, m: C, cur: true });
-  const VAL = { backlog: 'backlog', closed: 'closed', newT: 'newT', p1: 'p1', frt: 'frt', res: 'res', overdue: 'overdue', old30: 'old30' };
-  const spark = (k, isPct) => {
-    const vals = weeks.map(w => w.m[VAL[k]]);
-    const max = isPct ? 100 : Math.max(1, ...vals.map(v => v || 0));
-    const W = 120, H = 40, gap = 4, bw = (W - gap * 5) / 6;
-    const bars = vals.map((v, i) => {
-      const h = v == null ? 0 : Math.max(1.5, (v / max) * H);
-      const x = i * (bw + gap), y = H - h;
-      const cur = weeks[i].cur;
-      const col = isPct ? (v != null && v < 90 ? '#D9727D' : '#6FA585') : (cur ? '#1F4E79' : '#B8C4D3');
-      const tip = `${fmtDdMm(weeks[i].f)}–${fmtDdMm(weeks[i].t)}${cur ? ' (đến nay)' : ''}: ${v == null ? '—' : isPct ? v.toFixed(1) + '%' : v}`;
-      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${col}" opacity="${cur ? 1 : 0.75}"${cur ? ' stroke="#12233D" stroke-width="1"' : ''}><title>${tip}</title></rect>`;
-    }).join('');
-    const tgt = isPct ? `<line x1="0" x2="${W}" y1="${H - 0.9 * H}" y2="${H - 0.9 * H}" stroke="#B23A48" stroke-dasharray="3 2" stroke-width="1"><title>Mục tiêu 90%</title></line>` : '';
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${tgt}</svg>`;
+  const now = new Date(), DAY = 86400000;
+  const list = wowPrepare(all, now);
+  const weeks = [5, 4, 3, 2, 1, 0].map(n => { const t = new Date(now.getTime() - n * 7 * DAY), f = new Date(t.getTime() - 7 * DAY); return { f, t, m: wowCompute(list, f, t) }; });
+  const C = weeks[5].m, L = weeks[4].m;
+  document.getElementById('wowRange').textContent = `${fmtDdMm(weeks[5].f)}–${fmtDdMm(now)} so với ${fmtDdMm(weeks[4].f)}–${fmtDdMm(weeks[4].t)}`;
+
+  // ---- ô Tổng ticket đang mở: tách thành phần ----
+  const waiting = list.filter(t => t.isOpen && t.done).length;
+  const total = C.undone + waiting || 1, w = (n) => (n / total * 100) + '%';
+  document.getElementById('kpiOpenX').innerHTML = `<div class="kbar" title="Đỏ: quá hạn · Xanh: chưa xong, còn hạn · Xám: đã xử lý, chờ đóng"><i style="width:${w(C.overdue)};background:var(--danger)"></i><i style="width:${w(C.undone - C.overdue)};background:var(--blueprint)"></i></div>`
+    + `<div class="row"><span>Chưa xong <b>${C.undone}</b></span><span title="Đã có Resolution Date nhưng chưa Closed">Đã xử lý, chờ đóng <b>${waiting}</b></span></div>`
+    + `<div class="row"><span>Quá hạn <b class="r">${C.overdue}</b></span><span>Critical/Urgent <b>${C.p1}</b></span><span>Trên 30 ngày <b>${C.old30}</b></span></div>`;
+
+  // ---- 4 ô xu hướng ----
+  const spark = (k) => {
+    const W = 120, H = 40, gap = 4, bw = (W - gap * 5) / 6, max = Math.max(1, ...weeks.map(x => x.m[k]));
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">` + weeks.map((x, i) => { const h = Math.max(1.5, x.m[k] / max * H);
+      return `<rect x="${i * (bw + gap)}" y="${H - h}" width="${bw}" height="${h}" rx="2" fill="${i === 5 ? '#1F4E79' : '#B8C4D3'}"><title>${fmtDdMm(x.f)}–${fmtDdMm(x.t)}: ${x.m[k]}</title></rect>`; }).join('') + '</svg>';
   };
-  document.getElementById('wowTiles').innerHTML = tiles.map(([k, name, cur, prev, isPct]) => {
-    const d = wowDelta(k, cur, prev, isPct);
-    const warn = isPct && cur != null && cur < 90;
-    return `<div class="wow-tile" title="Cùng kỳ tuần trước: ${isPct ? pc(prev) : prev}"><div class="l"><div class="t">${name}</div><div class="v${warn ? ' warn' : ''}">${isPct ? pc(cur) : cur}<span class="d ${d.cls}">${d.txt}</span></div></div><div class="sp">${spark(k, isPct)}</div></div>`;
+  const sign = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+  const cls = (n, dir) => !n || !dir ? 'flat' : n * dir > 0 ? 'good' : 'bad';
+  document.getElementById('wowTiles').innerHTML = [['undone', 'Chưa xong', -1], ['overdue', 'Quá hạn', -1], ['newT', 'Ticket mới', 0], ['done', 'Xử lý xong', 1]].map(([k, name, dir]) => {
+    const n = C[k] - L[k];
+    return `<div class="wow-tile" title="7 ngày trước đó: ${L[k]}"><div class="l"><div class="t">${name}</div><div class="v">${C[k]}<span class="d ${cls(n, dir)}">${sign(n)}</span></div></div><div class="sp">${spark(k)}</div></div>`;
   }).join('');
 
-  // ---- theo dự án ----
-  const rowsP = ALL_PROJECTS.map(p => {
-    const c = C.byProj[p] || { backlog: 0, newT: 0, closed: 0, res: null, overdue: 0, resD: 0 };
-    const l = L.byProj[p] || { backlog: 0, newT: 0, closed: 0, res: null, overdue: 0, resD: 0 };
-    let score = 0;
-    score += Math.sign(l.backlog - c.backlog); score += Math.sign(l.overdue - c.overdue);
-    if (c.res != null && l.res != null && Math.abs(c.res - l.res) >= 0.5) score += Math.sign(c.res - l.res);
-    return { p, c, l, score };
-  });
-  // gọn: tên dự án ngắn, chỉ hiện mức thay đổi khi có thay đổi, dự án không phát sinh gom 1 dòng, xấu đi xếp trước
+  // ---- theo dự án: nhiều ticket quá hạn nhất xếp trước ----
+  const none = { undone: 0, overdue: 0, newT: 0, done: 0, onTime: 0 };
   const short = (p) => p.replace(/_(eSales?|Support)/gi, '').replace(/_/g, ' ');
-  const cell = (k, cur, prev, isPct) => {
-    const d = wowDelta(k, cur, prev, isPct);
-    const dTxt = d.cls === 'flat' ? '' : d.txt.replace(/^[▲▼±]\s*/, '');
-    return `<b>${isPct ? pc(cur) : cur}</b><span class="dl ${d.cls}">${dTxt}</span>`;
-  };
-  const active = rowsP.filter(r => r.c.backlog || r.l.backlog || r.c.newT || r.l.newT || r.c.closed || r.l.closed);
-  const idle = rowsP.filter(r => !active.includes(r));
-  active.sort((a, b) => a.score - b.score || b.c.backlog - a.c.backlog);
-  const EV = (sc) => sc > 0 ? ['good', 'Cải thiện'] : sc < 0 ? ['bad', 'Xấu đi'] : ['flat', 'Ổn định'];
-  document.getElementById('wowProjBody').innerHTML = active.map(r => { const [ec, et] = EV(r.score); return `<tr><td title="${r.p}">${short(r.p)}</td><td><span class="ev ${ec}">${et}</span></td>`
-    + `<td>${cell('backlog', r.c.backlog, r.l.backlog)}</td><td>${cell('newT', r.c.newT, r.l.newT)}</td><td>${cell('closed', r.c.closed, r.l.closed)}</td><td>${cell('overdue', r.c.overdue, r.l.overdue)}</td><td>${cell('res', r.c.res, r.l.res, true)}</td></tr>`; }).join('')
-    || '<tr><td colspan="7" style="color:var(--muted)">Không có ticket</td></tr>';
+  const rows = ALL_PROJECTS.map(p => { const c = C.byProj[p] || none, l = L.byProj[p] || none; return { p, c, dU: c.undone - l.undone, score: (c.overdue - l.overdue) * 2 + (c.undone - l.undone) }; });
+  const active = rows.filter(r => r.c.undone || r.c.newT || r.c.done).sort((a, b) => b.c.overdue - a.c.overdue || b.c.undone - a.c.undone);
+  const idle = rows.filter(r => !active.includes(r));
+  document.getElementById('wowProjBody').innerHTML = active.map(({ p, c, dU, score }) => {
+    const [ec, et] = score >= 3 ? ['bad', 'Xấu đi'] : score <= -3 ? ['good', 'Cải thiện'] : ['flat', 'Ổn định'];
+    return `<tr><td title="${p}"><b>${short(p)}</b></td><td><span class="ev ${ec}">${et}</span></td>`
+      + `<td><div class="od"><i><u style="width:${c.undone ? c.overdue / c.undone * 100 : 0}%"></u></i><span><b>${c.overdue}</b> <em>/ ${c.undone}</em></span></div></td>`
+      + `<td><span class="dl ${cls(dU, -1)}" style="text-align:right;font-size:13px">${sign(dU)}</span></td><td>${c.newT}</td><td>${c.done}</td><td>${c.done ? Math.round(c.onTime / c.done * 100) + '%' : '—'}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" style="color:var(--muted)">Không có ticket</td></tr>';
   document.getElementById('wowIdle').textContent = idle.length ? 'Không phát sinh ticket: ' + idle.map(r => short(r.p)).join(', ') : '';
-
-  panel.style.display = '';
+  document.getElementById('wowPanel').style.display = '';
 }
 </script>
 </body>
