@@ -487,6 +487,71 @@ app.post('/api/bao-cao/health-check', requireAuth, async (req, res) => {
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+/* ---------- Báo Cáo Ma Trận Dự Án: CS chính + backup, Dev chính + backup (projectMatrix.js) ----------
+   GET  /api/bao-cao/ma-tran-du-an       → bản mới nhất (chưa có: phân bổ ở project-matrix-default.json) + danh sách thành viên
+   GET  /api/bao-cao/ma-tran-du-an/erp?projects=[mã]   → số ticket mở theo dự án + gợi ý dev từ người đang assign (ticket mở + mở trong 60 ngày), đệm 10 phút
+   POST /api/bao-cao/ma-tran-du-an {projects, rows, names, effectiveDate, baseSavedAt} → lưu phiên bản mới */
+const projectMatrix = require('./projectMatrix');
+const readCreatorsCfg = () => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'ticket-creators.json'), 'utf8')) || {}; } catch (_) { return {}; } };
+async function matrixDevs(warnings) { // CHỈ thành viên User Group "Team DEV- CS2" (ô Assign To User Group trên ERP)
+  if (!erp.isConfigured()) return [];
+  const { group, members } = await effortDecMembers(warnings);
+  if (!members.length && !warnings.length) warnings.push(`User Group "${group}" trên ERP chưa có thành viên.`);
+  return [...new Set(members.map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
+}
+app.get('/bao-cao/ma-tran-du-an', requirePageAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'protected', 'bao-cao-ma-tran-du-an.html'));
+});
+app.get('/api/bao-cao/ma-tran-du-an', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const warnings = []; const cfg = readCreatorsCfg();
+    const [versions, dev] = await Promise.all([projectMatrix.readVersions(), matrixDevs(warnings)]);
+    const cur = versions[0] || null; const { projects, rows, draft } = projectMatrix.current(cur);
+    const toolProjects = loadInstructionProjects().map((p) => ({ code: p.code, name: p.name || p.label || p.code })); // để thêm lại dự án chưa có trong ma trận
+    const cs = [...new Set([...(cfg.creators || []), ...rows.flatMap((r) => [r.csMain, r.csBackup, ...(r.ctvFt || [])])].map((x) => String(x || '').trim().toLowerCase()).filter((x) => x.includes('@')))];
+    const erpNames = erp.isConfigured() ? await erp.getUserNames([...cs, ...dev]) : {};
+    res.json({ projects, toolProjects, rows, draft, cs, dev, erpNames, names: (cur && cur.names) || {}, saved: cur ? { savedAt: cur.savedAt, savedBy: cur.savedBy, effectiveDate: cur.effectiveDate } : null,
+      history: versions.slice(0, 10).map((v) => ({ savedAt: v.savedAt, savedBy: v.savedBy, effectiveDate: v.effectiveDate })), persisted: projectMatrix.store.isGithubBacked(), erp: erp.isConfigured(), warnings });
+  } catch (e) { console.error('[ma-tran-du-an] lỗi:', e.message); res.status(500).json({ error: e.message }); }
+});
+let matrixErpCache = null;
+app.get('/api/bao-cao/ma-tran-du-an/erp', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
+  const projects = [...new Set(parseJsonArrayParam(req.query.projects).map((x) => String(x).trim()).filter(Boolean))].sort().slice(0, 60);
+  if (!projects.length) return res.status(400).json({ error: 'Ma trận chưa có dự án nào.' });
+  const key = projects.join('|');
+  if (matrixErpCache && matrixErpCache.key === key && Date.now() - matrixErpCache.at < 10 * 60 * 1000) return res.json(matrixErpCache.data);
+  try {
+    const warnings = [];
+    const from = new Date(Date.now() + 7 * 3600 * 1000 - 60 * 86400000).toISOString().slice(0, 10);
+    const [openR, recentR, dev] = await Promise.all([
+      erp.fetchTickets({ projects, statuses: healthCheck.BACKLOG_STATUSES, limit: 3000 }), erp.fetchTickets({ projects, openingFrom: from, limit: 3000 }), matrixDevs(warnings)]);
+    const openRows = openR.data || openR || []; const openSet = new Set(openRows.map((t) => t.name));
+    const recent = (recentR.data || recentR || []).filter((t) => !openSet.has(t.name)).sort((a, b) => String(b.opening_date || '').localeCompare(String(a.opening_date || '')));
+    const all = [...openRows, ...recent]; const MAX = 400; const scan = all.slice(0, MAX); let failed = 0;
+    const assign = {};
+    for (let i = 0; i < scan.length; i += 8) {
+      await Promise.all(scan.slice(i, i + 8).map(async (t) => {
+        const hit = assignCache.get(t.name);
+        if (hit && Date.now() - hit.at < 10 * 60 * 1000) { assign[t.name] = hit.list; return; }
+        try { assign[t.name] = await erp.getAssignments('Ticket', t.name); assignCache.set(t.name, { at: Date.now(), list: assign[t.name] }); } catch (_) { failed++; }
+      }));
+    }
+    if (failed) warnings.push(`${failed} ticket không đọc được người assign.`);
+    const out = projectMatrix.analyze(all.map((t) => ({ project: t.project, open: openSet.has(t.name), assign: assign[t.name] || [] })), dev);
+    const data = { ...out, scanned: scan.length, total: all.length, from, warnings };
+    if (!failed && dev.length) matrixErpCache = { key, at: Date.now(), data };
+    res.json(data);
+  } catch (e) { console.error('[ma-tran-du-an/erp] lỗi:', e.message); res.status(502).json({ error: 'Không lấy được dữ liệu ERP: ' + e.message }); }
+});
+app.post('/api/bao-cao/ma-tran-du-an', requireAuth, async (req, res) => {
+  try { const d = await projectMatrix.save(req.body || {}, req.session.username); res.json({ ok: true, saved: { savedAt: d.savedAt, savedBy: d.savedBy, effectiveDate: d.effectiveDate } }); }
+  catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+
 app.get('/bao-cao/effort', requirePageAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, 'protected', 'baocao-effort.html'));

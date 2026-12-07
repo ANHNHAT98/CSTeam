@@ -617,6 +617,15 @@ async function listUserGroups(txt = '') {
   return (await searchLink('User Group', txt, 200)).map((x) => x.value).filter(Boolean);
 }
 
+/** Họ tên theo email: { email: full_name }. Không có quyền đọc User thì trả {}. */
+async function getUserNames(emails) {
+  const list = [...new Set((emails || []).map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes('@')))];
+  if (!list.length) return {};
+  const qs = new URLSearchParams({ filters: JSON.stringify([['name', 'in', list]]), fields: JSON.stringify(['name', 'full_name']), limit_page_length: '500' });
+  try { const u = await erpFetch(`/api/resource/User?${qs.toString()}`); return Object.fromEntries((u.data || []).filter((x) => x.full_name).map((x) => [String(x.name).toLowerCase(), x.full_name])); }
+  catch (e) { console.error('[erp/user] không đọc được họ tên:', e.message); return {}; }
+}
+
 async function getUserGroupMembers(groupName) {
   const name = String(groupName || '').trim();
   const hit = userGroupCache.get(name);
@@ -831,6 +840,7 @@ module.exports = {
   setAssignStatus,
   listUserGroups,
   getUserGroupMembers,
+  getUserNames,
   uploadAttachment,
   uploadFileTo,
   getDoctypeMeta,

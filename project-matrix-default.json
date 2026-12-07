@@ -1,0 +1,12 @@
+{
+  "_ghi_chu": "Phân bổ team NhatHA theo CS_Phan_bo_lai_du_an.xlsx, sheet 'Dự án sau khi chia' (01/12/2026). Chỉ dùng khi ma trận chưa được lưu trên tool; đã lưu thì sửa ngay trên trang Báo cáo ma trận dự án.",
+  "projects": [
+    { "code": "ABI_eSales_Support", "name": "ABI", "csMain": "lamlt1@hqsoft.com.vn", "csBackup": "viltt@hqsoft.com.vn", "ctvFt": [], "ctvPt": [] },
+    { "code": "Sabeco_PG", "name": "Sabeco PG", "csMain": "lamlt1@hqsoft.com.vn", "csBackup": "nhuttm@hqsoft.com.vn", "ctvFt": ["viltt@hqsoft.com.vn"], "ctvPt": ["Ni", "Tài", "Ngọc Em"] },
+    { "code": "MerapLion_eSales", "name": "Merap", "csMain": "phuctm@hqsoft.com.vn", "csBackup": "kietlt@hqsoft.com.vn", "ctvFt": [], "ctvPt": [] },
+    { "code": "ABI_PG", "name": "ABI PG", "csMain": "phuctm@hqsoft.com.vn", "csBackup": "lamlt1@hqsoft.com.vn", "ctvFt": ["viltt@hqsoft.com.vn", "nhuttm@hqsoft.com.vn"], "ctvPt": ["Ni", "Tài", "Ngọc Em"] },
+    { "code": "Vifon", "name": "Vifon", "csMain": "phuctm@hqsoft.com.vn", "csBackup": "kietlt@hqsoft.com.vn", "ctvFt": ["viltt@hqsoft.com.vn"], "ctvPt": [] },
+    { "code": "Sabeco_B2B_Support", "name": "Sabeco B2B", "csMain": "nhuttm@hqsoft.com.vn", "csBackup": "lamlt1@hqsoft.com.vn", "ctvFt": [], "ctvPt": ["Ni", "Tài", "Ngọc Em"] },
+    { "code": "ANVY_eSale_Support", "name": "AnVy", "csMain": "kietlt@hqsoft.com.vn", "csBackup": "phuctm@hqsoft.com.vn", "ctvFt": [], "ctvPt": [] }
+  ]
+}
