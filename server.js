@@ -395,15 +395,16 @@ app.get('/bao-cao/health-check', requirePageAuth, (req, res) => {
 });
 /** Ticket Jira HQ (ABI) cho Health-Check: tạo từ fromDay hoặc còn mở, kèm SLA "Time to first response" + "Time to resolution". Cache 5 phút. */
 const healthJiraCache = new Map();
-async function healthJiraRows(fromDay, refresh) {
-  const hit = healthJiraCache.get(fromDay);
+async function healthJiraRows(fromDay, refresh, updatedFrom) { // updatedFrom: lấy thêm ticket cũ vừa cập nhật (Dashboard cần ticket cũ mới đóng)
+  const cacheKey = `${fromDay}|${updatedFrom || ''}`;
+  const hit = healthJiraCache.get(cacheKey);
   if (hit && !refresh && Date.now() - hit.at < 5 * 60 * 1000) return hit.rows;
   const t0 = Date.now();
   const project = process.env.ABI_JIRA_PROJECT || 'HQ';
   const resId = 'customfield_10120';
   const frtId = await jira.resolveFieldId('Time to first response').catch(() => null);
   const fields = ['summary', 'status', 'created', 'updated', 'resolutiondate', 'assignee', 'priority', resId, frtId].filter(Boolean);
-  const { issues } = await jira.searchIssuesWithTicketPriority({ jql: `project = "${project}" AND (created >= "${fromDay} 00:00" OR statusCategory != Done) ORDER BY created DESC`, maxTotal: 3000, fields });
+  const { issues } = await jira.searchIssuesWithTicketPriority({ jql: `project = "${project}" AND (created >= "${fromDay} 00:00" OR statusCategory != Done${updatedFrom ? ` OR updated >= "${updatedFrom} 00:00"` : ''}) ORDER BY created DESC`, maxTotal: 3000, fields });
   const sla = {}; const need = [];
   for (const i of issues) {
     const f = i.fields || {};
@@ -425,9 +426,24 @@ async function healthJiraRows(fromDay, refresh) {
   const rows = healthCheck.rowsFromJira(issues, sla);
   rows.__slaMissing = missing;
   console.log(`[health-check] Jira ${project}: ${rows.length} ticket (đọc SLA riêng ${need.length}) trong ${Math.round((Date.now() - t0) / 1000)}s`);
-  healthJiraCache.set(fromDay, { at: Date.now(), rows });
+  healthJiraCache.set(cacheKey, { at: Date.now(), rows });
   return rows;
 }
+/* Dashboard: ticket ABI lấy từ Jira HQ, cùng nguồn và cách tính với Health-Check.
+   GET /api/dashboard/abi-jira?from=YYYY-MM-DD[&updated_from=YYYY-MM-DD] → { project, rows, warning } */
+app.get('/api/dashboard/abi-jira', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!jira.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối Jira.' });
+  const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+  const from = day(req.query.from);
+  if (!from) return res.status(400).json({ error: 'Thiếu ngày bắt đầu (from).' });
+  try {
+    const project = process.env.ABI_HC_PROJECT || 'ABI_eSales_Support';
+    const rows = await healthJiraRows(from, false, day(req.query.updated_from));
+    res.json({ project, warning: [rows.length >= 3000 ? 'chạm giới hạn 3000 ticket' : '', rows.__slaMissing ? `${rows.__slaMissing} ticket không đọc được SLA` : ''].filter(Boolean).join(', '),
+      rows: rows.map((t) => ({ name: t.name, project, priority: t.priority, status: t.status, opening_date: t.opening_date, resolution_date: t.resolution_date, first_responded_on: t.first_responded_on, jira: { open: t._open, res: t._res, frt: t._frt } })) });
+  } catch (e) { console.error('[dashboard/abi-jira] lỗi:', e.message); res.status(502).json({ error: e.message }); }
+});
 app.get('/api/bao-cao/health-check', requireAuth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const projects = loadInstructionProjects().map((p) => ({ code: p.code, name: p.name || p.label || p.code }));

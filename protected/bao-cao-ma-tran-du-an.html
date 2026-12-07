@@ -13,7 +13,7 @@
   *{box-sizing:border-box;} body{margin:0;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;}
   .ops-topbar{background:#12233D;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;}
   .ops-topbar a{color:#fff;text-decoration:none;font-size:13px;font-weight:700;} .ops-topbar a:hover{text-decoration:underline;} .ops-topbar span{font-size:12px;color:#B9C6D6;}
-  .wrap{max-width:1760px;margin:0 auto;padding:24px 24px 70px;}
+  .wrap{max-width:1400px;margin:0 auto;padding:24px 24px 70px;}
   h1{font-family:'Space Grotesk',sans-serif;font-size:24px;margin:0 0 14px;}
   h2{font-family:'Space Grotesk',sans-serif;font-size:16px;margin:0 0 12px;}
   .panel{background:#fff;border:1px solid var(--line2);border-radius:10px;padding:16px 18px;margin-bottom:16px;}
@@ -32,12 +32,18 @@
   .tile{background:#fff;border:1px solid var(--line2);border-radius:10px;padding:12px 16px;} .tile b{display:block;font-family:'Space Grotesk',sans-serif;font-size:30px;line-height:1.15;} .tile span{font-size:13px;color:var(--muted);}
   .tile.bad b{color:var(--danger);} .tile.good b{color:var(--success);}
   .scroll{overflow-x:auto;}
-  table.ed{width:100%;border-collapse:collapse;font-size:13.5px;min-width:1420px;}
-  table.ed th{background:#2E6DB8;color:#fff;text-align:left;padding:9px 10px;font-weight:600;white-space:nowrap;} table.ed td{padding:7px 8px;border-bottom:1px solid var(--line);}
-  table.ed select,table.ed input{width:100%;min-width:118px;} table.ed td.n{text-align:right;font-variant-numeric:tabular-nums;} table.ed td.p{font-weight:600;white-space:nowrap;}
-  table.ed select.miss{background:#FFF6CC;border-color:#D9B84A;} table.ed select.sug{background:#EAF1F8;border-color:#7FA3CC;}
-  .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:150px;} .chip{display:inline-flex;align-items:center;gap:2px;background:#EAF1F8;border:1px solid var(--line2);border-radius:6px;padding:2px 2px 2px 8px;font-size:12.5px;white-space:nowrap;} .chip button{border:0;background:none;padding:2px 6px;color:var(--muted);font-size:12px;} table.ed .chips select{width:auto;min-width:0;max-width:92px;padding:3px 4px;font-size:12px;color:var(--muted);}
-  table.ed .why{font-size:11.5px;color:var(--muted);margin-top:3px;white-space:nowrap;}
+  table.ed{width:100%;border-collapse:collapse;font-size:14.5px;min-width:860px;table-layout:fixed;}
+  table.ed th{text-align:left;padding:8px 12px;font-size:12.5px;font-weight:600;color:var(--muted);border-bottom:2px solid var(--line2);}
+  table.ed td{padding:13px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.4;} table.ed tbody tr:hover td{background:#F7F9FC;}
+  table.ed .dv{border-left:1px solid var(--line2);} table.ed b{font-weight:600;} table.ed .p b{font-size:15.5px;font-weight:700;}
+  table.ed small{display:block;font-size:12.5px;color:var(--muted);} table.ed .no{color:#8A5A00;background:#FFF3C4;border-radius:5px;padding:2px 8px;font-size:13px;} table.ed .nil{color:var(--muted);}
+  table.ed td:last-child{text-align:right;}
+  dialog{border:0;border-radius:12px;padding:0;width:min(680px,calc(100vw - 32px));color:var(--ink);box-shadow:0 18px 50px rgba(18,35,61,.3);} dialog::backdrop{background:rgba(18,35,61,.45);}
+  .eh{padding:18px 22px 0;position:sticky;top:0;background:#fff;z-index:1;} .eh h2{font-size:19px;margin:0 0 10px;} .eb{padding:4px 22px 18px;display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;} @media(max-width:560px){.eb{grid-template-columns:1fr;}}
+  .eb h3{grid-column:1/-1;margin:8px 0 -4px;font-size:14px;border-top:1px solid var(--line2);padding-top:14px;} .eb h3:first-child{border:0;padding-top:0;margin-top:0;}
+  .fd{font-size:13px;color:var(--muted);font-weight:600;min-width:0;} .fd>select,.fd>input{display:block;width:100%;margin-top:5px;font-weight:400;} .fd select.miss{background:#FFF6CC;border-color:#D9B84A;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px;} .chip{display:inline-flex;align-items:center;background:#EAF1F8;border-radius:6px;padding:3px 2px 3px 10px;font-size:13.5px;font-weight:400;color:var(--ink);} .chip button{border:0;background:none;padding:3px 8px;color:var(--muted);font-size:12px;} .chips select{padding:5px 6px;max-width:110px;}
+  .ef{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 22px;border-top:1px solid var(--line2);background:#F7F9FC;} .ef .sp{flex:1;} .ef .del{border-color:transparent;background:none;color:var(--danger);padding-left:0;}
   details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--blueprint);} .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 14px;margin-top:12px;font-size:12.5px;color:var(--muted);} .names input{width:100%;margin-top:3px;}
   /* slide 1280 × 720 theo mẫu Báo Cáo CS & AM */
   .sbox{overflow:hidden;margin-bottom:16px;border:1px solid var(--line2);} .slide{width:1280px;height:720px;background:#fff;position:relative;font-family:Arial,sans-serif;color:#0F2B66;transform-origin:0 0;}
@@ -62,12 +68,19 @@
   <div class="tiles" id="tiles"></div>
   <div class="panel">
     <h2>Phân công</h2>
-    <div class="scroll"><table class="ed"><thead><tr><th>Dự án</th><th>Mảng</th><th>CS chính</th><th>CS backup</th><th>CTV Fulltime</th><th>CTV Parttime</th><th>Dev chính</th><th>Dev backup</th><th>Ticket mở</th><th>Ghi chú</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
+    <div class="scroll"><table class="ed"><colgroup><col style="width:15%"><col style="width:16%"><col style="width:16%"><col style="width:21%"><col style="width:12.5%"><col style="width:12.5%"><col style="width:7%"></colgroup>
+      <thead><tr><th>Dự án</th><th>CS chính</th><th>CS backup</th><th>CTV</th><th class="dv">Dev chính</th><th>Dev backup</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
     <div style="margin-top:12px"><select id="addProj" aria-label="Thêm dự án vào ma trận"></select></div>
     <details style="margin-top:14px"><summary>Tên hiển thị trên slide</summary><div class="names" id="names"></div></details>
   </div>
   <div class="panel"><h2>Xem trước slide</h2><div id="slides"></div></div>
 </div>
+<dialog id="ed" aria-labelledby="edTitle">
+  <div class="eh"><h2 id="edTitle"></h2><div class="msg" id="edMsg" role="status"></div></div>
+  <div class="eb" id="edBody"></div>
+  <div class="ef"><button class="del" type="button" id="edDel"></button><button type="button" id="edArea" title="Dự án chia nhiều mảng, mỗi mảng có người phụ trách riêng">＋ Chia mảng</button><span class="sp"></span><button type="button" id="edCancel">Huỷ</button><button class="primary" type="button" id="edOk">Xong</button></div>
+</dialog>
+<datalist id="areas"></datalist>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -76,6 +89,7 @@ const LISTS = ['ctvFt', 'ctvPt'];
 const AREAS = ['DMS / Back Office', 'Hóa đơn điện tử', 'SFA / App mobile', 'Báo cáo', 'API / Job / Hiệu năng'];
 const MANY = 3; // làm chính từ 3 dự án trở lên = cần chia bớt
 let D = null, rows = [], names = {}, E = null, dirty = false;
+let ed = null; // dự án đang sửa: { r: dòng gốc, d: bản nháp, isNew }
 
 const fmtD = (s) => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
 const pname = (c) => (D.projects.find((p) => p.code === c) || { name: c }).name;
@@ -92,8 +106,9 @@ function autoName(k){
 const who = (k) => k ? (names[k] || D.erpNames[k] || autoName(k)) : '';
 const groupOf = (role) => role.startsWith('cs') ? 'cs' : 'dev';
 function people(g){ // danh sách chọn: nhóm của tool + người đã được phân công ở đúng vai trò đó
-  const used = rows.flatMap((r) => ROLES.filter((x) => groupOf(x) === g).map((x) => r[x])).filter(Boolean);
-  if (g === 'cs') rows.forEach((r) => used.push(...r.ctvFt));
+  const all = ed ? [...rows, ed.d] : rows;
+  const used = all.flatMap((r) => ROLES.filter((x) => groupOf(x) === g).map((x) => r[x])).filter(Boolean);
+  if (g === 'cs') all.forEach((r) => used.push(...r.ctvFt));
   return [...new Set([...D[g], ...used])].sort((a, b) => who(a).localeCompare(who(b), 'vi'));
 }
 function touch(){ dirty = true; state(); }
@@ -113,26 +128,52 @@ function load(g){
   return [...m.values()].sort((a, b) => a.pt - b.pt || b.main.size - a.main.size || b.backup.size - a.backup.size || b.ctv.size - a.ctv.size || who(a.key).localeCompare(who(b.key), 'vi'));
 }
 
-/* ---------- bảng sửa ---------- */
+/* ---------- bảng phân công: chỉ để đọc, sửa trong hộp thoại ---------- */
 function render(){
   const codes = D.projects.map((p) => p.code);
   rows.sort((a, b) => codes.indexOf(a.project) - codes.indexOf(b.project));
-  const opt = { cs: people('cs'), dev: people('dev') }; const ptAll = [...new Set(rows.flatMap((r) => r.ctvPt))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const opt = { cs: people('cs'), dev: people('dev') };
   $('body').innerHTML = rows.map((r, i) => {
-    const first = i === 0 || rows[i - 1].project !== r.project; const many = rows.filter((x) => x.project === r.project).length > 1;
-    const sg = (E && E.suggest[r.project]) || [];
-    const sel = (role, lab) => { const hit = sg.find((x) => x.key === r[role]);
-      return `<td><select data-i="${i}" data-f="${role}" aria-label="${lab} ${esc(pname(r.project))}" class="${!r[role] ? 'miss' : (r._sug || {})[role] ? 'sug' : ''}"><option value="">Chưa chốt</option>${opt[groupOf(role)].map((k) => `<option value="${esc(k)}"${k === r[role] ? ' selected' : ''}>${esc(who(k))}</option>`).join('')}${groupOf(role) === 'cs' ? '<option value="__add">＋ Người khác…</option>' : ''}</select>${hit && groupOf(role) === 'dev' ? `<div class="why">${hit.count} ticket gần đây</div>` : ''}</td>`; };
-    const list = (f, lab) => { const busy = [r.csMain, r.csBackup, ...r.ctvFt, ...r.ctvPt];
-      return `<td><div class="chips">${r[f].map((k) => `<span class="chip">${esc(who(k))}<button type="button" data-i="${i}" data-rm="${f}" data-k="${esc(k)}" aria-label="Bỏ ${esc(who(k))} khỏi ${lab} ${esc(pname(r.project))}">✕</button></span>`).join('')}<select data-i="${i}" data-f="${f}" aria-label="Thêm ${lab} ${esc(pname(r.project))}"><option value="">＋ Thêm</option>${(f === 'ctvFt' ? opt.cs : ptAll).filter((k) => !busy.includes(k)).map((k) => `<option value="${esc(k)}">${esc(who(k))}</option>`).join('')}<option value="__add">Người khác…</option></select></div></td>`; };
-    return `<tr><td class="p">${first ? esc(pname(r.project)) : ''}</td><td><input list="areas" data-i="${i}" data-f="area" maxlength="60" value="${esc(r.area)}" placeholder="${many ? 'Tên mảng' : 'Cả dự án'}" aria-label="Mảng ${esc(pname(r.project))}"></td>`
-      + sel('csMain', 'CS chính') + sel('csBackup', 'CS backup') + list('ctvFt', 'CTV Fulltime') + list('ctvPt', 'CTV Parttime') + sel('devMain', 'Dev chính') + sel('devBackup', 'Dev backup')
-      + `<td class="n">${first ? (E ? E.openByProject[r.project] || 0 : '—') : ''}</td><td><input data-i="${i}" data-f="note" maxlength="60" value="${esc(r.note)}" aria-label="Ghi chú ${esc(pname(r.project))}"></td>`
-      + `<td style="white-space:nowrap"><button class="mini" type="button" data-add="${i}">＋ Mảng</button> <button class="mini" type="button" data-del="${i}" aria-label="${many ? 'Xoá mảng' : 'Bỏ dự án'} ${esc(pname(r.project))}" title="${many ? 'Xoá mảng này' : 'Bỏ dự án khỏi ma trận'}">✕</button></td></tr>`;
-  }).join('') + `<tr hidden><td><datalist id="areas">${AREAS.map((a) => `<option value="${a}">`).join('')}</datalist></td></tr>`;
+    const first = i === 0 || rows[i - 1].project !== r.project; const sg = (E && E.suggest[r.project]) || [];
+    const one = (f) => { if (!r[f]) return '<span class="no">Chưa chốt</span>'; const hit = groupOf(f) === 'dev' && sg.find((x) => x.key === r[f]);
+      return (f.endsWith('Main') ? `<b>${esc(who(r[f]))}</b>` : esc(who(r[f]))) + (hit ? `<small>${(r._sug || {})[f] ? 'Gợi ý: ' : ''}${hit.count} ticket</small>` : ''); };
+    const ctv = r.ctvFt.map((k) => `<div>${esc(who(k))}</div>`).join('') + (r.ctvPt.length ? `<small>Parttime: ${esc(r.ctvPt.map(who).join(', '))}</small>` : '');
+    return `<tr><td class="p">${first ? `<b>${esc(pname(r.project))}</b>` : ''}${r.area ? `<div>${esc(r.area)}</div>` : ''}${first && E ? `<small>${E.openByProject[r.project] || 0} ticket mở</small>` : ''}${r.note ? `<small>${esc(r.note)}</small>` : ''}</td>`
+      + `<td>${one('csMain')}</td><td>${one('csBackup')}</td><td>${ctv || '<span class="nil">–</span>'}</td><td class="dv">${one('devMain')}</td><td>${one('devBackup')}</td>`
+      + `<td><button class="mini" type="button" data-edit="${i}" aria-label="Sửa ${esc(pname(r.project))}${r.area ? ' – ' + esc(r.area) : ''}">Sửa</button></td></tr>`;
+  }).join('');
   $('names').innerHTML = [...new Set([...opt.cs, ...opt.dev])].map((k) => `<label>${esc(k)}<input data-name="${esc(k)}" maxlength="60" value="${esc(names[k] || '')}" placeholder="${esc(D.erpNames[k] || autoName(k))}"></label>`).join('');
   $('addProj').innerHTML = '<option value="">＋ Thêm dự án</option>' + D.toolProjects.filter((p) => !rows.some((r) => r.project === p.code)).map((p) => `<option value="${esc(p.code)}">${esc(p.name)}</option>`).join('') + '<option value="__add">Dự án khác…</option>';
   summary(); slides(); state();
+}
+/* ---------- hộp thoại sửa 1 dự án / mảng: sửa trên bản nháp, bấm Xong mới đưa vào bảng ---------- */
+const copyRow = (r) => ({ ...r, ctvFt: [...r.ctvFt], ctvPt: [...r.ctvPt], _sug: { ...(r._sug || {}) } });
+const edSay = (t) => { $('edMsg').className = 'msg err'; $('edMsg').textContent = t || ''; };
+function openEd(r, isNew){ ed = { r, d: copyRow(r), isNew }; edSay(''); drawEd(); if (!$('ed').open) $('ed').showModal(); }
+function drawEd(focus){
+  const r = ed.d; const many = rows.filter((x) => x.project === r.project && x !== ed.r).length > 0;
+  const opt = { cs: people('cs'), dev: people('dev') }; const pt = [...new Set([...rows, r].flatMap((x) => x.ctvPt))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const sg = (E && E.suggest[r.project]) || [];
+  const sel = (f, lab) => `<label class="fd">${lab}<select data-f="${f}" class="${r[f] ? '' : 'miss'}"><option value="">Chưa chốt</option>${opt[groupOf(f)].map((k) => { const h = groupOf(f) === 'dev' && sg.find((x) => x.key === k); return `<option value="${esc(k)}"${k === r[f] ? ' selected' : ''}>${esc(who(k))}${h ? ` (${h.count} ticket)` : ''}</option>`; }).join('')}${groupOf(f) === 'cs' ? '<option value="__add">Người khác…</option>' : ''}</select></label>`;
+  const busy = [r.csMain, r.csBackup, ...r.ctvFt, ...r.ctvPt];
+  const list = (f, lab) => `<div class="fd">${lab}<div class="chips">${r[f].map((k) => `<span class="chip">${esc(who(k))}<button type="button" data-rm="${f}" data-k="${esc(k)}" aria-label="Bỏ ${esc(who(k))} khỏi ${lab}">✕</button></span>`).join('')}<select data-f="${f}" aria-label="Thêm ${lab}"><option value="">＋ Thêm</option>${(f === 'ctvFt' ? opt.cs : pt).filter((k) => !busy.includes(k)).map((k) => `<option value="${esc(k)}">${esc(who(k))}</option>`).join('')}<option value="__add">Người khác…</option></select></div></div>`;
+  $('edTitle').textContent = pname(r.project) + (ed.isNew === 'area' ? ' – mảng mới' : r.area ? ' – ' + r.area : '');
+  $('edBody').innerHTML = '<h3>CS</h3>' + sel('csMain', 'CS chính') + sel('csBackup', 'CS backup') + list('ctvFt', 'CTV Fulltime') + list('ctvPt', 'CTV Parttime')
+    + '<h3>Dev</h3>' + sel('devMain', 'Dev chính') + sel('devBackup', 'Dev backup')
+    + `<h3>Thông tin thêm</h3><label class="fd">Mảng<input list="areas" data-f="area" maxlength="60" value="${esc(r.area)}" placeholder="${many ? 'Tên mảng' : 'Để trống = cả dự án'}"></label><label class="fd">Ghi chú<input data-f="note" maxlength="60" value="${esc(r.note)}"></label>`;
+  $('edDel').textContent = many ? 'Xoá mảng này' : 'Bỏ dự án'; $('edDel').hidden = Boolean(ed.isNew); $('edArea').hidden = Boolean(ed.isNew);
+  if (focus) { const x = $('edBody').querySelector(`select[data-f="${focus}"]`); if (x) x.focus(); }
+}
+/** Đưa bản nháp vào bảng. Trả false nếu tên mảng bị trùng. */
+function applyEd(){
+  const { r, d, isNew } = ed; d.area = d.area.trim(); d.note = d.note.trim();
+  const others = rows.filter((x) => x !== r && x.project === d.project);
+  if (others.length && !d.area) { edSay('Dự án đang chia nhiều mảng, cần đặt tên mảng.'); $('edBody').querySelector('[data-f="area"]').focus(); return false; }
+  if (others.some((x) => x.area.trim().toLowerCase() === d.area.toLowerCase())) { edSay(`Mảng "${d.area}" đã có ở dự án này.`); return false; }
+  const same = !isNew && JSON.stringify(copyRow(r)) === JSON.stringify(d);
+  if (isNew) { let k = rows.length; while (k && rows[k - 1].project !== d.project) k--; rows.splice(k || rows.length, 0, d); } else Object.assign(r, d);
+  if (!same) touch();
+  return true;
 }
 function summary(){
   const proj = [...new Set(rows.map((r) => r.project))];
@@ -220,7 +261,7 @@ async function suggest(){
       const pick = s.find((x) => x.key !== other); if (pick) { r[f] = pick.key; (r._sug = r._sug || {})[f] = true; n++; } }); });
     if (n) dirty = true;
     render();
-    say(E.warnings.length ? 'err' : 'ok', [n ? `Đã điền ${n} ô Dev còn trống (ô xanh). Kiểm tra lại rồi bấm Lưu ma trận.` : 'Không có ô Dev nào điền thêm được từ ERP.', E.multi ? `${E.multi} ticket đang assign từ 2 dev nên không tính.` : '', E.total > E.scanned ? `Đọc ${E.scanned}/${E.total} ticket gần nhất.` : '', ...E.warnings].filter(Boolean).join(' '));
+    say(E.warnings.length ? 'err' : 'ok', [n ? `Đã điền ${n} ô Dev còn trống (có chữ Gợi ý). Kiểm tra lại rồi bấm Lưu ma trận.` : 'Không có ô Dev nào điền thêm được từ ERP.', E.multi ? `${E.multi} ticket đang assign từ 2 dev nên không tính.` : '', E.total > E.scanned ? `Đọc ${E.scanned}/${E.total} ticket gần nhất.` : '', ...E.warnings].filter(Boolean).join(' '));
   } catch (e) { say('err', e.message); } finally { $('btnSug').disabled = !D.erp; }
 }
 async function save(){
@@ -233,34 +274,42 @@ async function save(){
 }
 
 /* ---------- sự kiện ---------- */
-$('body').addEventListener('change', (e) => {
-  const { i, f } = e.target.dataset; if (f == null) return; const r = rows[i];
-  let v = e.target.value.trim();
-  if (v === '__add') { v = (prompt('Email hoặc tên người phụ trách:') || '').trim(); if (v.includes('@')) v = v.toLowerCase(); if (!v) return render(); }
+$('body').addEventListener('click', (e) => { const b = e.target.closest('button[data-edit]'); if (b) openEd(rows[b.dataset.edit]); });
+$('edBody').addEventListener('input', (e) => { const f = e.target.dataset.f; if (f === 'area' || f === 'note') ed.d[f] = e.target.value; });
+$('edBody').addEventListener('change', (e) => {
+  const f = e.target.dataset.f; if (!f || f === 'area' || f === 'note') return; const r = ed.d;
+  let v = e.target.value;
+  if (v === '__add') { v = (prompt('Email hoặc tên người phụ trách:') || '').trim(); if (v.includes('@')) v = v.toLowerCase(); if (!v) return drawEd(f); }
+  edSay('');
   if (LISTS.includes(f)) {
     if (!v) return;
-    if ([r.csMain, r.csBackup, ...r.ctvFt, ...r.ctvPt].includes(v)) { say('err', `${who(v)} đã có vai trò ở ${pname(r.project)}.`); return render(); }
-    say('', ''); r[f].push(v); touch(); return render();
+    if ([r.csMain, r.csBackup, ...r.ctvFt, ...r.ctvPt].includes(v)) edSay(`${who(v)} đã có vai trò ở dự án này.`); else r[f].push(v);
+    return drawEd(f);
   }
   const pair = { csMain:'csBackup', csBackup:'csMain', devMain:'devBackup', devBackup:'devMain' }[f];
-  if (pair && v && r[pair] === v) { say('err', `${who(v)} đang là ${f.endsWith('Main') ? 'backup' : 'người chính'} của ${pname(r.project)}. Chọn người khác.`); return render(); }
-  say('', ''); r[f] = v; if (v && groupOf(f) === 'cs' && ROLES.includes(f)) LISTS.forEach((x) => { r[x] = r[x].filter((k) => k !== v); }); if (r._sug) delete r._sug[f]; touch(); render();
+  if (v && r[pair] === v) r[pair] = r[f]; // chọn đúng người đang giữ vai trò kia → đổi chỗ 2 người
+  r[f] = v; delete r._sug[f]; delete r._sug[pair];
+  if (v && groupOf(f) === 'cs') LISTS.forEach((x) => { r[x] = r[x].filter((k) => k !== v); });
+  drawEd(f);
 });
-$('body').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.add != null) { const r = rows[b.dataset.add]; let k = rows.length; while (k && rows[k - 1].project !== r.project) k--; rows.splice(k, 0, { ...r, ctvFt:[...r.ctvFt], ctvPt:[...r.ctvPt], area:'', note:'', _sug:undefined }); }
-  else if (b.dataset.rm) { const r = rows[b.dataset.i]; r[b.dataset.rm] = r[b.dataset.rm].filter((k) => k !== b.dataset.k); }
-  else if (b.dataset.del != null) rows.splice(Number(b.dataset.del), 1); else return;
-  touch(); render();
-});
+$('edBody').addEventListener('click', (e) => { const b = e.target.closest('button[data-rm]'); if (!b) return; const f = b.dataset.rm; ed.d[f] = ed.d[f].filter((k) => k !== b.dataset.k); edSay(''); drawEd(f); });
+$('edOk').onclick = () => { if (applyEd()) $('ed').close(); };
+$('edCancel').onclick = () => $('ed').close();
+$('edDel').onclick = () => { rows.splice(rows.indexOf(ed.r), 1); touch(); $('ed').close(); };
+$('edArea').onclick = () => {
+  if (!ed.d.area.trim()) { edSay('Đặt tên mảng cho dòng này trước, rồi bấm ＋ Chia mảng để thêm mảng khác.'); $('edBody').querySelector('[data-f="area"]').focus(); return; }
+  if (!applyEd()) return;
+  const base = copyRow(ed.r); openEd({ ...base, area:'', note:'', _sug:{} }, 'area');
+};
+$('ed').addEventListener('close', () => { ed = null; render(); });
+$('areas').innerHTML = AREAS.map((a) => `<option value="${a}">`).join('');
 $('addProj').onchange = (e) => {
   let code = e.target.value, name = (D.toolProjects.find((p) => p.code === code) || {}).name;
   if (code === '__add') { code = (prompt('Mã dự án trên ERP:') || '').trim(); name = code && (prompt('Tên hiện trên slide:', code) || code).trim(); }
   if (!code) return render();
   if (rows.some((r) => r.project.toLowerCase() === code.toLowerCase())) { say('err', `${code} đã có trong ma trận.`); return render(); }
   D.projects = [...D.projects.filter((p) => p.code.toLowerCase() !== code.toLowerCase()), { code, name }];
-  rows.push({ project: code, area:'', csMain:'', csBackup:'', ctvFt:[], ctvPt:[], devMain:'', devBackup:'', note:'' });
-  say('', ''); touch(); render();
+  say('', ''); render(); openEd({ project: code, area:'', csMain:'', csBackup:'', ctvFt:[], ctvPt:[], devMain:'', devBackup:'', note:'' }, 'project');
 };
 $('names').addEventListener('change', (e) => { const k = e.target.dataset.name; if (!k) return; const v = e.target.value.trim(); if (v) names[k] = v; else delete names[k]; touch(); render(); });
 $('eff').onchange = () => { touch(); slides(); };

@@ -761,6 +761,18 @@ async function fetchTickets(projects, statuses, openingFrom, openingTo, limit){
   return Array.isArray(data.data) ? data.data : [];
 }
 
+/* ABI: ticket lấy từ Jira HQ (cùng nguồn với Health-Check), kết quả SLA theo Jira. Lỗi → trả error, dashboard dùng tạm ticket ABI trên ERP. */
+async function fetchAbiJira(from, updatedFrom){
+  try{
+    const qs = new URLSearchParams({ from }); if (updatedFrom) qs.set('updated_from', updatedFrom);
+    const res = await fetch('/api/dashboard/abi-jira?' + qs.toString(), {credentials:'same-origin'});
+    const data = await res.json();
+    if (!res.ok || !Array.isArray(data.rows)) throw new Error(data.error || ('Lỗi HTTP ' + res.status));
+    return data;
+  }catch(e){ console.error('[abi-jira]', e); return { error: e.message }; }
+}
+const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
 function toIsoDate(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 
 /* ---------- Kỳ xem: Tất cả (mặc định, như cũ) / Theo tháng / Theo năm — đồng bộ với URL ?month=YYYY-MM hoặc ?year=YYYY ---------- */
@@ -819,26 +831,33 @@ async function loadDashboard(){
     const period = getPeriod();
     // Lọc theo opening_date ngay trên ERP (đủ cho khoảng so sánh xu hướng) để không bị cắt bớt dữ liệu.
     const slaPromise = fetchTickets(ALL_PROJECTS, [], toIsoDate(period.trendStart), toIsoDate(period.trendEnd), period.mode === 'year' ? 20000 : 5000);
-    const [openRows, slaRows] = await Promise.all([
-      period.mode === 'all' ? fetchTickets(ALL_PROJECTS, OPEN_STATUSES) : slaPromise.then(rows => rows.filter(r => { const d = r.opening_date ? new Date(r.opening_date) : null; return d && d >= period.start && d <= period.end; })),
+    const prevMon = new Date(mondayOf(new Date()).getTime() - 42 * 86400000); // 6 tuần cho biểu đồ mini
+    const [erpOpen, erpSla, abi] = await Promise.all([
+      period.mode === 'all' ? fetchTickets(ALL_PROJECTS, OPEN_STATUSES) : [],
       slaPromise,
+      fetchAbiJira(toIsoDate(period.trendStart), period.mode === 'all' ? toIsoDate(prevMon) : ''),
     ]);
+    const openedIn = (r, a, b) => { const d = r.opening_date ? new Date(r.opening_date) : null; return d && d >= a && d <= b; };
+    const abiRows = abi.error ? [] : abi.rows;
+    const noAbi = (rows) => abi.error ? rows : rows.filter(r => r.project !== abi.project); // có Jira thì bỏ ticket ABI của ERP
+    const slaRows = [...noAbi(erpSla), ...abiRows.filter(r => openedIn(r, period.trendStart, period.trendEnd))];
+    const openRows = period.mode === 'all' ? [...noAbi(erpOpen), ...abiRows.filter(r => r.jira.open)] : slaRows.filter(r => openedIn(r, period.start, period.end));
     renderDashboard(openRows, period);
     renderSla(slaRows, period);
     if (period.mode === 'all'){
       // + ticket cập nhật từ T2 tuần trước (bắt ticket cũ vừa đóng) để chụp tồn đọng 7 ngày trước cho đúng
       try{
-        const prevMon = new Date(mondayOf(new Date()).getTime() - 42 * 86400000); // 6 tuần cho biểu đồ mini
         const qs = new URLSearchParams({ projects: JSON.stringify(ALL_PROJECTS), statuses: '[]', modified_from: toIsoDate(prevMon), limit: '5000' });
         const mr = await fetch('/api/erp/tickets?' + qs.toString(), {credentials:'same-origin'}).then(r => r.json()).catch(() => ({}));
         const byName = new Map();
-        [...slaRows, ...(Array.isArray(mr.data) ? mr.data : []), ...openRows].forEach(t => { if (t && t.name) byName.set(t.name, t); });
+        [...slaRows, ...noAbi(Array.isArray(mr.data) ? mr.data : []), ...openRows, ...abiRows].forEach(t => { if (t && t.name) byName.set(t.name, t); });
         renderWow([...byName.values()]);
       }catch(e){ console.error(e); document.getElementById('wowPanel').style.display = 'none'; }
     } else document.getElementById('wowPanel').style.display = 'none';
-    setDashStatus(period.mode === 'all'
+    const abiTxt = abi.error ? ` ABI: không đọc được Jira (${abi.error}), đang dùng số ERP.` : ` ABI lấy từ Jira${abi.warning ? ` (${abi.warning})` : ''}.`;
+    setDashStatus((period.mode === 'all'
       ? `Xong — ${openRows.length} ticket đang mở / ${slaRows.length} ticket trong 3 tháng gần nhất (cập nhật ${new Date().toLocaleTimeString('vi-VN')}).`
-      : `Xong — ${openRows.length} ticket mở trong ${period.label} (cập nhật ${new Date().toLocaleTimeString('vi-VN')}).`, 'ok');
+      : `Xong — ${openRows.length} ticket mở trong ${period.label} (cập nhật ${new Date().toLocaleTimeString('vi-VN')}).`) + abiTxt, abi.error ? 'err' : 'ok');
   }catch(err){
     console.error(err);
     setDashStatus('Lỗi: ' + err.message, 'err');
@@ -868,7 +887,7 @@ function renderDashboard(rows, period){
 
   const statusRows = Object.keys(byStatus).sort((a,b)=>byStatus[b]-byStatus[a]);
   document.getElementById('byStatusBody').innerHTML = statusRows.map(s => `
-    <tr><td>${s}</td><td>${byStatus[s]}</td></tr>`).join('') || '<tr><td colspan="2" style="color:var(--muted);">Không có dữ liệu</td></tr>';
+    <tr><td>${escHtml(s)}</td><td>${byStatus[s]}</td></tr>`).join('') || '<tr><td colspan="2" style="color:var(--muted);">Không có dữ liệu</td></tr>';
 }
 
 /* ---------- SLA (First Response & Resolution) — tự đoán field theo tên ---------- */
@@ -887,7 +906,7 @@ function priorityThreshold(priorityRaw){
 }
 function priorityGroup(priorityRaw){
   const p = String(priorityRaw||'').trim().toLowerCase();
-  return (p === 'critical' || p === 'urgent') ? 1 : 2; // Nhóm 1 = P1&P2, Nhóm 2 = P3-P5
+  return /^(critical|urgent|p1|p2)$/.test(p) ? 1 : 2; // Nhóm 1 = P1&P2 (ABI trên Jira: P1/P2), Nhóm 2 = P3-P5
 }
 
 const FRT_KEYWORDS = ['first_responded_on','first_response','first_respond'];
@@ -965,9 +984,11 @@ function computeSlaItems(rows, targetKeywords){
     return { items: [], fields: { priorityField, openingField, targetField }, missing: true };
   }
 
-  const items = rows.map(t => {
+  const jiraKey = targetKeywords === FRT_KEYWORDS ? 'frt' : 'res';
+  const items = rows.filter(t => !t.jira || t.jira[jiraKey]).map(t => { // ticket Jira không có SLA này thì không tính
     const project = t.project || '(không có project)';
     const priority = t[priorityField];
+    if (t.jira){ const s = t.jira[jiraKey]; return { project, priority, openDate: t.opening_date ? new Date(t.opening_date) : null, w: null, result: s.result === 'Đạt' ? 'Pass' : 'Fail', noTarget: !s.done }; }
     const openingRaw = t[openingField];
     const targetRaw = t[targetField];
     const openDate = openingRaw ? new Date(openingRaw) : null;
@@ -1323,16 +1344,23 @@ function wowPrepare(all, now){
     const isOpen = OPEN_STATUSES.includes(t.status);
     let op = pd(t.opening_date) || pd(t.creation) || new Date(0);
     if (op > now) op = now;
+    if (t.jira){ // ABI: đang mở = chưa Done trên Jira; quá hạn / đúng hạn theo SLA Time to resolution của Jira
+      const r = t.jira.res; let d = t.jira.open ? null : pd(t.resolution_date) || op;
+      if (d && d < op) d = op; if (d && d > now) d = now;
+      return { project: t.project, priority: t.priority, isOpen: t.jira.open, op, done: d, rated: Boolean(r && (r.done || r.result === 'Trượt')), onTime: Boolean(r && r.result === 'Đạt'),
+        late: (to) => Boolean(r && r.result === 'Trượt' && (!pd(r.due) || pd(r.due) <= to)) };
+    }
     let done = t.status === 'Re-open' ? null : pd(t.resolution_date);
     if (!done && !isOpen) done = pd(t.modified) || op;
     if (done && done < op) done = op;
     if (done && done > now) done = now;
-    return { project: t.project, priority: t.priority, isOpen, op, done, thr: priorityThreshold(t.priority) };
+    const thr = priorityThreshold(t.priority);
+    return { project: t.project, priority: t.priority, isOpen, op, done, rated: true, onTime: Boolean(done) && slaElapsedMinutes(t.priority, op, done) < thr, late: (to) => slaElapsedMinutes(t.priority, op, to) >= thr };
   });
 }
 /** Dòng ticket trong (from, to] + ảnh chụp tồn tại thời điểm to. */
 function wowCompute(list, from, to){
-  const zero = () => ({ undone: 0, overdue: 0, newT: 0, done: 0, onTime: 0 });
+  const zero = () => ({ undone: 0, overdue: 0, newT: 0, done: 0, rated: 0, onTime: 0 });
   const out = { ...zero(), p1: 0, old30: 0, byProj: {} };
   const d30 = new Date(to.getTime() - 30 * 86400000);
   list.forEach(t => {
@@ -1341,14 +1369,15 @@ function wowCompute(list, from, to){
     const add = (k) => { out[k]++; pp[k]++; };
     if (!t.done || t.done > to){
       add('undone');
-      if (slaElapsedMinutes(t.priority, t.op, to) >= t.thr) add('overdue');
+      if (t.late(to)) add('overdue');
       if (priorityGroup(t.priority) === 1) out.p1++;
       if (t.op <= d30) out.old30++;
     }
     if (t.op > from) add('newT');
     if (t.done && t.done > from && t.done <= to){
       add('done');
-      if (slaElapsedMinutes(t.priority, t.op, t.done) < t.thr) add('onTime');
+      if (t.rated) add('rated');
+      if (t.onTime) add('onTime');
     }
   });
   return out;
@@ -1381,7 +1410,7 @@ function renderWow(all){
   }).join('');
 
   // ---- theo dự án: nhiều ticket quá hạn nhất xếp trước ----
-  const none = { undone: 0, overdue: 0, newT: 0, done: 0, onTime: 0 };
+  const none = { undone: 0, overdue: 0, newT: 0, done: 0, rated: 0, onTime: 0 };
   const short = (p) => p.replace(/_(eSales?|Support)/gi, '').replace(/_/g, ' ');
   const rows = ALL_PROJECTS.map(p => { const c = C.byProj[p] || none, l = L.byProj[p] || none; return { p, c, dU: c.undone - l.undone, score: (c.overdue - l.overdue) * 2 + (c.undone - l.undone) }; });
   const active = rows.filter(r => r.c.undone || r.c.newT || r.c.done).sort((a, b) => b.c.overdue - a.c.overdue || b.c.undone - a.c.undone);
@@ -1390,7 +1419,7 @@ function renderWow(all){
     const [ec, et] = score >= 3 ? ['bad', 'Xấu đi'] : score <= -3 ? ['good', 'Cải thiện'] : ['flat', 'Ổn định'];
     return `<tr><td title="${p}"><b>${short(p)}</b></td><td><span class="ev ${ec}">${et}</span></td>`
       + `<td><div class="od"><i><u style="width:${c.undone ? c.overdue / c.undone * 100 : 0}%"></u></i><span><b>${c.overdue}</b> <em>/ ${c.undone}</em></span></div></td>`
-      + `<td><span class="dl ${cls(dU, -1)}" style="text-align:right;font-size:13px">${sign(dU)}</span></td><td>${c.newT}</td><td>${c.done}</td><td>${c.done ? Math.round(c.onTime / c.done * 100) + '%' : '—'}</td></tr>`;
+      + `<td><span class="dl ${cls(dU, -1)}" style="text-align:right;font-size:13px">${sign(dU)}</span></td><td>${c.newT}</td><td>${c.done}</td><td>${c.rated ? Math.round(c.onTime / c.rated * 100) + '%' : '—'}</td></tr>`;
   }).join('') || '<tr><td colspan="7" style="color:var(--muted)">Không có ticket</td></tr>';
   document.getElementById('wowIdle').textContent = idle.length ? 'Không phát sinh ticket: ' + idle.map(r => short(r.p)).join(', ') : '';
   document.getElementById('wowPanel').style.display = '';
