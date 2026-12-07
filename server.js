@@ -440,8 +440,9 @@ app.get('/api/dashboard/abi-jira', requireAuth, async (req, res) => {
   try {
     const project = process.env.ABI_HC_PROJECT || 'ABI_eSales_Support';
     const rows = await healthJiraRows(from, false, day(req.query.updated_from));
-    res.json({ project, warning: [rows.length >= 3000 ? 'chạm giới hạn 3000 ticket' : '', rows.__slaMissing ? `${rows.__slaMissing} ticket không đọc được SLA` : ''].filter(Boolean).join(', '),
-      rows: rows.map((t) => ({ name: t.name, project, priority: t.priority, status: t.status, opening_date: t.opening_date, resolution_date: t.resolution_date, first_responded_on: t.first_responded_on, jira: { open: t._open, res: t._res, frt: t._frt } })) });
+    const jiraBase = String(process.env.JIRA_BASE_URL || '').replace(/\/+$/, '');
+    res.json({ project, ticketUrl: jiraBase ? jiraBase + '/browse/' : '', warning: [rows.length >= 3000 ? 'chạm giới hạn 3000 ticket' : '', rows.__slaMissing ? `${rows.__slaMissing} ticket không đọc được SLA` : ''].filter(Boolean).join(', '),
+      rows: rows.map((t) => ({ name: t.name, subject: t.subject, project, priority: t.priority, status: t.status, opening_date: t.opening_date, resolution_date: t.resolution_date, first_responded_on: t.first_responded_on, jira: { open: t._open, res: t._res, frt: t._frt } })) });
   } catch (e) { console.error('[dashboard/abi-jira] lỗi:', e.message); res.status(502).json({ error: e.message }); }
 });
 app.get('/api/bao-cao/health-check', requireAuth, async (req, res) => {
@@ -625,7 +626,8 @@ app.get('/api/erp/tickets', requireAuth, async (req, res) => {
     const modifiedTo = req.query.modified_to || undefined;
     const limit = req.query.limit ? Number(req.query.limit) : undefined;
     const data = await erp.fetchTickets({ projects, statuses, openingFrom, openingTo, modifiedFrom, modifiedTo, limit });
-    res.json(data);
+    const base = String(erp.getBaseUrl() || '').replace(/\/+$/, '');
+    res.json({ ...data, ticketUrl: base ? base + '/app/ticket/' : '' });
   } catch (e) {
     console.error('[erp/tickets] lỗi:', e.message);
     res.status(502).json({ error: e.message });
