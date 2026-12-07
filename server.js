@@ -526,7 +526,7 @@ app.get('/api/bao-cao/ma-tran-du-an', requireAuth, async (req, res) => {
     const [versions, dev] = await Promise.all([projectMatrix.readVersions(), matrixDevs(warnings)]);
     const cur = versions[0] || null; const { projects, rows, draft } = projectMatrix.current(cur);
     const toolProjects = loadInstructionProjects().map((p) => ({ code: p.code, name: p.name || p.label || p.code })); // để thêm lại dự án chưa có trong ma trận
-    const cs = [...new Set([...(cfg.creators || []), ...rows.flatMap((r) => [r.csMain, r.csBackup, ...(r.ctvFt || [])])].map((x) => String(x || '').trim().toLowerCase()).filter((x) => x.includes('@')))];
+    const cs = [...new Set([...(cfg.creators || []), ...rows.flatMap((r) => [r.csMain, ...r.csBackup])].map((x) => String(x || '').trim().toLowerCase()).filter((x) => x.includes('@')))];
     const erpNames = erp.isConfigured() ? await erp.getUserNames([...cs, ...dev]) : {};
     res.json({ projects, toolProjects, rows, draft, cs, dev, erpNames, names: (cur && cur.names) || {}, saved: cur ? { savedAt: cur.savedAt, savedBy: cur.savedBy, effectiveDate: cur.effectiveDate } : null,
       history: versions.slice(0, 10).map((v) => ({ savedAt: v.savedAt, savedBy: v.savedBy, effectiveDate: v.effectiveDate })), persisted: projectMatrix.store.isGithubBacked(), erp: erp.isConfigured(), warnings });

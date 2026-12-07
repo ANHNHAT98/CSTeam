@@ -68,8 +68,8 @@
   <div class="tiles" id="tiles"></div>
   <div class="panel">
     <h2>Phân công</h2>
-    <div class="scroll"><table class="ed"><colgroup><col style="width:15%"><col style="width:16%"><col style="width:16%"><col style="width:21%"><col style="width:12.5%"><col style="width:12.5%"><col style="width:7%"></colgroup>
-      <thead><tr><th>Dự án</th><th>CS chính</th><th>CS backup</th><th>CTV</th><th class="dv">Dev chính</th><th>Dev backup</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
+    <div class="scroll"><table class="ed"><colgroup><col style="width:15%"><col style="width:16%"><col style="width:17%"><col style="width:15%"><col style="width:15%"><col style="width:15%"><col style="width:7%"></colgroup>
+      <thead><tr><th>Dự án</th><th>CS chính</th><th>CS backup</th><th>CTV Parttime</th><th class="dv">Dev chính</th><th>Dev backup</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
     <div style="margin-top:12px"><select id="addProj" aria-label="Thêm dự án vào ma trận"></select></div>
     <details style="margin-top:14px"><summary>Tên hiển thị trên slide</summary><div class="names" id="names"></div></details>
   </div>
@@ -84,8 +84,8 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ROLES = ['csMain', 'csBackup', 'devMain', 'devBackup'];
-const LISTS = ['ctvFt', 'ctvPt'];
+const ROLES = ['csMain', 'devMain', 'devBackup']; // 1 người
+const LISTS = ['csBackup', 'ctvPt']; // nhiều người
 const AREAS = ['DMS / Back Office', 'Hóa đơn điện tử', 'SFA / App mobile', 'Báo cáo', 'API / Job / Hiệu năng'];
 const MANY = 3; // làm chính từ 3 dự án trở lên = cần chia bớt
 let D = null, rows = [], names = {}, E = null, dirty = false;
@@ -104,11 +104,12 @@ function autoName(k){
   return first.charAt(0).toUpperCase() + first.slice(1) + l.slice(first.length).toUpperCase();
 }
 const who = (k) => k ? (names[k] || D.erpNames[k] || autoName(k)) : '';
+const whoList = (l) => l.map((k) => who(k).replace(/ /g, '\u00a0')).join(', '); // slide: không ngắt dòng giữa tên
 const groupOf = (role) => role.startsWith('cs') ? 'cs' : 'dev';
 function people(g){ // danh sách chọn: nhóm của tool + người đã được phân công ở đúng vai trò đó
   const all = ed ? [...rows, ed.d] : rows;
   const used = all.flatMap((r) => ROLES.filter((x) => groupOf(x) === g).map((x) => r[x])).filter(Boolean);
-  if (g === 'cs') all.forEach((r) => used.push(...r.ctvFt));
+  if (g === 'cs') all.forEach((r) => used.push(...r.csBackup));
   return [...new Set([...D[g], ...used])].sort((a, b) => who(a).localeCompare(who(b), 'vi'));
 }
 function touch(){ dirty = true; state(); }
@@ -122,8 +123,8 @@ function load(g){
   const m = new Map();
   const put = (k, t, r) => { if (!k) return; const x = m.get(k) || { key: k, main: new Set(), backup: new Set(), ctv: new Set(), pt: true }; x[t].add(r.project); m.set(k, x); return x; };
   rows.forEach((r) => {
-    [[g + 'Main', 'main'], [g + 'Backup', 'backup']].forEach(([f, t]) => { const x = put(r[f], t, r); if (x) x.pt = false; });
-    if (g === 'cs') { r.ctvFt.forEach((k) => { put(k, 'ctv', r).pt = false; }); r.ctvPt.forEach((k) => put(k, 'ctv', r)); }
+    [[g + 'Main', 'main'], [g + 'Backup', 'backup']].forEach(([f, t]) => [].concat(r[f]).forEach((k) => { const x = put(k, t, r); if (x) x.pt = false; }));
+    if (g === 'cs') r.ctvPt.forEach((k) => put(k, 'ctv', r));
   });
   return [...m.values()].sort((a, b) => a.pt - b.pt || b.main.size - a.main.size || b.backup.size - a.backup.size || b.ctv.size - a.ctv.size || who(a.key).localeCompare(who(b.key), 'vi'));
 }
@@ -137,9 +138,9 @@ function render(){
     const first = i === 0 || rows[i - 1].project !== r.project; const sg = (E && E.suggest[r.project]) || [];
     const one = (f) => { if (!r[f]) return '<span class="no">Chưa chốt</span>'; const hit = groupOf(f) === 'dev' && sg.find((x) => x.key === r[f]);
       return (f.endsWith('Main') ? `<b>${esc(who(r[f]))}</b>` : esc(who(r[f]))) + (hit ? `<small>${(r._sug || {})[f] ? 'Gợi ý: ' : ''}${hit.count} ticket</small>` : ''); };
-    const ctv = r.ctvFt.map((k) => `<div>${esc(who(k))}</div>`).join('') + (r.ctvPt.length ? `<small>Parttime: ${esc(r.ctvPt.map(who).join(', '))}</small>` : '');
+    const bk = r.csBackup.map((k) => `<div>${esc(who(k))}</div>`).join('') || '<span class="no">Chưa chốt</span>';
     return `<tr><td class="p">${first ? `<b>${esc(pname(r.project))}</b>` : ''}${r.area ? `<div>${esc(r.area)}</div>` : ''}${first && E ? `<small>${E.openByProject[r.project] || 0} ticket mở</small>` : ''}${r.note ? `<small>${esc(r.note)}</small>` : ''}</td>`
-      + `<td>${one('csMain')}</td><td>${one('csBackup')}</td><td>${ctv || '<span class="nil">–</span>'}</td><td class="dv">${one('devMain')}</td><td>${one('devBackup')}</td>`
+      + `<td>${one('csMain')}</td><td>${bk}</td><td>${esc(r.ctvPt.map(who).join(', ')) || '<span class="nil">–</span>'}</td><td class="dv">${one('devMain')}</td><td>${one('devBackup')}</td>`
       + `<td><button class="mini" type="button" data-edit="${i}" aria-label="Sửa ${esc(pname(r.project))}${r.area ? ' – ' + esc(r.area) : ''}">Sửa</button></td></tr>`;
   }).join('');
   $('names').innerHTML = [...new Set([...opt.cs, ...opt.dev])].map((k) => `<label>${esc(k)}<input data-name="${esc(k)}" maxlength="60" value="${esc(names[k] || '')}" placeholder="${esc(D.erpNames[k] || autoName(k))}"></label>`).join('');
@@ -147,7 +148,7 @@ function render(){
   summary(); slides(); state();
 }
 /* ---------- hộp thoại sửa 1 dự án / mảng: sửa trên bản nháp, bấm Xong mới đưa vào bảng ---------- */
-const copyRow = (r) => ({ ...r, ctvFt: [...r.ctvFt], ctvPt: [...r.ctvPt], _sug: { ...(r._sug || {}) } });
+const copyRow = (r) => ({ ...r, csBackup: [...r.csBackup], ctvPt: [...r.ctvPt], _sug: { ...(r._sug || {}) } });
 const edSay = (t) => { $('edMsg').className = 'msg err'; $('edMsg').textContent = t || ''; };
 function openEd(r, isNew){ ed = { r, d: copyRow(r), isNew }; edSay(''); drawEd(); if (!$('ed').open) $('ed').showModal(); }
 function drawEd(focus){
@@ -155,10 +156,10 @@ function drawEd(focus){
   const opt = { cs: people('cs'), dev: people('dev') }; const pt = [...new Set([...rows, r].flatMap((x) => x.ctvPt))].sort((a, b) => a.localeCompare(b, 'vi'));
   const sg = (E && E.suggest[r.project]) || [];
   const sel = (f, lab) => `<label class="fd">${lab}<select data-f="${f}" class="${r[f] ? '' : 'miss'}"><option value="">Chưa chốt</option>${opt[groupOf(f)].map((k) => { const h = groupOf(f) === 'dev' && sg.find((x) => x.key === k); return `<option value="${esc(k)}"${k === r[f] ? ' selected' : ''}>${esc(who(k))}${h ? ` (${h.count} ticket)` : ''}</option>`; }).join('')}${groupOf(f) === 'cs' ? '<option value="__add">Người khác…</option>' : ''}</select></label>`;
-  const busy = [r.csMain, r.csBackup, ...r.ctvFt, ...r.ctvPt];
-  const list = (f, lab) => `<div class="fd">${lab}<div class="chips">${r[f].map((k) => `<span class="chip">${esc(who(k))}<button type="button" data-rm="${f}" data-k="${esc(k)}" aria-label="Bỏ ${esc(who(k))} khỏi ${lab}">✕</button></span>`).join('')}<select data-f="${f}" aria-label="Thêm ${lab}"><option value="">＋ Thêm</option>${(f === 'ctvFt' ? opt.cs : pt).filter((k) => !busy.includes(k)).map((k) => `<option value="${esc(k)}">${esc(who(k))}</option>`).join('')}<option value="__add">Người khác…</option></select></div></div>`;
+  const busy = [r.csMain, ...r.csBackup, ...r.ctvPt];
+  const list = (f, lab) => `<div class="fd">${lab}<div class="chips">${r[f].map((k) => `<span class="chip">${esc(who(k))}<button type="button" data-rm="${f}" data-k="${esc(k)}" aria-label="Bỏ ${esc(who(k))} khỏi ${lab}">✕</button></span>`).join('')}<select data-f="${f}" aria-label="Thêm ${lab}"><option value="">＋ Thêm</option>${(f === 'csBackup' ? opt.cs : pt).filter((k) => !busy.includes(k)).map((k) => `<option value="${esc(k)}">${esc(who(k))}</option>`).join('')}<option value="__add">Người khác…</option></select></div></div>`;
   $('edTitle').textContent = pname(r.project) + (ed.isNew === 'area' ? ' – mảng mới' : r.area ? ' – ' + r.area : '');
-  $('edBody').innerHTML = '<h3>CS</h3>' + sel('csMain', 'CS chính') + sel('csBackup', 'CS backup') + list('ctvFt', 'CTV Fulltime') + list('ctvPt', 'CTV Parttime')
+  $('edBody').innerHTML = '<h3>CS</h3>' + sel('csMain', 'CS chính') + list('csBackup', 'CS backup') + list('ctvPt', 'CTV Parttime')
     + '<h3>Dev</h3>' + sel('devMain', 'Dev chính') + sel('devBackup', 'Dev backup')
     + `<h3>Thông tin thêm</h3><label class="fd">Mảng<input list="areas" data-f="area" maxlength="60" value="${esc(r.area)}" placeholder="${many ? 'Tên mảng' : 'Để trống = cả dự án'}"></label><label class="fd">Ghi chú<input data-f="note" maxlength="60" value="${esc(r.note)}"></label>`;
   $('edDel').textContent = many ? 'Xoá mảng này' : 'Bỏ dự án'; $('edDel').hidden = Boolean(ed.isNew); $('edArea').hidden = Boolean(ed.isNew);
@@ -177,8 +178,8 @@ function applyEd(){
 }
 function summary(){
   const proj = [...new Set(rows.map((r) => r.project))];
-  const full = proj.filter((p) => rows.filter((r) => r.project === p).every((r) => ROLES.every((f) => r[f]))).length;
-  const miss = (a, b) => proj.filter((p) => rows.some((r) => r.project === p && (!r[a] || !r[b]))).length;
+  const full = proj.filter((p) => rows.filter((r) => r.project === p).every((r) => [...ROLES, 'csBackup'].every((f) => r[f].length))).length;
+  const miss = (a, b) => proj.filter((p) => rows.some((r) => r.project === p && (!r[a].length || !r[b].length))).length;
   const heavy = [...new Set([...load('cs'), ...load('dev')].filter((x) => x.main.size >= MANY).map((x) => x.key))];
   const t = (v, txt, bad) => `<div class="tile ${bad ? 'bad' : 'good'}"><b>${v}</b><span>${txt}</span></div>`;
   $('tiles').innerHTML = t(`${full}/${proj.length}`, 'dự án đủ 4 vai trò', full < proj.length) + t(miss('csMain', 'csBackup'), 'dự án thiếu CS chính hoặc backup', miss('csMain', 'csBackup')) + t(miss('devMain', 'devBackup'), 'dự án thiếu Dev chính hoặc backup', miss('devMain', 'devBackup'))
@@ -187,7 +188,9 @@ function summary(){
 
 /* ---------- mô hình slide dùng chung cho xem trước và PowerPoint ----------
    cell: { t, bg, c, b (đậm), al (canh), span } · w: độ rộng cột (inch, tổng TW) */
-const C = { H:'2E6DB8', A:'D0D8E8', B:'E9EDF4', NAVY:'0F2B66', RED:'C0392B', MISS:'FFFF00', MAIN:'2E6DB8', BK:'A9C4E6', CTV:'CFE8D5' };
+const C = { NAVY:'0F2B66', RED:'C0392B', MISS:'FFFF00' };
+// màu theo nhóm cột: h = tiêu đề, m = người chính, b = backup
+const G = { prj:{ h:'0F2B66', m:'1F3F7A' }, cs:{ h:'2E6DB8', m:'C5DAF2', b:'E6EFFA' }, ctv:{ h:'6B7C93', m:'F0F2F5' }, dev:{ h:'2F7D5B', m:'C3E3D3', b:'E5F4EC' }, etc:{ h:'6B7C93', m:'F0F2F5' } };
 const TW = 12.5, PER = 10, PER_PPL = 14; // số dòng tối đa / slide
 function model(){
   const out = [];
@@ -195,28 +198,28 @@ function model(){
   // ---- slide 1: dự án → người. Không tách 1 dự án ra 2 trang nếu còn vừa 1 trang ----
   const groups = D.projects.map((p) => rows.filter((r) => r.project === p.code)).filter((g) => g.length).flatMap((g) => { const a = []; for (let i = 0; i < g.length; i += PER) a.push(g.slice(i, i + PER)); return a; });
   const pages = []; groups.forEach((g) => { const last = pages[pages.length - 1]; if (last && last.reduce((n, x) => n + x.length, 0) + g.length <= PER) last.push(g); else pages.push([g]); });
-  const hasFt = rows.some((r) => r.ctvFt.length), hasPt = rows.some((r) => r.ctvPt.length);
-  const cols = [['Cust', 1.5], ...(hasArea ? [['Mảng', 1.8]] : []), ['CS chính', 1.7], ['CS backup', 1.7], ...(hasFt ? [['CTV Fulltime', 1.8]] : []), ...(hasPt ? [['CTV Parttime', 1.8]] : []), ['Dev chính', 1.7], ['Dev backup', 1.7], ...(hasOpen ? [['Ticket mở', 1.1]] : []), ...(hasNote ? [['Ghi chú', 2.4]] : [])];
+  const hasPt = rows.some((r) => r.ctvPt.length);
+  const cols = [['Cust', 1.5, 'prj'], ...(hasArea ? [['Mảng', 1.8, 'etc']] : []), ['CS chính', 1.7, 'cs'], ['CS backup', 2.2, 'cs'], ...(hasPt ? [['CTV Parttime', 1.8, 'ctv']] : []), ['Dev chính', 1.7, 'dev'], ['Dev backup', 1.7, 'dev'], ...(hasOpen ? [['Ticket mở', 1.1, 'etc']] : []), ...(hasNote ? [['Ghi chú', 2.4, 'etc']] : [])];
   const sum = cols.reduce((n, c) => n + c[1], 0), w = cols.map((c) => c[1] / sum * TW);
   pages.forEach((pg, n) => {
-    let i = 0; const body = [];
+    const body = [];
     pg.forEach((g) => g.forEach((r, j) => {
-      const bg = i++ % 2 ? C.B : C.A; const one = (t, x) => ({ t, bg, al:'center', ...x });
-      const p = (f) => r[f] ? one(who(r[f]), { b: f.endsWith('Main') }) : one('Chưa chốt', { bg: C.MISS });
-      body.push([...(j ? [] : [{ t: pname(r.project), bg: C.A, al:'center', b:true, span:g.length }]), ...(hasArea ? [one(r.area || 'Cả dự án', { al:'left' })] : []), p('csMain'), p('csBackup'), ...(hasFt ? [one(r.ctvFt.map(who).join(', ') || '–')] : []), ...(hasPt ? [one(r.ctvPt.map(who).join(', ') || '–')] : []), p('devMain'), p('devBackup'),
-        ...(hasOpen && !j ? [{ t: String(E.openByProject[r.project] || 0), bg: C.A, al:'center', span:g.length }] : []), ...(hasNote ? [one(r.note, { al:'left' })] : [])]);
+      const one = (t, x) => ({ t, bg: G.etc.m, al:'center', ...x });
+      const p = (f) => r[f] ? one(who(r[f]), { b: f.endsWith('Main'), bg: G[groupOf(f)][f.endsWith('Main') ? 'm' : 'b'] }) : one('Chưa chốt', { bg: C.MISS });
+      body.push([...(j ? [] : [{ t: pname(r.project), bg: G.prj.m, c:'FFFFFF', al:'center', b:true, span:g.length }]), ...(hasArea ? [one(r.area || 'Cả dự án', { al:'left' })] : []), p('csMain'), r.csBackup.length ? one(whoList(r.csBackup), { bg: G.cs.b }) : one('Chưa chốt', { bg: C.MISS }), ...(hasPt ? [one(whoList(r.ctvPt) || '–')] : []), p('devMain'), p('devBackup'),
+        ...(hasOpen && !j ? [{ t: String(E.openByProject[r.project] || 0), bg: G.etc.m, al:'center', span:g.length }] : []), ...(hasNote ? [one(r.note, { al:'left' })] : [])]);
     }));
-    out.push({ tag:'CS & DEV', title:'Ma trận phân công theo dự án' + (pages.length > 1 ? ` (${n + 1}/${pages.length})` : ''), head: cols.map((c) => c[0]), w, body, fs: hasArea || hasNote || hasFt || hasPt ? 12 : 14 });
+    out.push({ tag:'CS & DEV', title:'Ma trận phân công theo dự án' + (pages.length > 1 ? ` (${n + 1}/${pages.length})` : ''), head: cols.map((c) => c[0]), hc: cols.map((c) => G[c[2]].h), w, body, fs: hasArea || hasNote || hasPt ? 12 : 14 });
   });
   // ---- slide 2: người × dự án ----
   const P = D.projects.filter((p) => rows.some((r) => r.project === p.code));
-  const ppl = [['cs', 'CS'], ['dev', 'Dev']].flatMap(([g, l]) => load(g).map((x) => ({ ...x, l: g === 'cs' && x.pt ? 'CTV PT' : l })));
+  const ppl = [['cs', 'CS'], ['dev', 'Dev']].flatMap(([g, l]) => load(g).map((x) => ({ ...x, g, l: g === 'cs' && x.pt ? 'CTV PT' : l })));
   const tot = Math.ceil(ppl.length / PER_PPL);
   for (let k = 0; k < tot; k++) {
     const nw = 2.2, gw = 0.9, sw = 0.95, pw = (TW - nw - gw - 3 * sw) / P.length;
-    out.push({ tag:'CS & DEV', title:'Ma trận thành viên × dự án' + (tot > 1 ? ` (${k + 1}/${tot})` : ''), head:['Thành viên', 'Nhóm', ...P.map((p) => p.name), 'Số DA chính', 'Số DA backup', 'Số DA CTV'], w:[nw, gw, ...P.map(() => pw), sw, sw, sw], fs: 12,
-      body: ppl.slice(k * PER_PPL, (k + 1) * PER_PPL).map((x, i) => { const bg = i % 2 ? C.B : C.A;
-        return [{ t: who(x.key), bg, b:true, al:'left' }, { t: x.l, bg, al:'center' }, ...P.map((p) => x.main.has(p.code) ? { t:'Chính', bg:C.MAIN, c:'FFFFFF', b:true, al:'center' } : x.backup.has(p.code) ? { t:'Backup', bg:C.BK, al:'center' } : x.ctv.has(p.code) ? { t:'CTV', bg:C.CTV, al:'center' } : { t:'', bg, al:'center' }),
+    out.push({ tag:'CS & DEV', title:'Ma trận thành viên × dự án' + (tot > 1 ? ` (${k + 1}/${tot})` : ''), head:['Thành viên', 'Nhóm', ...P.map((p) => p.name), 'Số DA chính', 'Số DA backup', 'Số DA CTV'], hc:[G.etc.h, G.etc.h, ...P.map(() => G.prj.h), G.etc.h, G.etc.h, G.etc.h], w:[nw, gw, ...P.map(() => pw), sw, sw, sw], fs: 12,
+      body: ppl.slice(k * PER_PPL, (k + 1) * PER_PPL).map((x, i) => { const bg = i % 2 ? 'F7F8FA' : 'F0F2F5', gb = x.g === 'cs' && x.pt ? G.ctv.m : G[x.g].b;
+        return [{ t: who(x.key), bg: gb, b:true, al:'left' }, { t: x.l, bg: gb, al:'center' }, ...P.map((p) => x.main.has(p.code) ? { t:'Chính', bg:G[x.g].h, c:'FFFFFF', b:true, al:'center' } : x.backup.has(p.code) ? { t:'Backup', bg:G[x.g].m, al:'center' } : x.ctv.has(p.code) ? { t:'CTV', bg:'D3D9E2', al:'center' } : { t:'', bg, al:'center' }),
           { t: String(x.main.size), bg: x.main.size >= MANY ? C.MISS : bg, b:true, al:'center' }, { t: String(x.backup.size), bg, al:'center' }, { t: String(x.ctv.size), bg, al:'center' }]; }) });
   }
   return out;
@@ -225,7 +228,7 @@ const rowH = (s) => Math.min(0.62, 5.0 / Math.max(1, s.body.length));
 const effText = () => $('eff').value ? 'Hiệu lực từ ' + fmtD($('eff').value) : '';
 function slides(){
   $('slides').innerHTML = model().map((s) => `<div class="sbox"><div class="slide"><div class="sl-bar"></div><div class="sl-num">${esc(s.tag)}</div><div class="sl-title">${esc(s.title)}</div><div class="sl-brand">HQSOFT<small>Distribution &amp; Retail Solution Expert</small></div><div class="sl-date">${esc(effText())}</div>`
-    + `<table class="sl" style="font-size:${s.fs * 4 / 3}px"><colgroup>${s.w.map((x) => `<col style="width:${x / TW * 100}%">`).join('')}</colgroup><tr style="height:50px">${s.head.map((h) => `<th style="font-size:${s.fs * 4 / 3}px">${esc(h)}</th>`).join('')}</tr>`
+    + `<table class="sl" style="font-size:${s.fs * 4 / 3}px"><colgroup>${s.w.map((x) => `<col style="width:${x / TW * 100}%">`).join('')}</colgroup><tr style="height:50px">${s.head.map((h, k) => `<th style="background:#${s.hc[k]};font-size:${s.fs * 4 / 3}px">${esc(h)}</th>`).join('')}</tr>`
     + s.body.map((r) => `<tr style="height:${rowH(s) * 96}px">${r.map((c) => `<td${c.span > 1 ? ` rowspan="${c.span}"` : ''} style="background:#${c.bg};color:#${c.c || C.NAVY};text-align:${c.al};font-weight:${c.b ? 700 : 400}">${esc(c.t)}</td>`).join('')}</tr>`).join('') + '</table></div></div>').join('');
   fit();
 }
@@ -243,7 +246,7 @@ function buildPptx(){
     sl.addText([{ text:'HQSOFT', options:{ fontSize:20, bold:true, color:'1F4E9E', breakLine:true } }, { text:'Distribution & Retail Solution Expert', options:{ fontSize:6.5, color:'5B7089' } }], { x:10.3, y:0.25, w:2.5, h:0.55, fontFace:F, align:'right', margin:0 });
     if (effText()) sl.addText(effText(), { x:9.8, y:0.95, w:3, h:0.3, fontFace:F, fontSize:11, color:'5B7089', align:'right', margin:0 });
     const cell = (c) => ({ text:c.t, options:{ fill:{ color:c.bg }, color:c.c || C.NAVY, bold:Boolean(c.b), align:c.al, valign:'middle', fontSize:s.fs, ...(c.span > 1 ? { rowspan:c.span } : {}) } });
-    sl.addTable([s.head.map((h) => ({ text:h, options:{ bold:true, color:'FFFFFF', fill:{ color:C.H }, align:'center', valign:'middle', fontSize:s.fs } })), ...s.body.map((r) => r.map(cell))],
+    sl.addTable([s.head.map((h, k) => ({ text:h, options:{ bold:true, color:'FFFFFF', fill:{ color:s.hc[k] }, align:'center', valign:'middle', fontSize:s.fs } })), ...s.body.map((r) => r.map(cell))],
       { x:0.42, y:1.46, w:TW, colW:s.w, rowH:[0.52, ...s.body.map(() => rowH(s))], fontFace:F, border:{ type:'solid', pt:2, color:'FFFFFF' }, margin:[0.03, 0.08, 0.03, 0.08], autoPage:false });
   });
   return x;
@@ -283,13 +286,14 @@ $('edBody').addEventListener('change', (e) => {
   edSay('');
   if (LISTS.includes(f)) {
     if (!v) return;
-    if ([r.csMain, r.csBackup, ...r.ctvFt, ...r.ctvPt].includes(v)) edSay(`${who(v)} đã có vai trò ở dự án này.`); else r[f].push(v);
+    if ([r.csMain, ...r.csBackup, ...r.ctvPt].includes(v)) edSay(`${who(v)} đã có vai trò ở dự án này.`); else r[f].push(v);
     return drawEd(f);
   }
-  const pair = { csMain:'csBackup', csBackup:'csMain', devMain:'devBackup', devBackup:'devMain' }[f];
-  if (v && r[pair] === v) r[pair] = r[f]; // chọn đúng người đang giữ vai trò kia → đổi chỗ 2 người
-  r[f] = v; delete r._sug[f]; delete r._sug[pair];
-  if (v && groupOf(f) === 'cs') LISTS.forEach((x) => { r[x] = r[x].filter((k) => k !== v); });
+  // chọn đúng người đang giữ vai trò kia → đổi chỗ 2 người
+  if (f === 'csMain') {
+    const old = r.csMain; if (v) { r.csBackup = r.csBackup.map((k) => (k === v ? old : k)).filter(Boolean); r.ctvPt = r.ctvPt.filter((k) => k !== v); }
+  } else { const pair = f === 'devMain' ? 'devBackup' : 'devMain'; if (v && r[pair] === v) r[pair] = r[f]; delete r._sug[pair]; }
+  r[f] = v; delete r._sug[f];
   drawEd(f);
 });
 $('edBody').addEventListener('click', (e) => { const b = e.target.closest('button[data-rm]'); if (!b) return; const f = b.dataset.rm; ed.d[f] = ed.d[f].filter((k) => k !== b.dataset.k); edSay(''); drawEd(f); });
@@ -309,7 +313,7 @@ $('addProj').onchange = (e) => {
   if (!code) return render();
   if (rows.some((r) => r.project.toLowerCase() === code.toLowerCase())) { say('err', `${code} đã có trong ma trận.`); return render(); }
   D.projects = [...D.projects.filter((p) => p.code.toLowerCase() !== code.toLowerCase()), { code, name }];
-  say('', ''); render(); openEd({ project: code, area:'', csMain:'', csBackup:'', ctvFt:[], ctvPt:[], devMain:'', devBackup:'', note:'' }, 'project');
+  say('', ''); render(); openEd({ project: code, area:'', csMain:'', csBackup:[], ctvPt:[], devMain:'', devBackup:'', note:'' }, 'project');
 };
 $('names').addEventListener('change', (e) => { const k = e.target.dataset.name; if (!k) return; const v = e.target.value.trim(); if (v) names[k] = v; else delete names[k]; touch(); render(); });
 $('eff').onchange = () => { touch(); slides(); };

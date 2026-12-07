@@ -1,5 +1,5 @@
 'use strict';
-/* Báo Cáo Ma Trận Dự Án (COM-08 action plan): mỗi dự án (hoặc mảng của dự án) có CS chính + backup, CTV Fulltime / Parttime (nhiều người, không bắt buộc), Dev chính + backup.
+/* Báo Cáo Ma Trận Dự Án (COM-08 action plan): mỗi dự án (hoặc mảng của dự án) có CS chính, CS backup (nhiều người, gồm cả CTV Fulltime), CTV Parttime (nhiều người, không bắt buộc), Dev chính + backup.
    - Chưa lưu lần nào: danh sách dự án + CS + CTV lấy theo project-matrix-default.json; Dev để trống, gợi ý từ ERP.
    - Gợi ý Dev: ticket đang assign cho ĐÚNG 1 người nhóm DEC thì tính cho người đó; nhiều ticket nhất = chính, thứ hai = backup.
    Lưu các phiên bản ở data/project-matrix.json (Supabase nếu có STORE_PG_URL), bản mới nhất đứng đầu. */
@@ -7,13 +7,15 @@ const fs = require('fs'); const path = require('path');
 const { createListStore } = require('./listStore');
 
 const store = createListStore({ repoFilePath: 'data/project-matrix.json', localFile: 'data/project-matrix.json' });
-const ROLES = ['csMain', 'csBackup', 'devMain', 'devBackup'];
-const LISTS = ['ctvFt', 'ctvPt'];
+const ROLES = ['csMain', 'devMain', 'devBackup']; // 1 người
+const LISTS = ['csBackup', 'ctvPt'];              // nhiều người
 const KEEP = 30;
 const txt = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const person = (v) => { const s = txt(v, 120); return s.includes('@') ? s.toLowerCase() : s; };
 
 const people = (v) => [...new Set((Array.isArray(v) ? v : []).map(person).filter(Boolean))].slice(0, 10);
+/** Bản lưu kiểu cũ: csBackup là 1 người + cột ctvFt riêng → gộp thành danh sách csBackup. */
+const upgrade = ({ ctvFt, ...r }) => ({ ...r, csBackup: people([].concat(r.csBackup || [], ctvFt || [])), ctvPt: people(r.ctvPt) });
 
 function readDefault() {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'project-matrix-default.json'), 'utf8')).projects || []; }
@@ -22,11 +24,11 @@ function readDefault() {
 
 /** Bản đang dùng: đã lưu theo mẫu mới thì lấy nguyên. Chưa lưu, hoặc bản lưu cũ chưa có CTV: phân bổ mặc định, giữ lại Dev / mảng / ghi chú đã lưu. */
 function current(cur) {
-  if (cur && Array.isArray(cur.projects)) return { projects: cur.projects, rows: cur.rows, draft: false };
+  if (cur && Array.isArray(cur.projects)) return { projects: cur.projects, rows: cur.rows.map(upgrade), draft: false };
   const def = readDefault();
   return { draft: true, projects: def.map(({ code, name }) => ({ code, name })),
     rows: def.flatMap((d) => {
-      const cs = { csMain: person(d.csMain), csBackup: person(d.csBackup), ctvFt: people(d.ctvFt), ctvPt: people(d.ctvPt) };
+      const cs = { csMain: person(d.csMain), csBackup: people(d.csBackup), ctvPt: people(d.ctvPt) };
       const old = ((cur && cur.rows) || []).filter((r) => r.project === d.code);
       return (old.length ? old : [{ project: d.code, area: '', devMain: '', devBackup: '', note: '' }]).map((r) => ({ ...r, ...cs }));
     }) };
@@ -45,8 +47,8 @@ function cleanRows(rows, codes) {
   if (!Array.isArray(rows) || !rows.length) throw new Error('Ma trận chưa có dòng nào.');
   if (rows.length > 100) throw new Error('Tối đa 100 dòng.');
   const seen = new Set();
-  return rows.map((r) => {
-    const project = txt(r && r.project, 80);
+  return rows.map((raw) => {
+    const r = upgrade(raw || {}); const project = txt(r.project, 80);
     if (!codes.includes(project)) throw new Error(`Dự án không hợp lệ: ${project || '(trống)'}`);
     const o = { project, area: txt(r.area, 60), note: txt(r.note, 60) };
     ROLES.forEach((k) => { o[k] = person(r[k]); });
@@ -55,10 +57,9 @@ function cleanRows(rows, codes) {
     const id = `${project}|${o.area.toLowerCase()}`;
     if (seen.has(id)) throw new Error(`${where} bị lặp 2 dòng — đặt tên mảng khác nhau.`);
     seen.add(id);
-    if (o.csMain && o.csMain === o.csBackup) throw new Error(`${where}: CS chính và CS backup đang là cùng 1 người.`);
     if (o.devMain && o.devMain === o.devBackup) throw new Error(`${where}: Dev chính và Dev backup đang là cùng 1 người.`);
-    const ctv = [...o.ctvFt, ...o.ctvPt];
-    if (new Set(ctv).size !== ctv.length || ctv.includes(o.csMain) || ctv.includes(o.csBackup)) throw new Error(`${where}: 1 người đang giữ 2 vai trò CS / CTV.`);
+    const cs = [o.csMain, ...o.csBackup, ...o.ctvPt].filter(Boolean);
+    if (new Set(cs).size !== cs.length) throw new Error(`${where}: 1 người đang giữ 2 vai trò CS / CTV.`);
     return o;
   });
 }
