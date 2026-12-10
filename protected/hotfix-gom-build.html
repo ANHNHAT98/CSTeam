@@ -52,7 +52,7 @@ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
 </div>
 <div class="wrap">
   <h1>📦 Gom Build Release (nhiều gói dev)</h1>
-  <p class="muted">Gom các gói rls của dev (vd <code>20261012_01_OM20870.zip</code>, <code>OM45400_20261007_01.zip</code>, <code>[Crs]OM45400_20261018_02.zip</code>) thành 1 thư mục <code>YYYYMMDD_01_Cloud</code>: <code>bin/</code>, <code>Views/</code>, <code>Scripts/</code> gom chung lấy <b>bản mới nhất</b> theo ngày gói; SQL giữ nguyên từng gói trong thư mục cha <code>ngày_lần_màn hình</code>, sắp từ cũ đến mới; kèm 1 file SQL gộp tất cả (cũ → mới) và file danh sách PROC.</p>
+  <p class="muted">Gom các gói rls của dev (vd <code>20261012_01_OM20870.zip</code>, <code>OM45400_20261007_01.zip</code>, <code>[Crs]OM45400_20261018_02.zip</code>) thành 1 thư mục <code>YYYYMMDD_01_Cloud</code>: <code>App/</code> chứa <code>bin/</code>, <code>Views/</code>, <code>Scripts/</code> gom chung lấy <b>bản mới nhất</b> theo ngày gói; <code>SQL/</code> giữ nguyên từng gói trong thư mục cha <code>ngày_lần_màn hình</code>, sắp từ cũ đến mới; kèm 1 file SQL gộp tất cả (cũ → mới) và file danh sách PROC.</p>
   <p class="muted">Công cụ này tách riêng, không liên quan tới tool Deploy/Backup SQL PROC.</p>
 
   <div class="card">
@@ -87,7 +87,7 @@ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
   <div class="card" id="outputCard" style="display:none">
     <h2>5. Tải kết quả</h2>
     <div class="row" style="margin-bottom:10px"><label class="filegroup-label" for="rootName" style="margin:0">Tên thư mục:</label><input id="rootName" type="text" style="font:inherit;font-size:13.5px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;width:240px"></div>
-    <p class="muted">ZIP gồm thư mục trên: <code>bin/</code>, <code>Views/</code>, <code>Scripts/</code> (bản mới nhất) + thư mục từng gói có SQL <code>&lt;ngày_lần_màn hình&gt;/0.SQL…</code> (nguyên gói, cũ → mới, gồm cả Rollback) + <code>_Merged_Deploy_All_….sql</code> (gộp mọi gói từ cũ đến mới, trong gói theo 1xxx → 2xxx → 3xxx) + <code>_Danh_sach_PROC_….txt</code>.</p>
+    <p class="muted">ZIP gồm thư mục trên: <code>App/bin/</code>, <code>App/Views/</code>, <code>App/Scripts/</code> (bản mới nhất) + <code>SQL/</code> chứa thư mục từng gói có SQL <code>&lt;ngày_lần_màn hình&gt;/0.SQL…</code> (nguyên gói, cũ → mới, gồm cả Rollback) + ngang hàng App/ và SQL/: <code>_Merged_Deploy_All_….sql</code> (gộp mọi gói từ cũ đến mới, trong gói theo 1xxx → 2xxx → 3xxx) và <code>_Danh_sach_PROC_….txt</code>.</p>
     <button id="buildZipBtn" class="success" type="button">📦 Tạo &amp; Download ZIP tổng hợp</button>
     <div id="buildStatus" class="status info" style="margin-top:10px">Sẵn sàng.</div>
   </div>
@@ -146,11 +146,11 @@ function classify(path){
   var parts=path.split("/"), top=(parts[0]||"").toLowerCase();
   if(parts.length>1 && DEPLOY_FOLDER[top]){
     var out=DEPLOY_FOLDER[top];
-    return { cat: out==="bin"?"bin":out==="Views"?"view":"script", outPath: out+"/"+parts.slice(1).join("/") };
+    return { cat: out==="bin"?"bin":out==="Views"?"view":"script", outPath: "App/"+out+"/"+parts.slice(1).join("/") };
   }
   var ext=(path.split(".").pop()||"").toLowerCase();
   if(parts.length===1 && EXT_DEPLOY[ext]){ // file nằm lẻ ở gốc gói (vd OM45400.dll) → đưa vào đúng nhóm
-    var c=EXT_DEPLOY[ext]; return { cat:c, outPath:(c==="bin"?"bin":c==="view"?"Views":"Scripts")+"/"+path };
+    var c=EXT_DEPLOY[ext]; return { cat:c, outPath:"App/"+(c==="bin"?"bin":c==="view"?"Views":"Scripts")+"/"+path };
   }
   var isRollback=parts.some(function(p){ return /^rollback$/i.test(p); }) || /^rollback/i.test(parts[parts.length-1]);
   if(ext==="sql") return { cat: isRollback?"rollback":(/_RUN_ALL\.sql$/i.test(path)?"runall":"sql"), outPath:null };
@@ -231,7 +231,7 @@ async function processEntries(entries){
         latest[key]={ outPath:c.outPath, cat:c.cat, content:f.content, date:f.date, pkg:p.dir, order:p.order, innerPath:f.path, warn:warn };
       } else {
         if(c.cat==="other" && !(p.counts.hasSql)) return; // gói không có SQL: bỏ RELEASENOTE/manifest, không tạo thư mục rỗng
-        pkgOut.push({ outPath:p.dir+"/"+f.path, cat:c.cat, content:f.content, date:f.date, pkg:p.dir, order:p.order, innerPath:f.path });
+        pkgOut.push({ outPath:"SQL/"+p.dir+"/"+f.path, cat:c.cat, content:f.content, date:f.date, pkg:p.dir, order:p.order, innerPath:f.path });
       }
     });
   });
@@ -365,8 +365,7 @@ $("buildZipBtn").addEventListener("click",function(){
   var merged=buildMergedSql(state.pkgFiles, root);
   zip.file(root+"/_Merged_Deploy_All_"+root+".sql", new TextEncoder().encode("﻿"+merged));
   var procs=state.procList.filter(function(o){ return o.kind==="PROC"; }), funcs=state.procList.filter(function(o){ return o.kind==="FUNCTION"; });
-  var txt=["Danh sách PROC — "+root, "Tổng: "+procs.length+" PROC", ""].concat(procs.map(function(p){ return p.name+"\t("+p.pkg+" / "+p.file+")"; }));
-  if(funcs.length) txt=txt.concat(["", "FUNCTION: "+funcs.length, ""], funcs.map(function(p){ return p.name+"\t("+p.pkg+" / "+p.file+")"; }));
+  var txt=procs.map(function(p){ return p.name; }); // chỉ tên PROC, mỗi dòng 1 tên
   zip.file(root+"/_Danh_sach_PROC_"+root+".txt", new TextEncoder().encode(txt.join("\r\n")));
   zip.generateAsync({type:"blob", compression:"DEFLATE", compressionOptions:{level:6}}).then(function(blob){
     var a=document.createElement("a"); a.style.display="none"; a.href=URL.createObjectURL(blob); a.download=root+".zip";
@@ -375,7 +374,7 @@ $("buildZipBtn").addEventListener("click",function(){
     window.__lastZip=blob; // để kiểm tra
     $("buildZipBtn").disabled=false; $("buildZipBtn").textContent="📦 Tạo & Download ZIP tổng hợp";
     $("buildStatus").className="status ok";
-    $("buildStatus").textContent="✅ Đã tải "+a.download+": bin / Views / Scripts bản mới nhất, "+state.pkgs.filter(function(p){ return p.counts.hasSql; }).length+" thư mục gói SQL (cũ → mới), 1 file SQL gộp và danh sách PROC.";
+    $("buildStatus").textContent="✅ Đã tải "+a.download+": App/ (bin, Views, Scripts bản mới nhất), "+state.pkgs.filter(function(p){ return p.counts.hasSql; }).length+" thư mục gói trong SQL/ (cũ → mới), 1 file SQL gộp và danh sách PROC.";
   }).catch(function(err){
     console.error(err);
     $("buildZipBtn").disabled=false; $("buildZipBtn").textContent="📦 Tạo & Download ZIP tổng hợp";
