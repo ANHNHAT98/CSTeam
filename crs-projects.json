@@ -1,0 +1,15 @@
+{
+  "_note": "Mỗi dự án 1 file mẫu PAKD & Quotation trong thư mục crs-templates/. Đơn giá báo giá, chi phí manday, tỷ lệ chi phí lấy thẳng từ file mẫu; ở đây chỉ là mặc định cho trang PAKD & Báo giá.",
+  "projects": [
+    {
+      "code": "ANVY",
+      "name": "AnVy",
+      "customer": "Anvy",
+      "template": "ANVY.xlsx",
+      "testerRatio": 0.25,
+      "step": 0.25,
+      "minProfit": 0.27,
+      "maxLabour": 0.39
+    }
+  ]
+}

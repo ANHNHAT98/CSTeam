@@ -608,6 +608,59 @@ app.get('/crs/pakd-bao-gia', requirePageAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'protected', 'crs-pakd-bao-gia.html'));
 });
 
+/* PAKD & Báo giá Crs: mỗi dự án 1 file mẫu trong crs-templates/, cấu hình mặc định ở crs-projects.json.
+   Trình duyệt tải mẫu về, điền est rồi tự xuất file — server không lưu gì. */
+function crsProjects() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'crs-projects.json'), 'utf8')).projects || []; }
+  catch (e) { console.error('[crs/pakd] không đọc được crs-projects.json:', e.message); return []; }
+}
+app.get('/api/crs/pakd/projects', requireAuth, (req, res) => {
+  res.json({ projects: crsProjects().map(({ template, ...p }) => ({ ...p, hasTemplate: Boolean(template) })) });
+});
+app.get('/api/crs/pakd/template/:code', requireAuth, (req, res) => {
+  const p = crsProjects().find((x) => x.code === req.params.code);
+  if (!p || !p.template) return res.status(404).json({ error: 'Dự án chưa có file mẫu PAKD.' });
+  const file = path.join(__dirname, 'crs-templates', path.basename(p.template));
+  if (!fs.existsSync(file)) return res.status(404).json({ error: `Thiếu file mẫu crs-templates/${path.basename(p.template)}.` });
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(file);
+});
+// PAKD đã lưu: danh sách / chi tiết (để mở lại) / file xlsx / lưu / xoá
+const crsPakd = require('./crsPakdStore');
+/** Tên file tải về có dấu tiếng Việt: filename* UTF-8 + bản không dấu cho trình duyệt cũ. */
+const dlName = (name) => `attachment; filename="${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+const pakdErr = (res, e) => { if (!e.status) console.error('[crs-pakd]', e.message); res.status(e.status || 400).json({ error: e.message }); };
+app.get('/api/crs/pakd/saved', requireAuth, async (req, res) => {
+  try { res.json({ items: await crsPakd.list(), persistent: crsPakd.isPersistent() }); } catch (e) { pakdErr(res, e); }
+});
+app.get('/api/crs/pakd/saved/:id', requireAuth, async (req, res) => {
+  try { const { fileB64, ...r } = await crsPakd.get(req.params.id); res.set('Cache-Control', 'no-store'); res.json(r); } catch (e) { pakdErr(res, e); }
+});
+app.get('/api/crs/pakd/saved/:id/file', requireAuth, async (req, res) => {
+  try {
+    const r = await crsPakd.get(req.params.id);
+    res.set('Cache-Control', 'no-store');
+    res.set('Content-Disposition', dlName(r.fileName || 'PAKD.xlsx')).type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(Buffer.from(r.fileB64, 'base64'));
+  } catch (e) { pakdErr(res, e); }
+});
+app.post('/api/crs/pakd/saved', requireAuth, async (req, res) => {
+  try { const item = await crsPakd.save(req.body || {}, req.session.username); console.log(`[crs-pakd] ${req.session.username} lưu ${item.id}`); res.json({ item }); } catch (e) { pakdErr(res, e); }
+});
+app.delete('/api/crs/pakd/saved/:id', requireAuth, async (req, res) => {
+  try { await crsPakd.remove(req.params.id); console.log(`[crs-pakd] ${req.session.username} xoá ${req.params.id}`); res.json({ ok: true }); } catch (e) { pakdErr(res, e); }
+});
+// Mẫu file Crs trống gửi dev est (dùng chung mọi dự án), tên file theo khách hàng + tháng hiện tại
+app.get('/api/crs/pakd/crs-template', requireAuth, (req, res) => {
+  const file = path.join(__dirname, 'crs-templates', 'Crs_Template.xlsx');
+  if (!fs.existsSync(file)) return res.status(404).json({ error: 'Thiếu file crs-templates/Crs_Template.xlsx.' });
+  const p = crsProjects().find((x) => x.code === req.query.project) || {};
+  const now = new Date(Date.now() + 7 * 3600 * 1000); // giờ VN
+  const who = String(p.customer || p.name || req.query.customer || '').replace(/[\\/:*?"<>|]/g, '').trim() || 'Du an';
+  res.set('Cache-Control', 'no-store');
+  res.set('Content-Disposition', dlName(`Crs ${who}_Tháng ${now.getUTCMonth() + 1}.${now.getUTCFullYear()}.xlsx`));
+  res.sendFile(file);
+});
+
 /* ---------- API: lấy ticket từ ERPNext (đăng nhập bằng email/mật khẩu) ----------
    projects / statuses: gửi dạng JSON array trong query string, ví dụ
    ?projects=["ABI_eSales_Support","Sabeco_PG"]&statuses=["Open","Working"] */

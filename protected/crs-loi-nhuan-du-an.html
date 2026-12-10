@@ -194,6 +194,11 @@
       <div class="ic">📊</div><b>File PAKD dự án</b><p>.xlsx — ví dụ MerapLion_PL08_PAKD.xlsx</p>
       <input type="file" id="fPakd" accept=".xlsx">
     </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px;font-size:13px;">
+      <label for="savedPakd" style="font-weight:600;">Hoặc chọn PAKD đã lưu (từ trang PAKD &amp; Báo giá):</label>
+      <select id="savedPakd" style="font:inherit;font-size:13px;padding:7px 9px;border-radius:7px;border:1px solid var(--grid-line-strong);min-width:320px;max-width:100%;"><option value="">— Chọn PAKD đã lưu —</option></select>
+      <a href="/crs/pakd-bao-gia?tab=saved" style="font-size:12.5px;color:var(--blueprint);">Danh sách PAKD đã lưu</a>
+    </div>
     <div class="file-pill" id="pillPakd"><span class="name" id="namePakd"></span><span class="x" id="xPakd">Xóa ✕</span></div>
     <div class="actions">
       <button class="btn btn-primary" id="parseBtn" disabled>⚙ Đọc &amp; đối chiếu dữ liệu</button>
@@ -509,12 +514,42 @@ function setStatus(msg, cls){
   el.textContent = msg; el.className = 'status ' + (cls||'');
 }
 
-wireUpload('dzPakd','fPakd','pillPakd','namePakd','xPakd', (file)=>{
-  if (!file){ pakdWb=null; pakdFile=null; return; }
+function onPakdFile(file){
+  if (!file){ pakdWb=null; pakdFile=null; document.getElementById('savedPakd').value=''; return; }
   pakdFileName = file.name;
   pakdFile = file; // giữ lại file gốc (bytes) để gửi lên server lúc xuất — đảm bảo giữ nguyên màu/style
   readWorkbook(file).then(wb => { pakdWb = wb; updateParseBtn(); if (tsRows && tsRows.length) document.getElementById('parseBtn').click(); }); // đã có timesheet ERP → tính luôn
-});
+}
+wireUpload('dzPakd','fPakd','pillPakd','namePakd','xPakd', (file)=>{ if (file) document.getElementById('savedPakd').value=''; onPakdFile(file); });
+
+/* ---------- PAKD đã lưu ở trang /crs/pakd-bao-gia (Lưu PAKD) → dùng làm file PAKD Bước 2 ---------- */
+async function loadSavedPakd(){
+  const sel = document.getElementById('savedPakd');
+  try {
+    const r = await fetch('/api/crs/pakd/saved', { credentials: 'same-origin' }); const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    (d.items || []).forEach(x => { const o = document.createElement('option'); o.value = x.id;
+      o.textContent = `${x.code || x.crName} · ${x.month || ''} · KH ${x.summary && x.summary.ratio != null ? (x.summary.ratio*100).toFixed(1)+'%' : '—'}`; sel.appendChild(o); });
+    const want = new URLSearchParams(location.search).get('pakd');
+    if (want && [...sel.options].some(o => o.value === want)) { sel.value = want; pickSavedPakd(want); }
+  } catch (e) { console.error('[saved pakd]', e); }
+}
+async function pickSavedPakd(id){
+  if (!id) return;
+  try {
+    setStatus('Đang tải PAKD đã lưu…', '');
+    const r = await fetch('/api/crs/pakd/saved/' + encodeURIComponent(id) + '/file', { credentials: 'same-origin' });
+    if (!r.ok) throw new Error((await r.json().catch(()=>({}))).error || 'Lỗi ' + r.status);
+    const cd = r.headers.get('content-disposition') || '', m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="([^"]+)"/i.exec(cd);
+    const name = m ? decodeURIComponent(m[1]) : 'PAKD.xlsx';
+    const file = new File([await r.blob()], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    document.getElementById('namePakd').textContent = name; document.getElementById('pillPakd').classList.add('show');
+    onPakdFile(file); updateParseBtn();
+    setStatus('Đã nạp PAKD đã lưu: ' + name + ((tsWb || (tsRows && tsRows.length)) ? '' : '. Lấy Timesheet ở Bước 1 để tính lợi nhuận thực tế.'), 'ok');
+  } catch (e) { setStatus('Không tải được PAKD đã lưu: ' + e.message, 'err'); }
+}
+document.getElementById('savedPakd').addEventListener('change', e => pickSavedPakd(e.target.value));
+loadSavedPakd();
 wireUpload('dzTs','fTs','pillTs','nameTs','xTs', (file)=>{
   if (!file){ tsWb=null; return; }
   tsRows = null; // ưu tiên dữ liệu file vừa upload, bỏ dữ liệu lấy qua API (nếu có)
