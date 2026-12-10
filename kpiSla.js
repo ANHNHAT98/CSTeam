@@ -137,4 +137,4 @@ function evaluateMember(rows, { month, projects, member, by = 'assign', level, k
   };
 }
 
-module.exports = { priorityNote, abiNote: (projects, config, kpiKey) => abi.note(projects, config, kpiKey), loadConfig, progressOf, progressOfLow, evaluateMember, isMonthKey };
+module.exports = { slaByPriority, priorityNote, abiNote: (projects, config, kpiKey) => abi.note(projects, config, kpiKey), loadConfig, progressOf, progressOfLow, evaluateMember, isMonthKey };

@@ -23,7 +23,7 @@ const isP1 = (p) => /^(critical|urgent|p1|p2)$/i.test(String(p || '').trim()); /
 const SCREEN_RE = /\b([A-Z]{2}\d{4,5})\b/g; // mã màn hình HQSOFT, vd OM45400, AR10100
 const isoDay = (d) => d.toISOString().slice(0, 10);
 // Bảng chấm KPI theo tháng (giống KPI Dashboard của action plan) — mục tiêu mặc định
-const KPI_TARGETS = { frt: 95, res: 90, weighted: 90, p1res: 95, closed: 90, repeatDrop: 50 };
+const KPI_TARGETS = { frt: 95, res: 90, p1res: 95, closed: 90, repeatDrop: 50 };
 const PRIO_ORDER = ['Critical', 'Urgent', 'High', 'Medium', 'Low'];
 const PRIO_THRESHOLD_TXT = { Critical: "60' (24/7)", Urgent: "240' (24/7)", High: '8 giờ làm việc', Medium: '72 giờ làm việc', Low: '120 giờ làm việc' };
 const monthAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
@@ -33,9 +33,8 @@ const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
 function kpiOf(list, prevRepeat) {
   const dec = (k, l = list) => { const d = l.filter((t) => t[k] && (t[k].done || t[k].result === 'Trượt')); return { pass: d.filter((t) => t[k].result === 'Đạt').length, decided: d.length }; };
   const fr = dec('frt'); const rs = dec('res');
-  const p1 = list.filter((t) => isP1(t.priority)); const other = list.filter((t) => !isP1(t.priority));
-  const rp1 = dec('res', p1); const rot = dec('res', other);
-  const p1Rate = rp1.decided ? rp1.pass / rp1.decided : 1; const otRate = rot.decided ? rot.pass / rot.decided : 1;
+  const p1 = list.filter((t) => isP1(t.priority));
+  const rp1 = dec('res', p1);
   const closed = list.filter((t) => t.isClosed).length;
   const open = list.filter((t) => t.isOpen);
   return {
@@ -43,7 +42,6 @@ function kpiOf(list, prevRepeat) {
     waitCustomer: open.filter((t) => !t.isHq).length, hqOpen: open.filter((t) => t.isHq).length,
     p1: p1.length,
     frt: { ...fr, pct: pct(fr.pass, fr.decided) }, res: { ...rs, pct: pct(rs.pass, rs.decided) },
-    weighted: list.length ? Math.round((0.7 * p1Rate + 0.3 * otRate) * 1000) / 10 : null,
     resPending: list.filter((t) => t.res && !t.res.done && t.res.result === 'Đang chờ').length,
     p1res: { ...rp1, pct: pct(rp1.pass, rp1.decided) },
     closedPct: pct(closed, list.length),

@@ -12,6 +12,7 @@ const { applyTicketDefaults } = require('./ticketDefaults');
 const weekly = require('./weeklyReport');
 const { buildCustomerReport, slaDueAt, parseNaive, fmtNaive } = require('./customerReport');
 const kpiSla = require('./kpiSla');
+const slaAnalysis = require('./slaAnalysis');
 const kpiComplaint = require('./kpiComplaint');
 const sqlEnv = require('./sqlEnv');
 const screenTables = require('./screenTablesStore');
@@ -165,12 +166,9 @@ app.get('/tickets/tra-cuu-erp', requirePageAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'protected', 'tickets-tra-cuu-erp.html'));
 });
 
-app.get('/tickets/sla-first-response', requirePageAuth, (req, res) => {
-  res.sendFile(path.join(__dirname, 'protected', 'tickets-sla-first-response.html'));
-});
-
-app.get('/tickets/sla-resolution', requirePageAuth, (req, res) => {
-  res.sendFile(path.join(__dirname, 'protected', 'tickets-sla-resolution.html'));
+app.get(['/tickets/sla-first-response', '/tickets/sla-resolution'], requirePageAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'protected', 'tickets-sla-tong-quan.html')); // 1 trang dùng chung, tự nhận Phản hồi đầu / Hoàn tất theo đường dẫn
 });
 
 app.get('/tickets/sla-jira-abi', requirePageAuth, (req, res) => {
@@ -1100,6 +1098,54 @@ app.get('/api/kpi/sla-member', requireAuth, async (req, res) => {
     res.json(data);
   } catch (e) {
     console.error('[kpi/sla-member] lỗi:', e.message);
+    res.status(502).json({ error: e.message });
+  }
+});
+
+/* ---------- Tổng quan SLA nhiều tháng + phân tích nguyên nhân trượt (trang /tickets/sla-first-response, /tickets/sla-resolution) ----------
+   GET /api/sla/analysis?kind=frt|res&from=YYYY-MM&to=YYYY-MM&projects=[...]&refresh=1
+   Đúng/trượt tính giống KPI CS01/CS02 (kpiSla.js + kpi-sla-config.json, ABI theo abiSla.js). Tính ở slaAnalysis.js. */
+const slaAnalysisCache = new Map();
+app.get('/api/sla/analysis', requireAuth, async (req, res) => {
+  if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
+  let config;
+  try { config = kpiSla.loadConfig(); } catch (e) { return res.status(500).json({ error: 'Không đọc được kpi-sla-config.json: ' + e.message }); }
+  const kind = req.query.kind === 'res' ? 'res' : 'frt';
+  const all = loadInstructionProjects();
+  const valid = new Set(all.map((p) => p.code));
+  const requested = parseJsonArrayParam(req.query.projects).filter((c) => valid.has(c));
+  const projects = requested.length ? requested : [...valid];
+  const nowMonth = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
+  const to = kpiSla.isMonthKey(req.query.to) ? String(req.query.to) : nowMonth;
+  let from = kpiSla.isMonthKey(req.query.from) ? String(req.query.from) : addMonths(to, -5); // mặc định 6 tháng gần nhất
+  if (from > to) from = to;
+  const months = slaAnalysis.monthRange(from, to);
+  const key = `${[...projects].sort().join(',')}|${months[0]}|${months[months.length - 1]}`;
+  try {
+    let hit = slaAnalysisCache.get(key);
+    if (!hit || Date.now() - hit.at > 5 * 60 * 1000 || req.query.refresh) {
+      const limit = 20000;
+      const r = await erp.fetchTickets({ projects, openingFrom: monthStartOf(months[0]), openingTo: monthEndOf(months[months.length - 1]), limit });
+      const rows = r.data || r;
+      hit = { at: Date.now(), rows, truncated: rows.length >= limit, limit, assignees: {} };
+      slaAnalysisCache.set(key, hit);
+      if (slaAnalysisCache.size > 30) slaAnalysisCache.delete(slaAnalysisCache.keys().next().value);
+    }
+    let data = slaAnalysis.analyze(hit.rows, { kind, months, projects, config, assignees: hit.assignees });
+    // Người xử lý (ToDo được giao gần nhất) — chỉ lấy cho ticket trượt, để biết ai đang trễ mà không phải tải hết lịch sử giao việc
+    const need = data.tickets.map((t) => t.name).filter((n) => !(n in hit.assignees));
+    if (need.length) {
+      try { const got = await erp.fetchTodoAssignees(need, { lastOnly: true }); need.forEach((n) => { hit.assignees[n] = got[n] || []; }); }
+      catch (e) { console.error('[sla/analysis] không lấy được người xử lý:', e.message); }
+      data = slaAnalysis.analyze(hit.rows, { kind, months, projects, config, assignees: hit.assignees });
+    }
+    data.warnings = hit.truncated ? [`Truy vấn chạm giới hạn ${hit.limit} ticket — số liệu có thể thiếu, hãy thu hẹp khoảng tháng.`] : [];
+    const kpiKey = kind === 'frt' ? 'firstResponse' : 'resolution';
+    const notes = [kpiSla.priorityNote(projects, config, kpiKey), kpiSla.abiNote(projects, config, kpiKey)].filter(Boolean);
+    const base = String(erp.getBaseUrl() || '').replace(/\/+$/, '');
+    res.json({ ...data, notes, allProjects: all.map((p) => ({ code: p.code, name: p.name || p.code })), kpiName: config.kpis[kpiKey].matrixName, ticketUrl: base ? base + '/app/ticket/' : '' });
+  } catch (e) {
+    console.error('[sla/analysis] lỗi:', e.message);
     res.status(502).json({ error: e.message });
   }
 });

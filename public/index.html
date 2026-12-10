@@ -860,7 +860,7 @@ function renderWow(){
     + `<div class="hb">${c.overdue ? `<i style="width:${c.overdue / top * 100}%;background:${COL.late}"></i>` : ''}${c.undone - c.overdue ? `<i style="width:${(c.undone - c.overdue) / top * 100}%;background:${COL.main}"></i>` : ''}</div>`
     + `<span class="n" title="Quá hạn / Chưa xong"><b>${c.overdue}</b><em> / ${c.undone}</em></span><span class="n ${dU > 0 ? 'up' : dU < 0 ? 'down' : ''}" title="Thay đổi số ticket chưa xong">${sign(dU)}</span><span class="ev ${ev[0]}">${ev[1]}</span></div>`).join('') || '<div class="none">Không có ticket</div>';
 }
-/* Ô SLA: thanh % Pass với vạch mục tiêu 90%, điểm trọng số 70/30 và số ticket chưa có mốc (công thức đang tính Fail). */
+/* Ô SLA: thanh % Pass với vạch mục tiêu 90% và số ticket chưa có mốc (công thức đang tính Fail). */
 function renderKpiSla(key, items, pendingTxt){
   const val = $('kpi' + key), x = $('kpi' + key + 'X');
   val.classList.remove('ok', 'low'); x.innerHTML = '';
@@ -868,23 +868,22 @@ function renderKpiSla(key, items, pendingTxt){
   const rate = passRate(items), pending = items.filter(it => it.noTarget).length, ok = rate >= TARGET;
   val.textContent = rate.toFixed(1) + '%'; val.classList.add(ok ? 'ok' : 'low');
   x.innerHTML = `<div class="kbar" title="Vạch đen: mục tiêu ${TARGET}%"><i style="width:${rate}%;background:var(--${ok ? 'success' : 'danger'})"></i><s style="left:${TARGET}%"></s></div>`
-    + `<div class="row"><span>Trọng số 70/30 <b>${weightedSlaScore(items).weighted.toFixed(1)}%</b></span>${pending ? `<span title="Công thức SLA tính Fail cho ticket chưa có mốc, kể cả khi còn hạn">${pendingTxt} <b>${pending}</b> (tính Fail)</span>` : ''}</div>`;
+    + (pending ? `<div class="row"><span title="Công thức SLA tính Fail cho ticket chưa có mốc, kể cả khi còn hạn">${pendingTxt} <b>${pending}</b> (tính Fail)</span></div>` : '');
 }
 /** Tính toàn bộ số SLA cho kỳ xem (theo Opening On). */
 function buildSla(rows, period){
   const F = computeSlaItems(rows, FRT_KEYWORDS), R = computeSlaItems(rows, RES_KEYWORDS);
   const cur = (l) => l.filter(it => it.openDate && it.openDate >= period.start && it.openDate <= period.end);
   const frt = cur(F.items), res = cur(R.items);
-  const score = (l) => { const s = weightedSlaScore(l); return { ...s, v: l.length ? s.weighted : null }; };   // điểm trọng số
   const rate = (l) => ({ total: l.length, pass: l.filter(it => it.result === 'Pass').length, v: l.length ? passRate(l) : null }); // % Pass
   const group = (a, b, keyOf, calc) => { const g = {};
     [['frt', a], ['res', b]].forEach(([k, l]) => l.forEach(it => { if (!it.openDate || isNaN(it.openDate)) return; const { key, label } = keyOf(it.openDate); (g[key] || (g[key] = { key, label, frt: [], res: [] }))[k].push(it); }));
     return Object.values(g).sort((x, y) => x.key.localeCompare(y.key)).map(x => ({ label: x.label, frt: calc(x.frt), res: calc(x.res) })); };
   const weekKey = (d) => { const mon = mondayOf(d), sun = new Date(mon); sun.setDate(mon.getDate() + 6); return { key: toIsoDate(mon), label: fmtDdMm(mon) + '–' + fmtDdMm(sun) }; };
   const monthKey = (d) => { const k = monthKeyLabel(d); return { key: k.key, label: k.label.replace('Tháng ', 'T') }; };
-  return { frt, res, months: group(F.items, R.items, monthKey, score),
+  return { frt, res, months: group(F.items, R.items, monthKey, rate),
     weeks: group(frt, res, period.mode === 'year' ? monthKey : weekKey, rate),
-    byProject: ALL_PROJECTS.map(p => ({ p, frt: score(frt.filter(it => it.project === p)), res: score(res.filter(it => it.project === p)) })) };
+    byProject: ALL_PROJECTS.map(p => ({ p, frt: rate(frt.filter(it => it.project === p)), res: rate(res.filter(it => it.project === p)) })) };
 }
 const both = (rows) => [{ label: 'First Response', color: COL.frt, rows: rows.map(r => r.frt) }, { label: 'Resolution', color: COL.res, rows: rows.map(r => r.res) }];
 function renderSla(){
@@ -892,9 +891,9 @@ function renderSla(){
   $('kpiFrtLabel').textContent = 'First Response (SLA), % Pass ' + period.label;
   $('kpiResLabel').textContent = 'Resolution (SLA), % Pass ' + period.label;
   renderKpiSla('Frt', S.frt, 'Chưa phản hồi'); renderKpiSla('Res', S.res, 'Chưa xử lý xong');
-  $('monthsTitle').textContent = 'SLA ' + period.trendLabel; $('monthsSub').innerHTML = KEYS + '<span>Điểm trọng số 70/30</span>';
+  $('monthsTitle').textContent = 'SLA ' + period.trendLabel; $('monthsSub').innerHTML = KEYS + '<span>% Pass</span>';
   $('weeksTitle').textContent = year ? '% Pass từng tháng, ' + period.label : 'SLA theo tuần, ' + period.weekLabel; $('weeksSub').innerHTML = KEYS + '<span>% Pass</span>';
-  $('slaProjTitle').textContent = 'SLA theo dự án, ' + period.label; $('slaProjSub').innerHTML = KEYS + '<span>Điểm trọng số 70/30</span>';
+  $('slaProjTitle').textContent = 'SLA theo dự án, ' + period.label; $('slaProjSub').innerHTML = KEYS + '<span>% Pass</span>';
   pctChart($('monthsPlot'), 'line', S.months.map(m => m.label), both(S.months), ovCharts);
   pctChart($('weeksPlot'), year ? 'bar' : 'line', S.weeks.map(m => m.label), both(S.weeks), ovCharts);
   const act = S.byProject.filter(g => g.frt.total || g.res.total);
@@ -1021,19 +1020,6 @@ function computeSlaItems(rows, targetKeywords){
   return { items, fields: { priorityField, openingField, targetField }, missing: false };
 }
 
-/* Trọng số KPI 70/30: Nhóm 1 (P1&P2) chiếm tối đa 70%, Nhóm 2 (P3-P5) chiếm tối đa 30%.
-   Không có ticket nào thuộc 1 nhóm -> coi nhóm đó đạt 100%. Actual1 <95%→0, Actual2 <80%→0. */
-function weightedSlaScore(items){
-  const g1 = items.filter(it => priorityGroup(it.priority) === 1);
-  const g2 = items.filter(it => priorityGroup(it.priority) === 2);
-  const actual1 = g1.length ? (g1.filter(it => it.result === 'Pass').length / g1.length * 100) : 100;
-  const actual2 = g2.length ? (g2.filter(it => it.result === 'Pass').length / g2.length * 100) : 100;
-  // Không "làm tròn về 0" khi dưới ngưỡng (95%/80%) như 2 trang SLA riêng — ở dashboard cần
-  // thấy đúng % thực tế để theo dõi xu hướng cải thiện dần, kể cả khi chưa đạt 90%.
-  const applied1 = actual1 * 0.7;
-  const applied2 = actual2 * 0.3;
-  return { total: items.length, pass: items.filter(it => it.result === 'Pass').length, weighted: applied1 + applied2 };
-}
 function passRate(items){
   return items.length ? (items.filter(it => it.result === 'Pass').length / items.length * 100) : 0;
 }
@@ -1171,17 +1157,16 @@ function slaTable(first, rows, lastName){
   return `<div class="tw"><table><thead><tr><th rowspan="2">${first}</th><th class="grp" colspan="${n}">First Response</th><th class="grp" colspan="${n}">Resolution</th></tr><tr>${h}${h}</tr></thead><tbody>${rows.map(r => `<tr><td class="nw">${escHtml(r.label)}</td>${cells(r.frt)}${cells(r.res)}</tr>`).join('') || `<tr><td colspan="${1 + 2 * n}">Không có ticket</td></tr>`}</tbody></table></div>`;
 }
 const FORMULA = 'Tính theo ngày mở ticket. Ticket chưa có mốc phản hồi / xử lý xong thì tính Fail.';
-const WEIGHT = 'Điểm trọng số = % Pass nhóm Critical/Urgent × 70% + % Pass nhóm còn lại × 30%; nhóm không có ticket tính 100%.';
 const twoPlots = (body, type, rows, title, paint) => {
   body.insertAdjacentHTML('beforeend', `<div class="dt-2"><div><h3>First Response${title}</h3><div class="plot"></div></div><div><h3>Resolution${title}</h3><div class="plot"></div></div></div>`);
   const el = body.querySelectorAll('.dt-2 .plot');
   both(rows).forEach((s, i) => pctChart(el[i], type, rows.map(r => r.label), [{ ...s, color: paint ? s.rows.map(r => r.v != null && r.v < TARGET ? COL.late : s.color) : s.color }], dtCharts));
 };
 function slaDetail(key, name, waitTxt){
-  return () => ({ title: `${name}, ${M.period.label}`, sub: `${FORMULA} ${WEIGHT}`, draw(b){
+  return () => ({ title: `${name}, ${M.period.label}`, sub: FORMULA, draw(b){
     const l = M.sla[key], fail = l.filter(i => i.result !== 'Pass'), g = (n) => l.filter(i => priorityGroup(i.priority) === n), gp = (x) => pct(x.filter(i => i.result === 'Pass').length, x.length);
-    b.innerHTML = `<div class="facts"><span><b>${l.length}</b>Tổng ticket</span><span><b>${l.length - fail.length}</b>Pass</span><span><b>${fail.length}</b>Fail</span><span><b>${l.filter(i => i.noTarget).length}</b>${waitTxt} (nằm trong Fail)</span><span><b>${gp(g(1))}</b>Critical/Urgent (${g(1).length} ticket)</span><span><b>${gp(g(2))}</b>Priority còn lại (${g(2).length} ticket)</span><span><b>${l.length ? weightedSlaScore(l).weighted.toFixed(1) + '%' : '—'}</b>Trọng số 70/30</span></div>`
-      + '<h3>Theo dự án</h3><div class="tw"><table>' + th([['Dự án'], ['Tổng', 'r'], ['Pass', 'r'], ['Fail', 'r'], ['% Pass', 'r'], ['Trọng số', 'r']]) + '<tbody>' + M.sla.byProject.map(x => ({ p: x.p, s: x[key] })).sort((a, c) => (c.s.total - c.s.pass) - (a.s.total - a.s.pass)).map(({ p, s }) => `<tr><td>${escHtml(shortP(p))}</td><td class="r">${s.total}</td><td class="r">${s.pass}</td><td class="r">${s.total - s.pass}</td><td class="r">${pct(s.pass, s.total)}</td><td class="r"><b>${s.v == null ? '—' : s.v.toFixed(1) + '%'}</b></td></tr>`).join('') + '</tbody></table></div>';
+    b.innerHTML = `<div class="facts"><span><b>${l.length}</b>Tổng ticket</span><span><b>${l.length - fail.length}</b>Pass</span><span><b>${fail.length}</b>Fail</span><span><b>${l.filter(i => i.noTarget).length}</b>${waitTxt} (nằm trong Fail)</span><span><b>${gp(g(1))}</b>Critical/Urgent (${g(1).length} ticket)</span><span><b>${gp(g(2))}</b>Priority còn lại (${g(2).length} ticket)</span></div>`
+      + '<h3>Theo dự án</h3><div class="tw"><table>' + th([['Dự án'], ['Tổng', 'r'], ['Pass', 'r'], ['Fail', 'r'], ['% Pass', 'r']]) + '<tbody>' + M.sla.byProject.map(x => ({ p: x.p, s: x[key] })).sort((a, c) => (c.s.total - c.s.pass) - (a.s.total - a.s.pass)).map(({ p, s }) => `<tr><td>${escHtml(shortP(p))}</td><td class="r">${s.total}</td><td class="r">${s.pass}</td><td class="r">${s.total - s.pass}</td><td class="r"><b>${pct(s.pass, s.total)}</b></td></tr>`).join('') + '</tbody></table></div>';
     b.appendChild(ticketList('Ticket Fail', fail.map(i => i.t)));
   } });
 }
@@ -1210,7 +1195,7 @@ const DETAIL = {
       + (M.wow.idle.length ? `<div class="none">Không phát sinh ticket: ${M.wow.idle.map(r => escHtml(shortP(r.p))).join(', ')}</div>` : '');
     const w = M.wow.weeks[5]; b.appendChild(ticketList('Ticket chưa xong', M.wow.list.filter(x => WOW.undone.pick(x, w.f, w.t)).map(x => x.raw)));
   } },
-  months: () => ({ title: 'SLA ' + M.period.trendLabel, sub: `${FORMULA} ${WEIGHT}`, draw(b){ twoPlots(b, 'line', M.sla.months, ', điểm trọng số'); b.insertAdjacentHTML('beforeend', '<h3>Số liệu từng tháng</h3>' + slaTable('Tháng', M.sla.months, 'Trọng số')); } }),
+  months: () => ({ title: 'SLA ' + M.period.trendLabel, sub: FORMULA, draw(b){ twoPlots(b, 'line', M.sla.months, ', % Pass'); b.insertAdjacentHTML('beforeend', '<h3>Số liệu từng tháng</h3>' + slaTable('Tháng', M.sla.months)); } }),
   weeks: () => { const year = M.period.mode === 'year', R = M.sla.weeks;
     return { title: year ? '% Pass từng tháng, ' + M.period.label : 'SLA theo tuần, ' + M.period.weekLabel, sub: year ? `${FORMULA} Cột đỏ: tháng dưới ${TARGET}%.` : `Tuần từ Thứ 2 đến Chủ Nhật. ${FORMULA}`, draw(b){
       twoPlots(b, year ? 'bar' : 'line', R, ', % Pass', year);
@@ -1218,9 +1203,9 @@ const DETAIL = {
         b.insertAdjacentHTML('beforeend', `<h3>Tháng dưới ${TARGET}%, thấp nhất trước</h3><div>First Response: ${low('frt')}</div><div>Resolution: ${low('res')}</div>`); }
       b.insertAdjacentHTML('beforeend', `<h3>Số liệu từng ${year ? 'tháng' : 'tuần'}</h3>` + slaTable(year ? 'Tháng' : 'Tuần', R));
     } }; },
-  slaProj: () => ({ title: 'SLA theo dự án, ' + M.period.label, sub: `${FORMULA} ${WEIGHT}`, draw(b){
+  slaProj: () => ({ title: 'SLA theo dự án, ' + M.period.label, sub: FORMULA, draw(b){
     const rows = M.sla.byProject.map(g => ({ ...g, label: shortP(g.p) })), act = rows.filter(g => g.frt.total || g.res.total);
-    b.innerHTML = `<div class="sub" style="display:flex;gap:14px;font-size:12.5px">${KEYS}<span>Nét đứt: mục tiêu ${TARGET}%</span></div><div class="plot"></div><h3>Số liệu từng dự án</h3>` + slaTable('Dự án', rows, 'Trọng số');
+    b.innerHTML = `<div class="sub" style="display:flex;gap:14px;font-size:12.5px">${KEYS}<span>Nét đứt: mục tiêu ${TARGET}%</span></div><div class="plot"></div><h3>Số liệu từng dự án</h3>` + slaTable('Dự án', rows);
     pctChart(b.querySelector('.plot'), 'bar', act.map(g => g.label), both(act), dtCharts);
   } }),
   status: () => ({ title: openText() + ' theo trạng thái', sub: 'Số ticket của từng dự án ở mỗi trạng thái.', draw(b){

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<script src="/beer-loader.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ticket dự án — SLA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{--ink:#12233D;--blueprint:#1F4E79;--paper:#EEF2F6;--panel:#FFFFFF;--grid-line:rgba(31,78,121,.14);--grid-line-strong:rgba(31,78,121,.28);--amber:#E8A33D;--amber-deep:#C9821F;--success:#3F7D58;--danger:#B23A48;--muted:#5B7089;--radius:10px;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;
+    background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:32px 32px;}
+  .ops-topbar{background:#12233D;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;}
+  .ops-topbar a{color:#fff;text-decoration:none;font-size:13px;font-weight:700;opacity:.9;}
+  .ops-topbar .crumb{font-size:12px;color:#B9C6D6;font-family:monospace;}
+  .wrap{max-width:1240px;margin:0 auto;padding:24px 24px 80px;}
+  .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;}
+  h1{font-family:'Space Grotesk',sans-serif;font-size:24px;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px;line-height:1.6;max-width:820px;}
+  .switch{display:flex;border:1px solid var(--grid-line-strong);border-radius:9px;overflow:hidden;background:#fff;}
+  .switch a{padding:8px 14px;font-size:13px;font-weight:600;color:var(--blueprint);text-decoration:none;}
+  .switch a.on{background:var(--blueprint);color:#fff;}
+  .panel{background:var(--panel);border:1px solid var(--grid-line-strong);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;}
+  .panel h2{font-family:'Space Grotesk',sans-serif;font-size:15.5px;margin:0 0 4px;}
+  .panel .ps{color:var(--muted);font-size:12.5px;margin:0 0 12px;line-height:1.55;}
+  .filters{display:flex;gap:12px 16px;flex-wrap:wrap;align-items:flex-end;}
+  .field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600;}
+  .field input,.field select{font:inherit;font-size:13.5px;font-weight:500;color:var(--ink);padding:7px 10px;border-radius:8px;border:1px solid var(--grid-line-strong);background:#fff;}
+  button{font:inherit;font-size:13.5px;padding:8px 14px;border-radius:8px;border:1px solid var(--blueprint);background:#fff;color:var(--blueprint);cursor:pointer;font-weight:600;}
+  button.primary{background:var(--blueprint);color:#fff;} button:disabled{opacity:.5;cursor:default;}
+  button.sm{font-size:12px;padding:5px 10px;}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;font-size:13px;align-items:center;}
+  .chips .t{font-size:12px;color:var(--muted);font-weight:600;margin-right:2px;}
+  .chips label{display:flex;align-items:center;gap:5px;border:1px solid var(--grid-line-strong);border-radius:8px;padding:4px 10px;cursor:pointer;background:#fff;}
+  .chips label.on{border-color:var(--blueprint);background:#EAF1F8;font-weight:600;}
+  .linkbtn{background:none;border:none;color:var(--blueprint);padding:0;font-size:12px;text-decoration:underline;font-weight:600;}
+  .msg{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:14px;line-height:1.6;}
+  .msg.err{background:#FBE9EB;border:1px solid #E3A7AF;color:#8B2A36;} .msg.info{background:#EAF1F8;border:1px solid var(--grid-line-strong);color:var(--muted);}
+  #loading{color:var(--muted);padding:40px 0;text-align:center;}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px;}
+  .kpi{border:1px solid var(--grid-line-strong);border-radius:10px;padding:10px 12px;border-top:4px solid var(--blueprint);background:#fff;}
+  .kpi .l{font-size:12.5px;color:var(--muted);font-weight:600;}
+  .kpi .v{font-family:'Space Grotesk',sans-serif;font-size:28px;font-weight:700;line-height:1.2;margin-top:2px;}
+  .kpi .v.sm{font-size:16px;line-height:1.35;margin-top:6px;}
+  .kpi .d{font-size:11.5px;color:var(--muted);line-height:1.4;margin-top:2px;}
+  .up{color:var(--success);font-weight:700;} .down{color:var(--danger);font-weight:700;}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:#fff;}
+  th{background:#1F4E79;color:#fff;text-align:left;padding:7px 9px;font-weight:600;white-space:nowrap;font-size:12.5px;}
+  td{padding:6px 9px;border-bottom:1px solid var(--grid-line);vertical-align:top;}
+  td.n,th.n{text-align:right;white-space:nowrap;} td.c,th.c{text-align:center;}
+  td.mono{font-family:'IBM Plex Mono',monospace;font-size:12px;white-space:nowrap;}
+  .bad{color:var(--danger);font-weight:600;} .ok{color:var(--success);font-weight:600;} .muted{color:var(--muted);}
+  .scroll{overflow:auto;} .scroll.tall{max-height:520px;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;} .two>.panel{margin-bottom:0;} .two{margin-bottom:16px;}
+  @media(max-width:960px){.kpis{grid-template-columns:repeat(2,1fr);}.two{grid-template-columns:1fr;}}
+  /* biểu đồ cột theo tháng */
+  .trend{display:flex;align-items:flex-end;gap:10px;height:190px;padding:18px 4px 0;border-bottom:1px solid var(--grid-line-strong);position:relative;}
+  .trend .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative;cursor:default;}
+  .trend .bar{width:min(46px,70%);background:var(--blueprint);border-radius:4px 4px 0 0;min-height:2px;}
+  .trend .col:hover .bar{background:#2E6AA0;}
+  .trend .val{font-size:12px;font-weight:700;margin-bottom:4px;font-family:'IBM Plex Mono',monospace;}
+  .trend .ref{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted);pointer-events:none;}
+  .trend .ref span{position:absolute;right:0;top:-17px;font-size:11px;color:var(--muted);background:#fff;padding:0 4px;}
+  .tlabels{display:flex;gap:10px;padding:6px 4px 0;} .tlabels div{flex:1;text-align:center;font-size:12px;color:var(--muted);line-height:1.4;}
+  .tip{position:fixed;z-index:9;background:#12233D;color:#fff;font-size:12px;padding:7px 10px;border-radius:7px;pointer-events:none;line-height:1.55;max-width:300px;display:none;}
+  /* nguyên nhân */
+  .cause td{vertical-align:middle;} .cause tr.pick{cursor:pointer;} .cause tr.pick:hover td{background:#F5F8FB;} .cause tr.sel td{background:#EAF1F8;}
+  .cause .lbl b{display:block;font-size:13px;} .cause .lbl span{font-size:11.5px;color:var(--muted);line-height:1.45;}
+  .share{display:flex;align-items:center;gap:8px;min-width:150px;} .share .bg{flex:1;height:8px;background:#EEF2F6;border-radius:4px;overflow:hidden;} .share .fg{height:100%;background:var(--blueprint);border-radius:4px;}
+  .share em{font-style:normal;font-size:12px;font-weight:700;font-family:'IBM Plex Mono',monospace;min-width:42px;text-align:right;}
+  td.h{text-align:center;font-family:'IBM Plex Mono',monospace;font-size:12px;min-width:44px;}
+  .fix{font-size:12px;line-height:1.5;color:var(--ink);max-width:340px;}
+  /* gợi ý */
+  .advice{margin:0;padding-left:20px;line-height:1.75;font-size:13.5px;} .advice li{margin-bottom:4px;} .advice b{color:var(--blueprint);}
+  /* heatmap */
+  .heat td,.heat th{padding:4px 3px;text-align:center;font-size:11.5px;} .heat td.cell{min-width:30px;height:26px;border:2px solid #fff;border-radius:4px;font-family:'IBM Plex Mono',monospace;}
+  .legend{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-top:8px;} .legend i{display:inline-block;width:22px;height:10px;border-radius:2px;}
+  .pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:10px;background:#EAF1F8;color:var(--blueprint);font-weight:600;white-space:nowrap;}
+  .tkbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+  .tkbar select{font:inherit;font-size:13px;padding:6px 9px;border-radius:8px;border:1px solid var(--grid-line-strong);}
+  a.tk{color:var(--blueprint);font-weight:600;text-decoration:none;} a.tk:hover{text-decoration:underline;}
+  .stamp{font-size:12px;color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="ops-topbar"><a href="/">← Quay về</a><span class="crumb" id="crumb"></span></div>
+<div class="wrap">
+  <div class="head">
+    <div><h1 id="title"></h1><p class="sub" id="desc"></p></div>
+    <div class="switch"><a href="/tickets/sla-first-response" id="swFrt">Phản hồi đầu (CS01)</a><a href="/tickets/sla-resolution" id="swRes">Hoàn tất (CS02)</a></div>
+  </div>
+
+  <div class="panel">
+    <div class="filters">
+      <div class="field"><label for="fFrom">Từ tháng</label><input type="month" id="fFrom"></div>
+      <div class="field"><label for="fTo">Đến tháng</label><input type="month" id="fTo"></div>
+      <button class="primary" id="loadBtn" type="button">Xem</button>
+      <button id="refreshBtn" type="button" title="Lấy lại dữ liệu mới nhất từ ERP">⟳ Làm mới</button>
+      <span class="stamp" id="stamp"></span>
+    </div>
+    <div class="chips" id="projChips"></div>
+  </div>
+
+  <div id="msgs"></div>
+  <div id="loading" hidden>Đang lấy dữ liệu từ ERP và phân tích…</div>
+
+  <div id="result" hidden>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="panel">
+      <h2>Tỷ lệ đúng SLA theo tháng</h2>
+      <p class="ps">Mỗi cột là các ticket tiếp nhận trong tháng đó. Rê chuột vào cột để xem số đúng / trượt.</p>
+      <div class="trend" id="trend"></div><div class="tlabels" id="tlabels"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Vì sao trễ</h2>
+      <p class="ps">Mỗi ticket trượt được xếp vào 1 nguyên nhân chính (xét theo thứ tự từ trên xuống). Cột tháng là số ticket trượt, màu càng đậm càng nhiều. Bấm 1 dòng để lọc danh sách ticket bên dưới.</p>
+      <div class="scroll"><table class="cause" id="causeTbl"></table></div>
+    </div>
+
+    <div class="panel">
+      <h2>Cần cải thiện gì cho tháng sau</h2>
+      <p class="ps">Tự rút ra từ số liệu của kỳ đang xem.</p>
+      <ol class="advice" id="advice"></ol>
+    </div>
+
+    <div class="panel">
+      <h2>Theo dự án và tháng</h2>
+      <p class="ps">% đúng SLA (số ticket trượt / tổng). Ô đỏ là dưới mức trung bình của cả kỳ.</p>
+      <div class="scroll"><table id="projTbl"></table></div>
+    </div>
+
+    <div class="two">
+      <div class="panel"><h2>Theo Priority</h2><p class="ps">Mức nào trượt nhiều để xem lại ngưỡng hoặc cách phân loại Priority.</p><div class="scroll"><table id="prioTbl"></table></div></div>
+      <div class="panel"><h2>Theo loại yêu cầu</h2><p class="ps">Loại yêu cầu nào hay trễ: thường do khối lượng lớn hoặc phải chờ dev.</p><div class="scroll"><table id="rtTbl"></table></div></div>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Ticket trượt theo người xử lý</h2><p class="ps">Người được giao gần nhất trên ERP.</p><div class="scroll"><table id="asgTbl"></table></div></div>
+      <div class="panel"><h2>Theo người tạo ticket</h2><p class="ps">Người tạo ticket trên ERP (thường là CS tiếp nhận yêu cầu).</p><div class="scroll"><table id="ownTbl"></table></div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Khung giờ tiếp nhận hay trễ</h2>
+      <p class="ps">Tỷ lệ trượt theo thứ và giờ ticket được mở (giờ VN). Ô trống: không có ticket. Rê chuột để xem số ticket.</p>
+      <div class="scroll"><table class="heat" id="heat"></table></div>
+      <div class="legend">Tỷ lệ trượt: <i style="background:#EAF1F8"></i>thấp <i style="background:#7FA3C6"></i> <i style="background:#1F4E79"></i>cao</div>
+    </div>
+
+    <div class="panel">
+      <h2 id="tkTitle">Danh sách ticket trượt</h2>
+      <div class="tkbar">
+        <select id="tkCause" aria-label="Lọc nguyên nhân"></select>
+        <select id="tkMonth" aria-label="Lọc tháng"></select>
+        <select id="tkProj" aria-label="Lọc dự án"></select>
+        <span style="flex:1"></span>
+        <button class="sm" id="copyBtn" type="button">⧉ Copy danh sách</button>
+        <button class="sm" id="xlsBtn" type="button">⬇ Xuất Excel</button>
+      </div>
+      <div class="scroll tall"><table id="tkTbl"></table></div>
+    </div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const IS_RES = location.pathname.endsWith('/sla-resolution');
+const K = IS_RES
+  ? { kind: 'res', code: 'CS02', title: 'SLA Hoàn tất', what: 'xử lý xong (Opening Date → Resolution Date)', target: 'Hoàn tất lúc', xls: 'SLA_Hoan_Tat' }
+  : { kind: 'frt', code: 'CS01', title: 'SLA Phản hồi đầu', what: 'phản hồi lần đầu (Opening On → First Responded On)', target: 'Phản hồi lúc', xls: 'SLA_Phan_Hoi_Dau' };
+document.title = 'Ticket dự án — ' + K.title;
+$('title').textContent = K.title + ': tổng quan và nguyên nhân trễ';
+$('crumb').textContent = 'Ticket dự án / ' + K.title;
+$('desc').innerHTML = `Tỷ lệ ticket được ${K.what} đúng SLA của các dự án qua nhiều tháng, phân tích vì sao trễ để cải thiện các tháng sau. Đúng / trượt tính <b>giống KPI ${K.code}</b>: cùng ngưỡng theo Priority, ABI theo bảng SLA Jira, ticket chưa có mốc tính là trượt. Điểm KPI từng thành viên xem ở <a href="/kpiteam/${IS_RES ? 'sla-hoan-tat' : 'sla-phan-hoi'}">KPI ${K.code}</a>.`;
+$(IS_RES ? 'swRes' : 'swFrt').classList.add('on');
+
+const nowMonth = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
+const addM = (k, n) => { const [y, m] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
+const mFmt = (k) => k.slice(5, 7) + '/' + k.slice(0, 4);
+const pct = (v) => (v == null ? '—' : v.toFixed(1).replace('.', ',') + '%');
+const hrs = (m) => (m == null ? '—' : (m / 60 >= 10 ? Math.round(m / 60) : Math.round(m / 6) / 10).toLocaleString('vi-VN') + 'h');
+const who = (e) => String(e || '').split('@')[0] || '(trống)';
+
+const qp = new URLSearchParams(location.search);
+$('fTo').value = /^\d{4}-\d{2}$/.test(qp.get('to') || '') ? qp.get('to') : nowMonth();
+$('fFrom').value = /^\d{4}-\d{2}$/.test(qp.get('from') || '') ? qp.get('from') : addM($('fTo').value, -5);
+let PROJECTS = [], SEL = null, D = null, causeSel = '';
+const LS_KEY = 'slaOverviewProjects';
+try { SEL = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) {}
+
+function renderChips(){
+  $('projChips').innerHTML = '<span class="t">Dự án</span>' + PROJECTS.map((p) => `<label class="${SEL.includes(p.code) ? 'on' : ''}"><input type="checkbox" value="${esc(p.code)}" ${SEL.includes(p.code) ? 'checked' : ''} hidden>${esc(p.name)}</label>`).join('')
+    + ` <button class="linkbtn" type="button" id="allBtn">${SEL.length === PROJECTS.length ? 'bỏ chọn hết' : 'chọn hết'}</button>`;
+}
+$('projChips').addEventListener('change', (e) => {
+  const c = e.target.value; SEL = e.target.checked ? [...SEL, c] : SEL.filter((x) => x !== c);
+  localStorage.setItem(LS_KEY, JSON.stringify(SEL)); renderChips();
+});
+$('projChips').addEventListener('click', (e) => {
+  if (e.target.id !== 'allBtn') return;
+  SEL = SEL.length === PROJECTS.length ? [] : PROJECTS.map((p) => p.code); localStorage.setItem(LS_KEY, JSON.stringify(SEL)); renderChips();
+});
+
+async function load(refresh){
+  if (SEL && !SEL.length) { $('msgs').innerHTML = '<div class="msg err">Chưa chọn dự án nào.</div>'; return; }
+  if ($('fFrom').value > $('fTo').value) { $('msgs').innerHTML = '<div class="msg err">"Từ tháng" phải trước "Đến tháng".</div>'; return; }
+  $('loadBtn').disabled = $('refreshBtn').disabled = true; $('loading').hidden = false; $('msgs').innerHTML = '';
+  try {
+    const q = new URLSearchParams({ kind: K.kind, from: $('fFrom').value, to: $('fTo').value });
+    if (SEL) q.set('projects', JSON.stringify(SEL)); if (refresh) q.set('refresh', '1');
+    const res = await fetch('/api/sla/analysis?' + q, { credentials: 'same-origin' });
+    if (res.status === 401) { location.href = '/?next=' + encodeURIComponent(location.pathname); return; }
+    const d = await res.json(); if (!res.ok) throw new Error(d.error || 'Lỗi ' + res.status);
+    D = d; PROJECTS = d.allProjects; if (!SEL) SEL = PROJECTS.map((p) => p.code); SEL = SEL.filter((c) => PROJECTS.some((p) => p.code === c)); renderChips();
+    history.replaceState(null, '', `?from=${d.months[0]}&to=${d.months[d.months.length - 1]}`);
+    $('msgs').innerHTML = [...(d.warnings || []).map((w) => `<div class="msg err">${esc(w)}</div>`), d.notes && d.notes.length ? `<div class="msg info">${d.notes.map(esc).join('<br>')}</div>` : ''].join('');
+    $('stamp').textContent = `${d.meta.evaluated} ticket · cập nhật ${new Date(d.meta.generatedAt).toLocaleTimeString('vi-VN')}`;
+    causeSel = ''; render();
+  } catch (e) { console.error(e); $('msgs').innerHTML = `<div class="msg err">Không tải được: ${esc(e.message)}</div>`; }
+  $('loadBtn').disabled = $('refreshBtn').disabled = false; $('loading').hidden = true;
+}
+$('loadBtn').addEventListener('click', () => load(false));
+$('refreshBtn').addEventListener('click', () => load(true));
+
+/* ---------- vẽ ---------- */
+const tip = $('tip');
+document.addEventListener('mousemove', (e) => {
+  const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return; }
+  tip.innerHTML = t.dataset.tip; tip.style.display = 'block';
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+});
+const shade = (x) => { // x: 0..1 → nền xanh nhạt → đậm, chữ trắng khi nền đậm
+  if (x == null) return '';
+  const a = 0.08 + 0.92 * Math.min(1, Math.max(0, x));
+  return `background:rgba(31,78,121,${a.toFixed(2)});color:${a > 0.55 ? '#fff' : 'var(--ink)'};`;
+};
+const projName = (c) => (PROJECTS.find((p) => p.code === c) || {}).name || c;
+const CAUSE = () => Object.fromEntries(D.causes.map((c) => [c.key, c]));
+
+function render(){
+  const d = D, S = d.summary, M = d.byMonth;
+  $('result').hidden = false;
+  // KPI
+  const withData = M.filter((m) => m.total);
+  const last = withData[withData.length - 1], prev = withData[withData.length - 2];
+  const delta = last && prev && last.rate != null && prev.rate != null ? last.rate - prev.rate : null;
+  const top = d.causes.filter((c) => c.count).sort((a, b) => b.count - a.count)[0];
+  $('kpis').innerHTML = `
+    <div class="kpi"><div class="l">Đúng SLA cả kỳ</div><div class="v">${pct(S.rate)}</div><div class="d">${S.pass} / ${S.total} ticket, ${mFmt(d.months[0])} – ${mFmt(d.months[d.months.length - 1])}</div></div>
+    <div class="kpi"><div class="l">Tháng gần nhất${last ? ' (' + mFmt(last.key) + ')' : ''}</div><div class="v">${last ? pct(last.rate) : '—'}</div><div class="d">${delta == null ? 'Chưa có tháng trước để so' : `<span class="${delta >= 0 ? 'up' : 'down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta).toFixed(1).replace('.', ',')} điểm</span> so với ${mFmt(prev.key)}`}</div></div>
+    <div class="kpi" style="border-top-color:var(--danger)"><div class="l">Ticket trượt</div><div class="v">${S.fail}</div><div class="d">${S.total ? Math.round(S.fail / S.total * 100) : 0}% tổng ticket</div></div>
+    <div class="kpi" style="border-top-color:var(--amber)"><div class="l">Thiếu mốc (thiếu log)</div><div class="v">${S.missing}</div><div class="d">${IS_RES ? 'Chưa có Resolution Date' : 'Chưa có First Responded On'}: cập nhật đủ là gỡ được</div></div>
+    <div class="kpi" style="border-top-color:#6C5B9E"><div class="l">Nguyên nhân lớn nhất</div><div class="v sm">${top ? esc(top.label) : 'Không có ticket trượt'}</div><div class="d">${top ? `${top.count} ticket, ${Math.round(top.count / S.fail * 100)}% số trượt` : ''}</div></div>`;
+  // Xu hướng
+  const ref = S.rate;
+  $('trend').innerHTML = M.map((m) => `<div class="col" data-tip="<b>${mFmt(m.key)}</b><br>Đúng SLA: ${m.pass} · Trượt: ${m.fail}${m.missing ? ' (thiếu mốc ' + m.missing + ')' : ''}<br>Tổng: ${m.total} ticket">
+      <div class="val">${m.rate == null ? '' : pct(m.rate)}</div>${m.rate == null ? '' : `<div class="bar" style="height:${Math.max(1, m.rate) * 0.82}%"></div>`}</div>`).join('')
+    + (ref != null ? `<div class="ref" style="bottom:${ref * 0.82 * 1.72 / 1.9}%"><span>TB kỳ ${pct(ref)}</span></div>` : '');
+  $('tlabels').innerHTML = M.map((m) => `<div>${mFmt(m.key)}<br><span class="${m.fail ? 'bad' : ''}">${m.total ? m.fail + ' trượt' : 'không có ticket'}</span></div>`).join('');
+  // Nguyên nhân
+  const causes = d.causes.slice().sort((a, b) => b.count - a.count);
+  const maxCell = Math.max(1, ...causes.flatMap((c) => d.months.map((k) => c.byMonth[k])));
+  $('causeTbl').innerHTML = `<thead><tr><th>Nguyên nhân</th><th>Tỷ trọng số trượt</th>${d.months.map((k) => `<th class="c">${k.slice(5, 7)}/${k.slice(2, 4)}</th>`).join('')}<th>Cách cải thiện</th></tr></thead><tbody>`
+    + causes.filter((c) => c.count).map((c) => `<tr class="${c.count ? 'pick' : ''} ${causeSel === c.key ? 'sel' : ''}" data-cause="${c.count ? c.key : ''}">
+        <td class="lbl"><b>${esc(c.label)}</b><span>${esc(c.hint)}</span></td>
+        <td><div class="share"><div class="bg"><div class="fg" style="width:${S.fail ? c.count / S.fail * 100 : 0}%"></div></div><em>${c.count}</em></div></td>
+        ${d.months.map((k) => `<td class="h" style="${c.byMonth[k] ? shade(c.byMonth[k] / maxCell) : ''}">${c.byMonth[k] || ''}</td>`).join('')}
+        <td class="fix">${esc(c.fix)}</td></tr>`).join('')
+    + (causes.some((c) => !c.count) ? `<tr><td colspan="${d.months.length + 3}" class="muted" style="font-size:12px">Không phát sinh: ${causes.filter((c) => !c.count).map((c) => esc(c.label)).join(' · ')}</td></tr>` : '') + '</tbody>';
+  // Bảng nhóm
+  const grpRows = (list, label, opts = {}) => {
+    const avg = S.rate;
+    return `<thead><tr><th>${label}</th>${opts.failOnly ? '' : '<th class="n">Ticket</th>'}<th class="n">Trượt</th>${opts.failOnly ? '<th class="n">% số trượt</th>' : '<th class="n">% đúng</th>'}</tr></thead><tbody>`
+      + list.map((g) => `<tr><td>${esc(opts.fmt ? opts.fmt(g.key) : g.key)}</td>${opts.failOnly ? '' : `<td class="n">${g.total}</td>`}<td class="n ${g.fail ? 'bad' : ''}">${g.fail}</td>`
+        + (opts.failOnly ? `<td class="n">${S.fail ? Math.round(g.fail / S.fail * 100) : 0}%</td>` : `<td class="n ${g.rate != null && avg != null && g.rate < avg - 0.05 ? 'bad' : ''}">${pct(g.rate)}</td>`) + '</tr>').join('')
+      + (list.length ? '' : `<tr><td colspan="4" class="muted">Không có dữ liệu.</td></tr>`) + '</tbody>';
+  };
+  $('prioTbl').innerHTML = grpRows(d.byPriority, 'Priority');
+  $('rtTbl').innerHTML = grpRows(d.byRequestType, 'Loại yêu cầu');
+  $('asgTbl').innerHTML = grpRows(d.byAssignee.filter((g) => g.fail), 'Người xử lý', { failOnly: true, fmt: (k) => k === '(chưa giao)' ? 'Chưa giao ai' : who(k) });
+  $('ownTbl').innerHTML = grpRows(d.byOwner, 'Người tạo', { fmt: who });
+  // Dự án × tháng
+  $('projTbl').innerHTML = `<thead><tr><th>Dự án</th>${d.months.map((k) => `<th class="n">${mFmt(k)}</th>`).join('')}<th class="n">Cả kỳ</th></tr></thead><tbody>`
+    + d.byProject.map((p) => `<tr><td>${esc(projName(p.key))}</td>${d.months.map((k) => { const x = p.byMonth[k]; if (!x) return '<td class="n muted">—</td>'; const r = x.pass / x.total * 100; return `<td class="n ${r < S.rate - 0.05 ? 'bad' : ''}" data-tip="${esc(projName(p.key))} · ${mFmt(k)}<br>Đúng ${x.pass} · Trượt ${x.fail}">${pct(r)} <span class="muted" style="font-weight:400">(${x.fail}/${x.total})</span></td>`; }).join('')}<td class="n" style="font-weight:700">${pct(p.rate)}</td></tr>`).join('')
+    + `<tr><td><b>Tất cả</b></td>${M.map((m) => `<td class="n"><b>${pct(m.rate)}</b></td>`).join('')}<td class="n"><b>${pct(S.rate)}</b></td></tr></tbody>`;
+  renderHeat(); renderAdvice(); fillTkFilters(); renderTickets();
+}
+
+function renderHeat(){
+  const H = D.heat; const hours = []; for (let h = 7; h <= 19; h++) hours.push(h);
+  const days = [1, 2, 3, 4, 5, 6, 0];
+  const cell = (wd, hs) => { let total = 0, fail = 0; hs.forEach((h) => { const x = H[`${wd}-${h}`]; if (x) { total += x.total; fail += x.fail; } }); return { total, fail }; };
+  const cols = [{ l: '<7h', hs: [0, 1, 2, 3, 4, 5, 6] }, ...hours.map((h) => ({ l: h + 'h', hs: [h] })), { l: '>19h', hs: [20, 21, 22, 23] }];
+  $('heat').innerHTML = `<thead><tr><th></th>${cols.map((c) => `<th>${c.l}</th>`).join('')}<th>Cả ngày</th></tr></thead><tbody>`
+    + days.map((wd) => {
+      const all = cell(wd, [...Array(24).keys()]);
+      return `<tr><th>${D.weekdays[wd]}</th>${cols.map((c) => { const x = cell(wd, c.hs); if (!x.total) return '<td class="cell"></td>'; const r = x.fail / x.total;
+        return `<td class="cell" style="${shade(r)}" data-tip="${D.weekdays[wd]} ${c.l}<br>Trượt ${x.fail} / ${x.total} ticket (${Math.round(r * 100)}%)">${x.fail || ''}</td>`; }).join('')}
+        <td class="cell" style="${all.total ? shade(all.fail / all.total) : ''}" data-tip="${D.weekdays[wd]}: trượt ${all.fail} / ${all.total}">${all.total ? Math.round(all.fail / all.total * 100) + '%' : ''}</td></tr>`;
+    }).join('') + '</tbody>';
+}
+
+/* Gợi ý cải thiện: lấy từ nguyên nhân lớn nhất, dự án / loại yêu cầu / khung giờ trượt nhiều, xu hướng tháng gần nhất. */
+function renderAdvice(){
+  const d = D, S = d.summary, out = [];
+  if (!S.fail) { $('advice').innerHTML = '<li>Không có ticket trượt SLA trong kỳ. Giữ cách làm hiện tại.</li>'; return; }
+  const M = d.byMonth.filter((m) => m.total), last = M[M.length - 1], prev = M[M.length - 2];
+  if (last && prev && last.rate != null && prev.rate != null) out.push(last.rate < prev.rate
+    ? `Tháng ${mFmt(last.key)} giảm còn <b>${pct(last.rate)}</b> (tháng trước ${pct(prev.rate)}): xem cột ${mFmt(last.key).slice(0, 5)} ở bảng "Vì sao trễ" để biết nguyên nhân tăng.`
+    : `Tháng ${mFmt(last.key)} đạt <b>${pct(last.rate)}</b>, ${last.rate > prev.rate ? 'tăng' : 'bằng'} so với tháng trước (${pct(prev.rate)}).`);
+  d.causes.filter((c) => c.count).sort((a, b) => b.count - a.count).slice(0, 3).forEach((c) => {
+    out.push(`<b>${esc(c.label)}</b>: ${c.count} ticket (${Math.round(c.count / S.fail * 100)}% số trượt). ${esc(c.fix)}`);
+  });
+  if (S.missing) out.push(`Có <b>${S.missing}</b> ticket trượt chỉ vì thiếu mốc trên ERP. Rà và cập nhật trước ngày chốt KPI mỗi tháng sẽ tăng ngay tỷ lệ đúng.`);
+  const worst = (list, min) => list.filter((g) => g.total >= min && g.rate != null && g.rate < S.rate - 5).sort((a, b) => a.rate - b.rate)[0];
+  const wp = worst(d.byProject, 5); if (wp) out.push(`Dự án <b>${esc(projName(wp.key))}</b> thấp nhất: ${pct(wp.rate)} (${wp.fail}/${wp.total} trượt). Ưu tiên rà quy trình và người phụ trách dự án này.`);
+  const wr = worst(d.byRequestType, 5); if (wr) out.push(`Loại yêu cầu <b>${esc(wr.key)}</b> chỉ đúng ${pct(wr.rate)} (${wr.fail}/${wr.total}). Cân nhắc quy trình riêng (hạn riêng, tách Crs hoặc chuyển dev sớm).`);
+  const wpr = worst(d.byPriority, 3); if (wpr) out.push(`Priority <b>${esc(wpr.key)}</b> đúng ${pct(wpr.rate)}: kiểm tra lại cách gán Priority khi tạo ticket và ngưỡng SLA của mức này.`);
+  // khung giờ: thứ + buổi
+  const slots = {}; Object.entries(d.heat).forEach(([k, x]) => { const [wd, h] = k.split('-').map(Number); const part = h < 12 ? 'sáng' : h < 17 ? 'chiều' : 'tối / ngoài giờ'; const key = `${d.weekdays[wd]} ${part}`; slots[key] = slots[key] || { total: 0, fail: 0 }; slots[key].total += x.total; slots[key].fail += x.fail; });
+  const ws = Object.entries(slots).filter(([, x]) => x.total >= 8).map(([k, x]) => ({ k, ...x, r: x.fail / x.total })).sort((a, b) => b.r - a.r)[0];
+  if (ws && ws.r * 100 > (100 - S.rate) + 10) out.push(`Ticket mở vào <b>${ws.k}</b> trượt ${Math.round(ws.r * 100)}% (${ws.fail}/${ws.total}), cao hơn mức chung ${Math.round(100 - S.rate)}%. Bố trí người trực / nhận ticket khung giờ này.`);
+  const ua = d.byAssignee.find((g) => g.key === '(chưa giao)'); if (ua && ua.fail >= 3) out.push(`<b>${ua.fail}</b> ticket trượt chưa giao cho ai trên ERP: giao người xử lý ngay khi tiếp nhận để có người chịu trách nhiệm.`);
+  $('advice').innerHTML = out.map((x) => `<li>${x}</li>`).join('');
+}
+
+/* ---------- danh sách ticket trượt ---------- */
+function fillTkFilters(){
+  const C = CAUSE();
+  $('tkCause').innerHTML = '<option value="">Mọi nguyên nhân</option>' + D.causes.filter((c) => c.count).map((c) => `<option value="${c.key}">${esc(c.label)} (${c.count})</option>`).join('');
+  $('tkMonth').innerHTML = '<option value="">Mọi tháng</option>' + D.months.map((k) => `<option value="${k}">${mFmt(k)}</option>`).join('');
+  $('tkProj').innerHTML = '<option value="">Mọi dự án</option>' + D.byProject.filter((p) => p.fail).map((p) => `<option value="${esc(p.key)}">${esc(projName(p.key))} (${p.fail})</option>`).join('');
+  $('tkCause').value = causeSel;
+}
+function tkList(){
+  const c = $('tkCause').value, m = $('tkMonth').value, p = $('tkProj').value;
+  return D.tickets.filter((t) => (!c || t.cause === c) && (!m || t.month === m) && (!p || t.project === p));
+}
+function renderTickets(){
+  const C = CAUSE(), list = tkList(), url = D.ticketUrl;
+  $('tkTitle').textContent = `Danh sách ticket trượt (${list.length})`;
+  $('tkTbl').innerHTML = `<thead><tr><th>Ticket</th><th>Dự án</th><th>Priority</th><th>Loại yêu cầu</th><th>Mở lúc</th><th>${K.target}</th><th class="n">Thời gian / ngưỡng</th><th>Nguyên nhân</th><th>Người xử lý</th></tr></thead><tbody>`
+    + list.map((t) => `<tr><td class="mono">${url ? `<a class="tk" href="${esc(url + encodeURIComponent(t.name))}" target="_blank" rel="noopener">${esc(t.name)}</a>` : esc(t.name)}<div class="muted" style="font-family:'IBM Plex Sans';font-size:11.5px;white-space:normal;max-width:260px">${esc(t.subject)}</div></td>
+      <td>${esc(projName(t.project))}</td><td>${esc(t.priority)}</td><td style="font-size:12px">${esc(t.requestType)}</td>
+      <td class="mono">${esc(String(t.opening).slice(0, 16))}</td><td class="mono">${t.target ? esc(String(t.target).slice(0, 16)) : `<span class="bad">chưa có</span><div class="muted" style="font-family:'IBM Plex Sans';font-size:11px">${esc(t.status)}</div>`}</td>
+      <td class="n">${t.minutes == null ? '—' : `<span class="bad">${hrs(t.minutes)}</span>`} / ${hrs(t.threshold)}</td>
+      <td><span class="pill">${esc((C[t.cause] || {}).label || t.cause)}</span></td><td>${esc(t.assign ? t.assign.split(', ').map(who).join(', ') : '—')}</td></tr>`).join('')
+    + (list.length ? '' : '<tr><td colspan="9" class="muted" style="text-align:center;padding:20px">Không có ticket trượt khớp bộ lọc.</td></tr>') + '</tbody>';
+  document.querySelectorAll('#causeTbl tr[data-cause]').forEach((tr) => tr.classList.toggle('sel', tr.dataset.cause && tr.dataset.cause === $('tkCause').value));
+}
+['tkCause', 'tkMonth', 'tkProj'].forEach((id) => $(id).addEventListener('change', () => { causeSel = $('tkCause').value; renderTickets(); }));
+$('causeTbl').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-cause]'); if (!tr || !tr.dataset.cause) return;
+  causeSel = causeSel === tr.dataset.cause ? '' : tr.dataset.cause; $('tkCause').value = causeSel; renderTickets();
+  $('tkTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('copyBtn').addEventListener('click', async () => {
+  const C = CAUSE(), list = tkList(); if (!list.length) return;
+  const text = list.map((t) => `Ticket: ${t.name} — Project: ${t.project} — ${(C[t.cause] || {}).label || ''}`).join('\n');
+  try { await navigator.clipboard.writeText(text); $('copyBtn').textContent = `✓ Đã copy ${list.length} ticket`; } catch (e) { $('copyBtn').textContent = 'Không copy được'; }
+  setTimeout(() => { $('copyBtn').textContent = '⧉ Copy danh sách'; }, 2500);
+});
+$('xlsBtn').addEventListener('click', () => {
+  if (!D) return; const C = CAUSE();
+  const aoa = [['Ticket', 'Tiêu đề', 'Dự án', 'Priority', 'Loại yêu cầu', 'Status', 'Mở lúc', 'Tạo trên ERP', K.target, 'Thời gian (giờ)', 'Ngưỡng (giờ)', 'Nguyên nhân', 'Người xử lý', 'Người tạo']];
+  tkList().forEach((t) => aoa.push([t.name, t.subject, t.project, t.priority, t.requestType, t.status, t.opening, t.created, t.target || '', t.minutes == null ? '' : Math.round(t.minutes / 6) / 10, Math.round(t.threshold / 6) / 10, (C[t.cause] || {}).label || t.cause, t.assign, t.owner]));
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [12, 40, 20, 12, 26, 10, 17, 17, 17, 10, 10, 34, 24, 24].map((w) => ({ wch: w }));
+  const s = [['Nguyên nhân', 'Số ticket trượt', ...D.months.map(mFmt), 'Cách cải thiện']];
+  D.causes.forEach((c) => s.push([c.label, c.count, ...D.months.map((k) => c.byMonth[k]), c.fix]));
+  const ws2 = XLSX.utils.aoa_to_sheet(s); ws2['!cols'] = [{ wch: 44 }, { wch: 14 }, ...D.months.map(() => ({ wch: 9 })), { wch: 80 }];
+  const m = [['Tháng', 'Tổng ticket', 'Đúng SLA', 'Trượt', '% đúng', 'Thiếu mốc']]; D.byMonth.forEach((x) => m.push([mFmt(x.key), x.total, x.pass, x.fail, x.rate, x.missing]));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(m), 'Theo thang'); XLSX.utils.book_append_sheet(wb, ws2, 'Nguyen nhan'); XLSX.utils.book_append_sheet(wb, ws, 'Ticket truot');
+  XLSX.writeFile(wb, `${K.xls}_${D.months[0]}_${D.months[D.months.length - 1]}.xlsx`);
+});
+
+load(false);
+</script>
+</body>
+</html>
