@@ -61,13 +61,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;borde
 
 <div class="card">
 <h2>2. Lấy SQL definition hiện tại</h2>
-<p class="muted">Chạy query trên SQL Server. Kết quả trả về <b>1 dòng / 1 ô duy nhất</b> chứa toàn bộ definition của các PROC, copy nguyên ô đó và paste vào ô bên dưới. Query đã tự mã hoá xuống dòng thành <code>~~SQLNL~~</code> để SSMS không xoá mất khi copy từ Results Grid, tool sẽ tự giải mã lại.</p>
+<p class="muted">Chạy query trên SQL Server. Kết quả trả về <b>mỗi PROC 1 dòng</b>: bấm vào ô góc trên bên trái của lưới kết quả (hoặc click 1 ô rồi Ctrl+A), Ctrl+C, rồi paste vào ô bên dưới. PROC nào quá dài bị SSMS cắt (giới hạn 65.535 ký tự / ô) tool sẽ báo tên; với PROC đó, chuột phải PROC trong SSMS → Script Procedure as → CREATE To → New Query, copy toàn bộ và paste thêm vào cuối ô. Query đã tự mã hoá xuống dòng thành <code>~~SQLNL~~</code> để SSMS không xoá mất khi copy từ Results Grid, tool sẽ tự giải mã lại.</p>
 <textarea id="lookup" readonly style="font-family:Consolas,'Courier New',monospace;font-size:13px;line-height:1.45;white-space:pre;tab-size:4" placeholder="Query lấy definition PROC sẽ xuất hiện ở đây...">Hãy nhập danh sách PROC trước.</textarea>
 <div class="row">
 <button id="copyLookupBtn" type="button" class="secondary" disabled>Copy Query</button>
 <button id="downloadLookupBtn" type="button" class="secondary" disabled>Download Lookup SQL</button>
 </div>
-<textarea id="definitions" placeholder="Paste nguyên ô AllProcDefinitions từ SQL Server vào đây..."></textarea>
+<textarea id="definitions" placeholder="Paste các dòng ProcDefinition từ SQL Server vào đây..."></textarea>
 <div class="row" style="margin-top:10px">
 <button id="backupBtn" type="button" disabled>Generate Backup PROC</button>
 </div>
@@ -328,28 +328,19 @@ function render(){
   var names=state.procs.map(function(p){ return "'"+p.name.replace(/'/g,"''")+"'"; }).join(",\n    ");
 
   $("lookup").value =
-    "/* Lấy toàn bộ definition PROC vào 1 ô duy nhất */\r\n" +
-    "/* Dùng FOR XML PATH thay STRING_AGG để tương thích SQL Server 2008/2012/2014/2016 (STRING_AGG chỉ có từ 2017 trở lên) */\r\n" +
-    "/* Mã hoá xuống dòng thành chuỗi ~~SQLNL~~ trước khi xuất ra Results Grid — vì SSMS khi copy 1 ô */\r\n" +
-    "/* text dài từ Results Grid sẽ TỰ Ý xoá/đổi CR-LF gốc thành dấu cách, làm mất định dạng definition. */\r\n" +
-    "/* Chuỗi ~~SQLNL~~ là ký tự thường, không bị SSMS đụng vào khi copy — tool sẽ tự giải mã lại thành xuống dòng thật. */\r\n" +
-    "/* Mã hoá TOÀN BỘ chuỗi kết quả (cả phần khung GO/comment header do query này */\r\n" +
-    "/* tự thêm vào, không chỉ riêng definition) — để không sót chỗ nào bị SSMS xoá */\r\n" +
-    "/* mất xuống dòng khi copy từ Results Grid. */\r\n" +
-    "SELECT (\r\n" +
-    "  SELECT REPLACE(REPLACE(REPLACE(\r\n" +
-    "      CHAR(13)+CHAR(10)+CHAR(13)+CHAR(10) +\r\n" +
+    "/* Lấy definition hiện tại: MỖI PROC 1 DÒNG (tránh giới hạn 65.535 ký tự / 1 ô của SSMS khi gộp chung 1 ô). */\r\n" +
+    "/* Xuống dòng được mã hoá thành ~~SQLNL~~ để SSMS không làm mất khi copy; tool tự giải mã lại. */\r\n" +
+    "/* Mỗi dòng kết thúc bằng dấu END: nếu SSMS cắt bớt (PROC quá dài), tool sẽ báo, không tạo backup thiếu. */\r\n" +
+    "SELECT ProcDefinition = REPLACE(REPLACE(REPLACE(\r\n" +
     "      N'/* ===== ' + s.name + N'.' + p.name + N' ===== */' + CHAR(13)+CHAR(10) +\r\n" +
-    "      m.definition + CHAR(13)+CHAR(10) + N'GO'\r\n" +
-    "    , CHAR(13)+CHAR(10), N'~~SQLNL~~'),\r\n" +
-    "      CHAR(13), N'~~SQLNL~~'),\r\n" +
-    "      CHAR(10), N'~~SQLNL~~')\r\n" +
-    "  FROM sys.procedures p\r\n" +
-    "  JOIN sys.schemas s ON p.schema_id=s.schema_id\r\n" +
-    "  JOIN sys.sql_modules m ON p.object_id=m.object_id\r\n" +
-    "  WHERE p.name IN (\r\n    " + names + "\r\n  )\r\n" +
-    "  FOR XML PATH(''), TYPE\r\n" +
-    ").value('.', 'nvarchar(max)') AS AllProcDefinitions;";
+    "      m.definition + CHAR(13)+CHAR(10) + N'GO' + CHAR(13)+CHAR(10) +\r\n" +
+    "      N'/* ===== END ' + s.name + N'.' + p.name + N' ===== */'\r\n" +
+    "    , CHAR(13)+CHAR(10), N'~~SQLNL~~'), CHAR(13), N'~~SQLNL~~'), CHAR(10), N'~~SQLNL~~')\r\n" +
+    "FROM sys.procedures p\r\n" +
+    "JOIN sys.schemas s ON p.schema_id=s.schema_id\r\n" +
+    "JOIN sys.sql_modules m ON p.object_id=m.object_id\r\n" +
+    "WHERE p.name IN (\r\n    " + names + "\r\n)\r\n" +
+    "ORDER BY p.name;";
 
   $("copyLookupBtn").disabled=false;
   $("downloadLookupBtn").disabled=false;
@@ -429,7 +420,14 @@ $("backupBtn").addEventListener("click",function(){
     hoặc dán tay từ nguồn khác), coi như không có gì để giải mã, vẫn chạy
     tiếp bình thường và dùng cơ chế "tự format nếu bị dồn dòng" bên dưới
     như cơ chế dự phòng. */
- var decodedCount=(input.match(/~~SQLNL~~/g)||[]).length;
+ /* Mỗi dòng có ~~SQLNL~~ = 1 dòng kết quả của query (1 PROC, hoặc cả cụm nếu là query cũ gộp 1 ô).
+    Dòng không có token = script dán tay (Script Procedure as CREATE). Tách riêng trước khi giải mã
+    để 1 dòng bị cắt không "nuốt" script dán thêm phía sau. */
+ var encRows=[], plainLines=[];
+ input.replace(/\r\n/g,"\n").replace(/\r/g,"\n").split("\n").forEach(function(line){
+   if(line.indexOf("~~SQLNL~~")>=0) encRows.push(line.replace(/~~SQLNL~~/g,"\n")); else plainLines.push(line);
+ });
+ var decodedCount=encRows.length;
  input=input.replace(/~~SQLNL~~/g,"\n").trim();
 
  /* SSMS copy có thể đưa về CR/LF hoặc chỉ LF; chuẩn hóa trước khi detect. */
@@ -450,9 +448,41 @@ $("backupBtn").addEventListener("click",function(){
   */
  var newProcs=[];
  var existingProcs=[];
+ var truncated=[];
+
+ /* Tách nội dung paste theo dấu "/* ===== schema.Ten ===== *\/" ... "/* ===== END schema.Ten ===== *\/".
+    PROC có header mà không có END = bị SSMS cắt (vượt 65.535 ký tự / ô) → KHÔNG được coi là NEW.
+    Phần nằm ngoài các khối có dấu (vd script tự Script Procedure as CREATE dán thêm) được tìm như cũ. */
+ var hdrRe=/\/\* ===== (END )?([^\s*]+?) ===== \*\//gi, segs={}, rawParts=[], hasEndMarks=false, legacyCut=false;
+ function scan(text, isRow){
+   var hm, marks=[], pos=0; hdrRe.lastIndex=0;
+   while((hm=hdrRe.exec(text))) marks.push({end:!!hm[1], key:hm[2].toLowerCase().replace(/[\[\]]/g,""), at:hm.index, after:hm.index+hm[0].length});
+   var anyEnd=marks.some(function(m){ return m.end; });
+   if(anyEnd) hasEndMarks=true;
+   /* Query cũ (gộp 1 ô, không có dấu END): ô kết thúc bằng GO = đủ; không có GO ở cuối = bị SSMS cắt */
+   var legacyOk=!anyEnd && /(^|\n)\s*GO\s*$/.test(text.trim());
+   if(isRow && marks.length && !anyEnd && !legacyOk) legacyCut=true;
+   for(var mi=0;mi<marks.length;mi++){
+     var mk=marks[mi]; if(mk.end) continue;
+     var nx=marks[mi+1], hasEnd=!!(nx && nx.end && nx.key===mk.key), closed=hasEnd || legacyOk;
+     rawParts.push(text.slice(pos, mk.at));
+     var stop=nx ? nx.at : text.length;
+     var prev=segs[mk.key];
+     if(!prev || !prev.closed) segs[mk.key]={ text:text.slice(mk.after, stop).replace(/\n\s*GO\s*$/i,"").trim(), closed:closed };
+     pos=(hasEnd ? nx.after : stop);
+   }
+   rawParts.push(text.slice(pos));
+ }
+ encRows.forEach(function(r){ scan(r.replace(/\r/g,""), true); });
+ if(!encRows.length) scan(input, false);
+ else rawParts.push(plainLines.join("\n"));
+ var rawText=rawParts.join("\n");
+ if(hasEndMarks) legacyCut=false; // có dấu END = query mới: dòng thiếu END được báo riêng theo từng PROC
 
  state.procs.forEach(function(p){
    var escaped=p.name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+   var seg=segs[(p.schema+"."+p.name).toLowerCase()];
+   var src = (seg && seg.closed) ? seg.text : rawText;
 
    /*
     * Detect declaration by PROC NAME.
@@ -470,24 +500,26 @@ $("backupBtn").addEventListener("click",function(){
      "im"
    );
 
-   var match=decl.exec(input);
+   var match=decl.exec(src);
 
-   /* Fallback: find PROC name after any CREATE/ALTER PROCEDURE text. */
+   /* Fallback: tên PROC nằm NGAY sau CREATE/ALTER PROC, chỉ cho phép khoảng trắng / comment xen giữa.
+      (Bản cũ cho phép 300 ký tự bất kỳ → từng bắt nhầm tên PROC khác nằm trong comment, vd
+      "CREATE PROC [dbo].[X] ---- exec [dbo].[X_Det]" bị coi là definition của X_Det.) */
    if(!match){
      var fallback=new RegExp(
-       "\\b(?:CREATE\\s+OR\\s+ALTER|CREATE|ALTER)\\s+(?:PROC|PROCEDURE)[\\s\\S]{0,300}?\\b"+
-       escaped+"\\b","im"
+       "\\b(?:CREATE\\s+OR\\s+ALTER|CREATE|ALTER)\\s+(?:PROC|PROCEDURE)(?:\\s|--[^\\n]*\\n|/\\*[\\s\\S]*?\\*/)+"+
+       "(?:(?:\\[[^\\]]+\\]|[A-Za-z0-9_$#]+)\\s*\\.\\s*)?\\[?"+escaped+"\\]?(?=\\s|\\(|;|$)","im"
      );
-     match=fallback.exec(input);
+     match=fallback.exec(src);
    }
 
    if(!match){
-     newProcs.push(p);
+     if((seg && !seg.closed) || legacyCut) truncated.push(p); else newProcs.push(p);
      return;
    }
 
    var start=match.index;
-   var after=input.slice(start);
+   var after=src.slice(start);
 
    /* End at GO, or at the next CREATE/ALTER PROC if GO is absent. */
    var go=after.search(/^\s*GO\s*$/im);
@@ -500,7 +532,7 @@ $("backupBtn").addEventListener("click",function(){
    var block=(end>=0 ? after.slice(0,end) : after).trim();
 
    if(!block){
-     newProcs.push(p);
+     if((seg && !seg.closed) || legacyCut) truncated.push(p); else newProcs.push(p);
      return;
    }
 
@@ -540,6 +572,9 @@ $("backupBtn").addEventListener("click",function(){
      return p.schema+"."+backupName;
    });
 
+   /* Chốt an toàn: câu CREATE đầu khối phải đúng tên backup, nếu không (nhận nhầm khối) thì không xuất */
+   var hdrOk=new RegExp("^\\s*CREATE PROCEDURE(?:\\s|--[^\\n]*\\n|/\\*[\\s\\S]*?\\*/)+"+(p.schema+"."+backupName).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?=\\s|\\(|;|$)","i").test(block);
+   if(!hdrOk){ truncated.push(p); return; }
    existingProcs.push(p);
    out.push(
      "IF OBJECT_ID(N'"+p.schema+"."+backupName+"',N'P') IS NOT NULL\n"+
@@ -560,7 +595,13 @@ $("backupBtn").addEventListener("click",function(){
  renderProcTable(existingProcs, newProcs);
 
  state.backupReady=true;
- if(existingProcs.length && newProcs.length){
+ if(truncated.length || legacyCut){
+   state.backupReady=false;
+   $("backupStatus").className="status bad";
+   $("backupStatus").innerHTML="⛔ <b>Nội dung paste bị cắt, KHÔNG tạo backup.</b> "+
+     (legacyCut ? "Đây là kết quả của query cũ (gộp 1 ô) và bị SSMS cắt ở 65.535 ký tự. Copy lại Query mới ở trên (mỗi PROC 1 dòng), chạy lại và paste tất cả các dòng. " : "")+
+     (truncated.length ? "PROC bị cắt / thiếu: <b>"+truncated.map(function(p){ return esc(p.schema+"."+p.name); }).join(", ")+"</b>. Với các PROC này: chuột phải PROC trong SSMS → Script Procedure as → CREATE To → New Query, copy toàn bộ và paste thêm vào cuối ô rồi bấm lại Generate." : "");
+ }else if(existingProcs.length && newProcs.length){
    $("backupStatus").className="status ok";
    $("backupStatus").textContent=
      "Đã backup "+existingProcs.length+" PROC đã tồn tại. "+
@@ -577,7 +618,7 @@ $("backupBtn").addEventListener("click",function(){
  }else{
    state.backupReady=false;
    $("backupStatus").className="status bad";
-   $("backupStatus").textContent="Không nhận diện được PROC nào trong nội dung đã paste. Kiểm tra lại query Lookup / paste đúng ô AllProcDefinitions.";
+   $("backupStatus").textContent="Không nhận diện được PROC nào trong nội dung đã paste. Kiểm tra lại query Lookup / paste đúng các dòng ProcDefinition.";
  }
 
 
@@ -591,7 +632,7 @@ $("backupBtn").addEventListener("click",function(){
     giống định dạng khi copy trực tiếp từ PROD/SSMS, tránh bị dính liền dòng
     khi paste vào SSMS hoặc Notepad. */
  state.backup=out.join("").replace(/\r\n/g,"\n").replace(/\n/g,"\r\n");
- $("backupPreview").style.display="block";
+ $("backupPreview").style.display=state.backupReady?"block":"none";
  $("backupPreview").textContent=state.backup;
  $("downloadBackupBtn").disabled=!state.backupReady;
  $("copyBackupBtn").disabled=!state.backupReady;
