@@ -4,7 +4,7 @@
 <script src="/beer-loader.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hotfix — Gộp SQL</title>
+<title>Hotfix — Backup PROC</title>
 <style>
 body{margin:0;background:#f3f6fa;font-family:Arial,Segoe UI,sans-serif;color:#172033}
 .wrap{max-width:1250px;margin:24px auto;padding:0 16px}
@@ -18,7 +18,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .secondary{background:#64748b}.success{background:#15803d}
 .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
 .file{padding:6px 0;font-size:13px}
-textarea{width:100%;min-height:260px;resize:vertical;border:1px solid #cbd5e1;border-radius:8px;padding:12px;box-sizing:border-box;font:12px Consolas,monospace}
+textarea{width:100%;min-height:220px;resize:vertical;border:1px solid #cbd5e1;border-radius:8px;padding:12px;box-sizing:border-box;font:12px Consolas,monospace}
 pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;white-space:pre-wrap;overflow:auto;font:12px Consolas,monospace}
 .status{padding:12px;border-radius:8px;font-size:13px;margin-top:10px}
 .info{background:#eff6ff;color:#1e40af}.ok{background:#f0fdf4;color:#166534}.bad{background:#fef2f2;color:#991b1b}
@@ -30,55 +30,39 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;borde
 .ops-topbar a:hover{opacity:1;text-decoration:underline;}
 .ops-topbar .crumb{font-size:12px;color:#94a3b8;font-family:monospace;}
 </style>
+</style>
 </head>
 <body>
 <div class="ops-topbar">
   <a href="/">← Quay về</a>
-  <span class="crumb">Hotfix / Gộp SQL</span>
+  <span class="crumb">Hotfix / Backup PROC</span>
 </div>
 <div class="wrap">
-<div class="header"><h1>SQL PROC Deploy & Backup Tool</h1><p>Upload → Gộp SQL → Detect PROC → Backup → Confirm → Deploy</p></div>
+<div class="header"><h1>Backup PROC trước khi deploy</h1><p>Danh sách PROC → Query lấy definition hiện tại → Paste kết quả → File Backup PROC</p></div>
+<p class="muted">SQL gộp và danh sách PROC đã có sẵn trong ZIP của <a href="/hotfix/gom-build">Gom build</a> (<code>_Merged_Deploy_All_….sql</code>, <code>_Danh_sach_PROC_….txt</code>). Trang này chỉ tạo bản backup các PROC đang chạy trên DB trước khi chạy file gộp.</p>
 
 <div class="steps">
- <span id="st1" class="step active">1. Upload</span>
- <span id="st2" class="step locked">2. Gộp SQL</span>
- <span id="st3" class="step locked">3. Detect PROC</span>
- <span id="st4" class="step locked">4. Backup</span>
- <span id="st5" class="step locked">5. Confirm</span>
- <span id="st6" class="step locked">6. Deploy</span>
+ <span id="st1" class="step active">1. Danh sách PROC</span>
+ <span id="st2" class="step locked">2. Lấy definition</span>
+ <span id="st3" class="step locked">3. Backup</span>
 </div>
 
 <div class="card">
-<h2>1. Chọn file SQL</h2>
-<p class="muted">Chọn nhiều file .sql cùng lúc. Sau khi chọn, bấm nút <b>Gộp SQL</b>.</p>
-<input id="sqlFiles" type="file" accept=".sql,.txt" multiple>
-<div id="fileCount" class="status info">Chưa chọn file.</div>
-<div id="fileList" style="margin-top:8px"></div>
-<div class="row" style="margin-top:12px">
-<button id="mergeBtn" type="button" disabled>Gộp SQL</button>
+<h2>1. Danh sách PROC cần backup</h2>
+<p class="muted">Dán tên PROC (mỗi dòng 1 tên, hoặc cách nhau dấu phẩy; có thể ghi <code>schema.Ten</code>), hoặc chọn file <code>_Danh_sach_PROC_….txt</code> / các file <code>.sql</code> (tool tự tìm CREATE / ALTER PROC).</p>
+<textarea id="procInput" style="min-height:160px" placeholder="AR10200_pgBatchFirst&#10;AR10200_pgBindingGrid&#10;..."></textarea>
+<div class="row" style="margin-top:10px">
+<input id="procFiles" type="file" accept=".txt,.sql" multiple style="width:auto;flex:1">
 <button id="clearBtn" type="button" class="secondary">Xóa</button>
 </div>
-</div>
-
-<div class="card">
-<h2>2. SQL đã gộp</h2><p class="muted">Xem trước nội dung tại đây. <b>Chỉ được Copy/Download sau khi Generate Backup PROC thành công (bước 4)</b> — để đảm bảo luôn backup trước khi thao tác với PROC production.</p>
-<textarea id="merged" readonly placeholder="Sau khi bấm Gộp SQL, nội dung sẽ hiện ở đây..."></textarea>
-<div class="row" style="margin-top:10px">
-<button id="downloadMergedBtn" type="button" class="secondary" disabled>Download SQL đã gộp</button>
-<button id="copyMergedBtn" type="button" class="secondary" disabled>Copy SQL đã gộp</button>
-</div>
-</div>
-
-<div class="card">
-<h2>3. PROC cần Backup — tự động từ SQL đã gộp</h2>
-<div id="procStatus" class="status info">Chưa phân tích PROC.</div>
+<div id="procStatus" class="status info">Chưa có PROC.</div>
 <div id="procList" style="margin-top:10px"></div>
 </div>
 
 <div class="card">
-<h2>4. Lấy SQL definition hiện tại</h2>
-<p class="muted">Chạy query trên SQL Server. Kết quả trả về <b>1 dòng / 1 ô duy nhất</b> chứa toàn bộ definition của các PROC, sau đó copy nguyên ô đó và paste vào phần Definition bên dưới. Query đã tự mã hoá xuống dòng thành <code>~~SQLNL~~</code> để không bị SSMS xoá mất khi copy từ Results Grid — tool sẽ tự giải mã lại, không cần làm gì thêm.</p>
-<textarea id="lookup" readonly style="font-family:Consolas,'Courier New',monospace;font-size:13px;line-height:1.45;white-space:pre;tab-size:4" placeholder="Query lấy definition PROC sẽ xuất hiện ở đây...">Hãy gộp SQL trước.</textarea>
+<h2>2. Lấy SQL definition hiện tại</h2>
+<p class="muted">Chạy query trên SQL Server. Kết quả trả về <b>1 dòng / 1 ô duy nhất</b> chứa toàn bộ definition của các PROC, copy nguyên ô đó và paste vào ô bên dưới. Query đã tự mã hoá xuống dòng thành <code>~~SQLNL~~</code> để SSMS không xoá mất khi copy từ Results Grid, tool sẽ tự giải mã lại.</p>
+<textarea id="lookup" readonly style="font-family:Consolas,'Courier New',monospace;font-size:13px;line-height:1.45;white-space:pre;tab-size:4" placeholder="Query lấy definition PROC sẽ xuất hiện ở đây...">Hãy nhập danh sách PROC trước.</textarea>
 <div class="row">
 <button id="copyLookupBtn" type="button" class="secondary" disabled>Copy Query</button>
 <button id="downloadLookupBtn" type="button" class="secondary" disabled>Download Lookup SQL</button>
@@ -87,26 +71,16 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;borde
 <div class="row" style="margin-top:10px">
 <button id="backupBtn" type="button" disabled>Generate Backup PROC</button>
 </div>
+</div>
+
+<div class="card">
+<h2>3. Backup PROC</h2>
 <div id="backupStatus" class="status info">Chưa tạo backup.</div>
-<pre id="backupPreview" style="display:none"></pre>
+<pre id="backupPreview" style="display:none;max-height:420px"></pre>
 <div class="row" style="margin-top:10px">
-<button id="downloadBackupBtn" type="button" class="secondary" disabled>Download Backup SQL</button>
+<button id="downloadBackupBtn" type="button" class="success" disabled>Download Backup SQL</button>
 <button id="copyBackupBtn" type="button" class="secondary" disabled>Copy Backup SQL</button>
 </div>
-</div>
-
-<div class="card">
-<h2>5. Xác nhận Backup</h2>
-<label style="display:flex;gap:8px;align-items:center;font-size:13px">
-<input id="confirm" type="checkbox" disabled>
-Tôi đã chạy Backup SQL thành công và kiểm tra backup.
-</label>
-</div>
-
-<div class="card">
-<h2>6. Deploy</h2><p class="muted">Chỉ tại bước này, sau khi Backup đã chạy thành công và được xác nhận, hệ thống mới cho phép Download Deploy_All.sql.</p>
-<button id="deployBtn" type="button" class="success" disabled>Download Deploy_All.sql</button>
-<div id="deployStatus" class="status bad">🔒 Chưa xác nhận backup.</div>
 </div>
 </div>
 
@@ -114,14 +88,7 @@ Tôi đã chạy Backup SQL thành công và kiểm tra backup.
 (function(){
 "use strict";
 
-var state={
- files:[],
- merged:"",
- procs:[],
- backup:"",
- backupReady:false,
- autoFormatApplied:false
-};
+var state={ procs:[], backup:"", backupReady:false, autoFormatApplied:false };
 
 function $(id){return document.getElementById(id);}
 function today(){
@@ -133,7 +100,7 @@ function esc(s){
 }
 function download(name,text){
  try{
-  var blob=new Blob(["\\ufeff", text],{type:"application/sql;charset=utf-8"});
+  var blob=new Blob(["\ufeff", text],{type:"application/sql;charset=utf-8"});
   var url=URL.createObjectURL(blob);
   var a=document.createElement("a");
   a.style.display="none";
@@ -159,80 +126,11 @@ function download(name,text){
  }
 }
 function steps(n){
- for(var i=1;i<=6;i++){
+ for(var i=1;i<=3;i++){
   var e=$("st"+i);
   e.className="step "+(i<n?"done":i===n?"active":"locked");
  }
 }
-
-/* FILE UPLOAD */
-$("sqlFiles").addEventListener("change",function(e){
- state.files=Array.from(e.target.files||[]).filter(function(f){return /\.(sql|txt)$/i.test(f.name);});
- state.files.sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true});});
- renderFiles();
- $("mergeBtn").disabled=state.files.length===0;
- if(state.files.length) steps(1);
-});
-
-function renderFiles(){
- $("fileCount").textContent=state.files.length
-  ?"Đã chọn "+state.files.length+" file."
-  :"Chưa chọn file.";
- $("fileList").innerHTML=state.files.map(function(f,i){
-  return '<div class="file">'+(i+1)+". "+esc(f.name)+" ("+f.size.toLocaleString()+" bytes)</div>";
- }).join("");
-}
-
-/* MERGE */
-$("mergeBtn").addEventListener("click",async function(){
-  if(!state.files.length){
-    alert("Chưa có file SQL.");
-    return;
-  }
-
-  try{
-    var arr=[];
-    for(var i=0;i<state.files.length;i++){
-      var f=state.files[i];
-      var text=await f.text();
-      arr.push(
-        "/* =========================================================\n"+
-        "   FILE: "+f.name+"\n"+
-        "   ========================================================= */\n"+
-        text.trim()+"\nGO\n"
-      );
-    }
-
-    state.merged=arr.join("\n");
-    // KHÔNG hiển thị nội dung thật vào ô ngay — chỉ hiện placeholder khoá,
-    // để không có gì để copy thủ công (bôi đen/Ctrl+C/DevTools) trước khi
-    // backup xong. Nội dung thật chỉ được đổ vào ô này SAU khi backup xong
-    // (xem chỗ set state.backupReady=true bên dưới).
-    $("merged").value="🔒 Nội dung sẽ hiện ra sau khi Generate Backup PROC thành công (bước 4).";
-
-    // Gộp lại (SQL nguồn thay đổi) → coi như backup cũ không còn hợp lệ,
-    // khoá lại toàn bộ nút liên quan tới backup/copy cho tới khi backup lại.
-    state.backupReady=false;
-    state.autoFormatApplied=false;
-    $("downloadBackupBtn").disabled=true;
-    $("copyBackupBtn").disabled=true;
-    $("downloadMergedBtn").disabled=true;
-    $("copyMergedBtn").disabled=true;
-    $("confirm").disabled=true;
-    $("confirm").checked=false;
-    $("deployBtn").disabled=true;
-
-    // Immediately analyze the exact SQL that was just merged.
-    detect();
-
-    // Move UI to step 3 after detection.
-    steps(3);
-    document.getElementById("procStatus").scrollIntoView({behavior:"smooth",block:"start"});
-  }catch(err){
-    console.error(err);
-    alert("Lỗi khi gộp SQL: "+err.message);
-  }
-});
 
 /* DETECT PROC */
 /*
@@ -369,63 +267,65 @@ function autoFormatSqlIfSquished(sql){
   return result;
 }
 
-function detect(){
-  var text=state.merged || "";
+/* DANH SÁCH PROC: từ ô nhập (tên / schema.tên) + file .txt (danh sách) / .sql (tìm CREATE/ALTER PROC) */
+var fileProcText="";
+function cleanName(s){ return String(s||"").trim().replace(/^\[|\]$/g,"").trim(); }
+function addProc(map, schema, name){
+  name=cleanName(name); schema=cleanName(schema)||"dbo";
+  if(!/^[A-Za-z_][A-Za-z0-9_$#]*$/.test(name)) return;
+  var key=(schema+"."+name).toLowerCase();
+  if(!map[key]) map[key]={schema:schema,name:name};
+}
+function procsFromSql(text, map){
+  var clean=text.replace(/\/\*[\s\S]*?\*\//g," ").replace(/--[^\n]*/g," ");
+  var rx=/\b(?:CREATE\s+OR\s+ALTER|CREATE|ALTER)\s+(?:PROC|PROCEDURE)\s+((?:\[[^\]]+\]|[A-Za-z_][A-Za-z0-9_$#]*)(?:\s*\.\s*(?:\[[^\]]+\]|[A-Za-z_][A-Za-z0-9_$#]*))?)/gi, m;
+  while((m=rx.exec(clean))!==null){
+    var parts=m[1].split(/\s*\.\s*/);
+    if(parts.length===2) addProc(map, parts[0], parts[1]); else addProc(map, "dbo", parts[0]);
+  }
+}
+function procsFromList(text, map){
+  text.split(/[\r\n,;\t]+/).forEach(function(tok){
+    tok=tok.trim(); if(!tok) return;
+    tok=tok.split(/\s+/)[0]; // bỏ phần ghi chú phía sau tên (định dạng file cũ)
+    var parts=tok.split(".");
+    if(parts.length===2) addProc(map, parts[0], parts[1]); else if(parts.length===1) addProc(map, "dbo", parts[0]);
+  });
+}
+function collect(){
   var map={};
-
-  /*
-   * Detect only CREATE/ALTER PROC declarations.
-   * Tested against:
-   *   CREATE PROC dbo.X
-   *   ALTER PROCEDURE [dbo].[X]
-   *   CREATE OR ALTER PROC dbo.X
-   */
-  var rx=/\b(CREATE\s+OR\s+ALTER|CREATE|ALTER)\s+(PROC|PROCEDURE)\s+((?:\[[^\]]+\]|[A-Za-z_][A-Za-z0-9_$#]*)(?:\s*\.\s*(?:\[[^\]]+\]|[A-Za-z_][A-Za-z0-9_$#]*))?)/gi;
-  var m;
-
-  while((m=rx.exec(text))!==null){
-    var full=m[3].trim();
-    var parts=full.split(/\s*\.\s*/);
-    var schema="dbo";
-    var name=parts.length===2 ? parts[1] : parts[0];
-
-    if(parts.length===2) schema=parts[0];
-
-    schema=schema.replace(/^\[|\]$/g,"").trim();
-    name=name.replace(/^\[|\]$/g,"").trim();
-
-    if(name){
-      var key=(schema+"."+name).toLowerCase();
-      map[key]={schema:schema,name:name};
-    }
+  procsFromList($("procInput").value||"", map);
+  if(fileProcText) procsFromList(fileProcText, map);
+  state.procs=Object.keys(map).map(function(k){ return map[k]; });
+  state.backupReady=false; state.autoFormatApplied=false;
+  $("downloadBackupBtn").disabled=true; $("copyBackupBtn").disabled=true;
+  $("backupStatus").className="status info"; $("backupStatus").textContent="Chưa tạo backup.";
+  $("backupPreview").style.display="none";
+  render();
+}
+$("procInput").addEventListener("input", collect);
+$("procFiles").addEventListener("change", async function(e){
+  var map={}, files=Array.from(e.target.files||[]);
+  for(var i=0;i<files.length;i++){
+    var t=(await files[i].text()).replace(/^﻿/,"");
+    if(/\.sql$/i.test(files[i].name)) procsFromSql(t, map); else procsFromList(t, map);
   }
+  fileProcText=Object.keys(map).map(function(k){ return map[k].schema+"."+map[k].name; }).join("\n");
+  collect();
+});
+$("clearBtn").addEventListener("click",function(){ location.reload(); });
 
-  state.procs=Object.keys(map).map(function(k){return map[k];});
-
-  $("procStatus").textContent="Đã gộp "+state.files.length+" file → phát hiện "+state.procs.length+" PROC.";
-  $("procStatus").className="status "+(state.procs.length?"ok":"bad");
-
+function render(){
+  $("procStatus").textContent=state.procs.length ? "Có "+state.procs.length+" PROC cần backup." : "Chưa có PROC.";
+  $("procStatus").className="status "+(state.procs.length?"ok":"info");
   if(!state.procs.length){
-    $("procList").innerHTML=
-      "<div class='status bad'>Không tìm thấy PROC.</div>"+
-      "<pre style='max-height:220px'>"+esc(text.substring(0,3000))+"</pre>";
-    $("lookup").textContent="-- Không tìm thấy PROC trong SQL đã gộp.";
-    $("copyLookupBtn").disabled=true;
-    $("downloadLookupBtn").disabled=true;
-    $("backupBtn").disabled=true;
-    return;
+    $("procList").innerHTML="";
+    $("lookup").value="Hãy nhập danh sách PROC trước.";
+    $("copyLookupBtn").disabled=$("downloadLookupBtn").disabled=$("backupBtn").disabled=true;
+    steps(1); return;
   }
-
-  $("procList").innerHTML=
-    "<table><thead><tr><th>#</th><th>Schema</th><th>PROC</th><th>Trạng thái</th><th>Backup</th></tr></thead><tbody>"+
-    state.procs.map(function(p,i){
-      return "<tr><td>"+(i+1)+"</td><td>"+esc(p.schema)+"</td><td><b>"+esc(p.name)+"</b></td><td><span class='muted'>Chờ paste definition (bước 4)</span></td><td>"+esc(p.name+"_"+today())+"</td></tr>";
-    }).join("")+
-    "</tbody></table>";
-
-  var names=state.procs.map(function(p){
-    return "'"+p.name.replace(/'/g,"''")+"'";
-  }).join(",\n    ");
+  renderProcTable([],[]);
+  var names=state.procs.map(function(p){ return "'"+p.name.replace(/'/g,"''")+"'"; }).join(",\n    ");
 
   $("lookup").value =
     "/* Lấy toàn bộ definition PROC vào 1 ô duy nhất */\r\n" +
@@ -454,8 +354,9 @@ function detect(){
   $("copyLookupBtn").disabled=false;
   $("downloadLookupBtn").disabled=false;
   $("backupBtn").disabled=false;
-  steps(3);
+  steps(2);
 }
+
 function selectTextareaForCopy(el){
   el.focus();
   el.select();
@@ -508,13 +409,12 @@ $("copyLookupBtn").addEventListener("click",function(){
 
 $("downloadLookupBtn").addEventListener("click",function(){
   var text=$("lookup").value || "";
-  if(!text || text.indexOf("Hãy gộp SQL trước")===0){
+  if(!text || text.indexOf("Hãy nhập danh sách PROC trước")===0){
     alert("Chưa có query để download.");
     return;
   }
   download("Lookup_PROC_"+today()+".sql",text);
 });
-
 /* BACKUP GENERATION */
 $("backupBtn").addEventListener("click",function(){
  var input=String($("definitions").value || "").trim();
@@ -664,25 +564,22 @@ $("backupBtn").addEventListener("click",function(){
    $("backupStatus").className="status ok";
    $("backupStatus").textContent=
      "Đã backup "+existingProcs.length+" PROC đã tồn tại. "+
-     newProcs.length+" PROC là NEW (chưa có trên DB) — không cần backup, vẫn Deploy bình thường.";
+     newProcs.length+" PROC là NEW (chưa có trên DB), không cần backup.";
  }else if(existingProcs.length && !newProcs.length){
    $("backupStatus").className="status ok";
    $("backupStatus").textContent=
      "Đã generate backup đầy đủ "+existingProcs.length+
-     " PROC. Hãy chạy file backup trên SQL Server trước.";
+     " PROC. Chạy file backup trên SQL Server trước khi chạy SQL gộp.";
  }else if(!existingProcs.length && newProcs.length){
    $("backupStatus").className="status ok";
    $("backupStatus").textContent=
-     "Cả "+newProcs.length+" PROC đều là NEW (chưa tồn tại trên DB) — không có gì để backup, có thể Deploy trực tiếp.";
+     "Cả "+newProcs.length+" PROC đều là NEW (chưa tồn tại trên DB), không có gì để backup.";
  }else{
    state.backupReady=false;
    $("backupStatus").className="status bad";
    $("backupStatus").textContent="Không nhận diện được PROC nào trong nội dung đã paste. Kiểm tra lại query Lookup / paste đúng ô AllProcDefinitions.";
  }
 
- if(state.backupReady){
-   $("merged").value=state.merged; // backup xong (thật sự) mới hiện nội dung thật để copy/download
- }
 
  if(state.backupReady && state.autoFormatApplied){
    $("backupStatus").innerHTML += "<br><b>⚠ Lưu ý:</b> phát hiện definition bị dồn dòng, tool đã tự chèn xuống dòng để dễ đọc. "+
@@ -698,14 +595,8 @@ $("backupBtn").addEventListener("click",function(){
  $("backupPreview").textContent=state.backup;
  $("downloadBackupBtn").disabled=!state.backupReady;
  $("copyBackupBtn").disabled=!state.backupReady;
- $("downloadMergedBtn").disabled=!state.backupReady;
- $("copyMergedBtn").disabled=!state.backupReady;
- $("confirm").disabled=!state.backupReady;
- $("confirm").checked=false;
- $("deployBtn").disabled=true;
- steps(4);
+ steps(state.backupReady?3:2);
 });
-
 function renderProcTable(existingProcs, newProcs){
  var existingKeys={};
  existingProcs.forEach(function(p){ existingKeys[(p.schema+"."+p.name).toLowerCase()]=true; });
@@ -725,7 +616,7 @@ function renderProcTable(existingProcs, newProcs){
        statusHtml="<span style='color:#1d4ed8;font-weight:700'>🆕 NEW (chưa có DB)</span>";
        backupCell="—";
      }else{
-       statusHtml="<span class='muted'>Chờ backup</span>";
+       statusHtml="<span class='muted'>Chờ paste definition (bước 2)</span>";
        backupCell=esc(p.name+"_"+today());
      }
      return "<tr><td>"+(i+1)+"</td><td>"+esc(p.schema)+"</td><td><b>"+esc(p.name)+"</b></td><td>"+statusHtml+"</td><td>"+backupCell+"</td></tr>";
@@ -736,47 +627,6 @@ function renderProcTable(existingProcs, newProcs){
 $("downloadBackupBtn").addEventListener("click",function(){
  if(state.backupReady) download("Backup_PROC_"+today()+".sql",state.backup);
 });
-
-$("downloadMergedBtn").addEventListener("click",function(){
- if(!state.backupReady){
-   alert("Hãy Generate Backup PROC (bước 4) trước khi Download SQL đã gộp.");
-   return;
- }
- download("SQL_Gop_"+today()+".sql",state.merged);
-});
-
-$("copyMergedBtn").addEventListener("click",function(){
- if(!state.backupReady){
-   alert("Hãy Generate Backup PROC (bước 4) trước khi Copy SQL đã gộp.");
-   return;
- }
- copyTextRobust(state.merged).then(function(ok){
-  if(ok){
-   $("copyMergedBtn").textContent="Đã copy";
-   setTimeout(function(){$("copyMergedBtn").textContent="Copy SQL đã gộp";},1200);
-  }else{
-   selectTextareaForCopy($("merged"));
-   alert("Trình duyệt chặn Clipboard API. SQL đã gộp đã được bôi đen; nhấn Ctrl+C để copy.");
-  }
- });
-});
-
-/* Chặn copy/cut/right-click-copy thủ công trên ô "SQL đã gộp" cho tới khi
-   đã Generate Backup PROC thành công — tránh thao tác với PROC production
-   mà chưa có backup, dù người dùng bôi đen bằng tay thay vì bấm nút Copy. */
-$("merged").addEventListener("copy",function(e){
- if(!state.backupReady){
-  e.preventDefault();
-  alert("Vui lòng Generate Backup PROC (bước 4) trước khi copy SQL đã gộp.");
- }
-});
-$("merged").addEventListener("cut",function(e){
- if(!state.backupReady) e.preventDefault();
-});
-
-
-
-
 
 $("copyBackupBtn").addEventListener("click",function(){
  if(!state.backup)return;
@@ -830,38 +680,6 @@ function copyTextRobust(text){
 
   return execCommandFallback();
 }
-
-/* CONFIRM */
-$("confirm").addEventListener("change",function(){
- if(this.checked && state.backupReady){
-  $("deployBtn").disabled=false;
-  $("deployStatus").className="status ok";
-  $("deployStatus").textContent="✅ Backup đã xác nhận. Có thể download Deploy_All.";
-  steps(5);
- }else{
-  $("deployBtn").disabled=true;
-  $("deployStatus").className="status bad";
-  $("deployStatus").textContent="🔒 Chưa xác nhận backup.";
-  steps(4);
- }
-});
-
-$("deployBtn").addEventListener("click",function(){
- if(!state.merged){alert("Chưa có Deploy SQL.");return;}
- if(!state.backupReady || !$("confirm").checked){
-  alert("Phải backup và xác nhận trước.");
-  return;
- }
- download("Deploy_All_"+today()+".sql",state.merged);
- $("deployStatus").className="status ok";
- $("deployStatus").textContent="✅ Đã tạo file Deploy_All_"+today()+".sql.";
- steps(6);
-});
-
-/* CLEAR */
-$("clearBtn").addEventListener("click",function(){
- location.reload();
-});
 
 })();
 </script>
