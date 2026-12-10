@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<script src="/beer-loader.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crs — PAKD và Báo Giá</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --ink:#12233D; --blueprint:#1F4E79; --blueprint-deep:#0F2138;
+    --paper:#EEF2F6; --panel:#FFFFFF;
+    --grid-line:rgba(31,78,121,.14); --grid-line-strong:rgba(31,78,121,.28);
+    --amber:#E8A33D; --amber-deep:#C9821F;
+    --success:#3F7D58; --danger:#B23A48; --muted:#5B7089; --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;
+    background-image:linear-gradient(var(--grid-line) 1px, transparent 1px),linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size:32px 32px;min-height:100vh;}
+  .ops-topbar{background:#12233D;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;}
+  .ops-topbar a{color:#fff;text-decoration:none;font-size:13px;font-weight:700;opacity:.9;} .ops-topbar a:hover{opacity:1;text-decoration:underline;}
+  .ops-topbar .crumb{font-size:12px;color:#B9C6D6;font-family:monospace;}
+  .wrap{max-width:1500px;margin:0 auto;padding:0 24px 60px;}
+  h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:26px;margin:0;}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 0 4px;}
+  .btn-dl{background:var(--blueprint);color:#fff;text-decoration:none;box-shadow:0 2px 0 var(--blueprint-deep);font-size:13.5px;padding:10px 16px;}
+  .btn-dl:hover{background:#245A8C;}
+  .lead{color:var(--muted);font-size:13.5px;margin:0 0 16px;max-width:980px;line-height:1.6;}
+
+  .panel{background:var(--panel);border:1px solid var(--grid-line-strong);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;}
+  .panel h2{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:10px;}
+  .panel h2 .n{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--blueprint);border:1px solid var(--grid-line-strong);border-radius:5px;padding:1px 7px;}
+  .sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+  .src{border:1px solid var(--grid-line-strong);border-radius:8px;padding:12px;background:#fbfcfe;min-width:0;}
+  .src label.t{display:block;font-size:12px;font-weight:600;margin-bottom:6px;}
+  .src .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;overflow-wrap:anywhere;}
+  .src .hint b{color:var(--ink);}
+  select,input[type=text],input[type=date],input[type=number]{font:inherit;font-size:13px;padding:7px 9px;border-radius:7px;border:1px solid var(--grid-line-strong);background:#fff;color:var(--ink);width:100%;}
+  input[type=file]{display:none;}
+  .filebtn{display:flex;align-items:center;gap:8px;border:1.5px dashed var(--grid-line-strong);border-radius:7px;padding:8px 10px;cursor:pointer;font-size:13px;background:#fff;}
+  .filebtn:hover,.filebtn.drag{border-color:var(--blueprint);background:rgba(31,78,121,.05);}
+  .filebtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .linkbtn{background:none;border:none;color:var(--blueprint);font:inherit;font-size:12px;cursor:pointer;padding:0;text-decoration:underline;}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start;}
+  @media(max-width:1100px){.layout{grid-template-columns:1fr;} .side{position:static!important;}}
+  .side{position:sticky;top:12px;}
+  .form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;}
+  .form .w2{grid-column:span 2;} .form .w4{grid-column:span 4;}
+  .form label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;}
+  @media(max-width:800px){.form{grid-template-columns:1fr 1fr;} .form .w4{grid-column:span 2;} .sources{grid-template-columns:1fr;}}
+
+  .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;font-size:12.5px;}
+  .tools .sp{flex:1;}
+  .btn{appearance:none;border:none;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:14px;padding:11px 16px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px;}
+  .btn-primary{background:var(--amber);color:#3A2405;box-shadow:0 2px 0 var(--amber-deep);}
+  .btn-primary:disabled{background:#D8DEE6;color:#8B98A6;box-shadow:none;cursor:not-allowed;}
+  .btn-sm{font-family:'IBM Plex Sans',sans-serif;font-weight:500;font-size:12.5px;padding:6px 10px;background:#fff;color:var(--blueprint);border:1px solid var(--grid-line-strong);}
+  .btn-sm:hover{border-color:var(--blueprint);}
+  .status{font-size:12.5px;color:var(--muted);} .status.ok{color:var(--success);} .status.err{color:var(--danger);}
+
+  .tw{overflow-x:auto;border:1px solid var(--grid-line-strong);border-radius:8px;}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums;}
+  thead th{background:var(--blueprint);color:#fff;font-weight:500;font-size:11.5px;padding:7px 6px;text-align:right;white-space:nowrap;position:sticky;top:0;}
+  thead th.l{text-align:left;} thead th.ed{background:#2B6197;}
+  tbody td{padding:5px 6px;border-bottom:1px solid var(--grid-line);text-align:right;vertical-align:middle;}
+  tbody td.l{text-align:left;}
+  tr.sec td{background:#E7EEF6;font-weight:700;text-align:left;color:var(--blueprint-deep);}
+  tr.doc td{background:#FFF6E6;}
+  tr.tot td{font-weight:700;background:#F4F6F9;border-top:1px solid var(--grid-line-strong);}
+  td.scr{min-width:220px;max-width:420px;text-align:left;}
+  td.scr b{font-weight:600;display:block;} td.scr details{font-size:11.5px;color:var(--muted);} td.scr summary{cursor:pointer;}
+  td.scr pre{white-space:pre-wrap;font-family:inherit;margin:4px 0 0;max-height:220px;overflow:auto;}
+  td input[type=number]{width:64px;text-align:right;padding:4px 5px;font-size:12.5px;}
+  td input.note{width:90px;text-align:left;padding:4px 5px;font-size:12px;}
+  td input.cut{border-color:var(--danger);color:var(--danger);font-weight:600;}
+  td.mod{font-size:11.5px;color:var(--muted);text-align:left;white-space:nowrap;}
+  .muted{color:var(--muted);} .miss{color:var(--danger);font-size:11.5px;} .cutv{color:var(--danger);}
+  tbody td b{font-variant-numeric:tabular-nums;}
+  .empty{padding:28px;text-align:center;color:var(--muted);font-size:13px;}
+
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--grid-line);}
+  .kv:last-child{border-bottom:none;} .kv b{font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .kv.big{font-size:14.5px;} .kv.big b{font-family:'Space Grotesk',sans-serif;}
+  .chk{margin-top:10px;border-radius:8px;padding:9px 11px;font-size:12.5px;line-height:1.5;}
+  .chk.ok{background:#E6F2EA;color:#24553A;} .chk.bad{background:#FBE9EB;color:#8E2433;}
+  .chk b{font-size:16px;font-family:'Space Grotesk',sans-serif;}
+  .side .btn-primary{width:100%;margin-top:12px;}
+  .gap{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5;}
+  .warn{font-size:12px;color:var(--danger);margin-top:8px;}
+  .tabs{display:flex;gap:4px;margin:14px 0 14px;border-bottom:2px solid var(--grid-line-strong);}
+  .tabs button{appearance:none;border:none;background:none;font:inherit;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:14px;color:var(--muted);padding:9px 16px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;}
+  .tabs button.on{color:var(--blueprint-deep);border-bottom-color:var(--amber);}
+  .tabs .cnt{font-family:'IBM Plex Mono',monospace;font-size:11px;background:#E7EEF6;color:var(--blueprint);border-radius:9px;padding:1px 7px;margin-left:4px;}
+  .side .btn-save{width:100%;margin-top:8px;background:#fff;color:var(--blueprint);border:1.5px solid var(--blueprint);}
+  .side .btn-save:disabled{opacity:.5;cursor:not-allowed;}
+  .editing{font-size:12px;color:var(--blueprint);background:#E7EEF6;border-radius:7px;padding:7px 9px;margin-bottom:10px;line-height:1.5;}
+  #savedTbl td{vertical-align:top;padding:8px 6px;} #savedTbl td.l{text-align:left;}
+  #savedTbl .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+  #savedTbl .acts a,#savedTbl .acts button{font-size:12px;padding:5px 9px;text-decoration:none;}
+  .btn-del{color:var(--danger)!important;}
+  .okc{color:var(--success);font-weight:600;} .badc{color:var(--danger);font-weight:600;}
+  .filterbar{display:flex;gap:10px;margin-bottom:10px;} .filterbar input{max-width:320px;} .filterbar select{max-width:200px;} .filterbar .upbtn{margin-left:auto;cursor:pointer;white-space:nowrap;} .filterbar .upbtn.drag{outline:2px dashed var(--primary,#2563eb);}
+</style>
+</head>
+<body>
+<div class="ops-topbar"><a href="/">← Quay về</a><span class="crumb">Crs / PAKD và Báo Giá</span></div>
+
+<div class="wrap">
+  <div class="head"><h1>PAKD &amp; Báo giá Crs</h1>
+    <a class="btn btn-dl" id="crsTplBtn" href="/api/crs/pakd/crs-template" title="Mẫu Crs trống dùng chung mọi dự án: ghi các mục CRS01, CRS02… và chức năng, gửi dev điền Est Dev (AI) và Est Mandays (Manual Code)">⬇ Xuất mẫu file Crs gửi dev est</a></div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" data-tab="edit" role="tab">Lập PAKD</button>
+    <button type="button" data-tab="saved" role="tab">PAKD đã lưu <span class="cnt" id="savedCount">0</span></button>
+  </div>
+
+  <div id="tabSaved" hidden>
+    <div class="panel">
+      <div class="filterbar"><select id="savedProj" aria-label="Lọc dự án"><option value="">Tất cả dự án</option></select><input type="text" id="savedQ" placeholder="Tìm theo tên Cr, mã dự án, người lưu…" aria-label="Tìm"><label class="btn btn-primary upbtn" id="upBtn" title="Lưu file PAKD &amp; Quotation đã làm sẵn (xlsx) vào danh sách">⬆ Tải file PAKD lên<input type="file" id="upFile" accept=".xlsx" hidden></label></div>
+      <div class="tw"><table id="savedTbl">
+        <thead><tr><th class="l">Dự án</th><th class="l">Tên Cr / Mã dự án</th><th>Tháng</th><th>Final Dev</th><th>Giá trị hợp đồng</th><th>Lợi nhuận (KH)</th><th class="l">Lưu bởi</th><th></th></tr></thead>
+        <tbody id="savedBody"><tr><td colspan="8" class="empty">Đang tải…</td></tr></tbody>
+      </table></div>
+      <div class="status" id="savedStatus" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div id="tabEdit">
+  <div class="panel">
+    <h2><span class="n">1</span>Nguồn dữ liệu</h2>
+    <div class="sources">
+      <div class="src">
+        <label class="t" for="projSel">Dự án</label>
+        <select id="projSel"></select>
+        <div class="hint" id="tplHint"></div>
+      </div>
+      <div class="src">
+        <label class="t">File Crs dev đã est</label>
+        <label class="filebtn" id="crsBtn"><span id="crsName">⬆ Chọn hoặc kéo thả file .xlsx</span><input type="file" id="crsFile" accept=".xlsx"></label>
+        <div class="hint" id="crsHint"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel">
+        <h2><span class="n">2</span>Thông tin PAKD &amp; báo giá</h2>
+        <div class="form">
+          <div><label for="fCustomer">Tên khách hàng</label><input type="text" id="fCustomer"></div>
+          <div class="w2"><label for="fCrName">Tên Cr (ngắn gọn)</label><input type="text" id="fCrName" placeholder="VD: Cài đặt thuế đặc biệt"></div>
+          <div><label for="fDate">Ngày tạo</label><input type="date" id="fDate"></div>
+          <div class="w2"><label for="fCode">Mã dự án / Tên dự án (PAKD, Cover)</label><input type="text" id="fCode"></div>
+          <div class="w2"><label for="fTitle">Tiêu đề báo giá (Quotation)</label><input type="text" id="fTitle"></div>
+          <div><label for="fCreator">Người tạo</label><input type="text" id="fCreator" placeholder="VD: PhucTM"></div>
+          <div><label for="fApprover">Người phê duyệt</label><input type="text" id="fApprover"></div>
+          <div><label for="fPriceDev">Đơn giá Development (đ/manday)</label><input type="number" id="fPriceDev" step="100000" min="0"></div>
+          <div><label for="fPriceDoc">Đơn giá UAT &amp; Document (đ/manday)</label><input type="number" id="fPriceDoc" step="100000" min="0"></div>
+          <div><label for="fCost">Chi phí manday (PAKD, đ)</label><input type="number" id="fCost" step="50000" min="0"></div>
+          <div><label for="fBuffer">Hệ số buffer</label><input type="number" id="fBuffer" step="0.05" min="1"></div>
+          <div><label for="fTester">Tester mặc định (% Dev)</label><input type="number" id="fTester" step="5" min="0"></div>
+          <div><label for="fStep">Làm tròn Final theo bước (manday)</label><input type="number" id="fStep" step="0.25" min="0.05"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2><span class="n">3</span>Cân đối est</h2>
+        <div class="tw"><table>
+          <thead><tr><th class="l">Phân hệ</th><th class="l">Màn hình / chức năng</th><th title="Est Dev (AI), sheet Effort Dev">AI</th><th title="Est Mandays (Manual Code - SE), dùng tính chi phí nhân công trong PAKD">Manual Code</th>
+            <th class="ed">Dev</th><th class="ed" title="Est Doc, chỉ dòng Tài liệu">Doc</th><th class="ed">Tester</th><th>Tổng</th><th id="thBuf">Buffer</th><th class="ed" title="Số manday báo giá">Final</th><th class="ed l">Ghi chú</th></tr></thead>
+          <tbody id="estBody"><tr><td colspan="11" class="empty">Nạp file Crs dev đã est để bắt đầu.</td></tr></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="panel">
+        <h2>Kết quả PAKD</h2>
+        <div class="editing" id="editing" hidden></div>
+        <div id="sum"><div class="muted" style="font-size:13px">Chưa có dữ liệu.</div></div>
+        <button class="btn btn-primary" id="exportBtn" type="button" disabled>⬇ Xuất file PAKD &amp; Quotation</button>
+        <button class="btn btn-save" id="saveBtn" type="button" disabled>💾 Lưu PAKD</button>
+        <div class="status" id="exportStatus" style="margin-top:8px;overflow-wrap:anywhere"></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. Đọc / ghi xlsx ở mức XML để file xuất ra giữ nguyên mẫu (logo, định dạng, sheet ẩn, công thức).
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const xesc = (v) => esc(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const colNum = (c) => c.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+const colName = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+const splitRef = (r) => { const m = /^\$?([A-Z]+)\$?(\d+)$/.exec(r); return m ? [m[1], Number(m[2])] : null; };
+const parseXml = (s) => new DOMParser().parseFromString(s, 'application/xml');
+const unXml = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+
+/** Mở file mẫu: { zip, sheets: { tên: { path, xml, cells: Map(ref → {s, t, v, f, shared}) } }, strings } */
+async function openTemplate(buf){
+  const zip = await JSZip.loadAsync(buf);
+  const wb = await zip.file('xl/workbook.xml').async('string');
+  const rels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+  const ssFile = zip.file('xl/sharedStrings.xml');
+  const strings = ssFile ? [...parseXml(await ssFile.async('string')).getElementsByTagNameNS(NS, 'si')].map((si) => [...si.getElementsByTagNameNS(NS, 't')].map((t) => t.textContent).join('')) : [];
+  const relMap = {}; for (const m of rels.matchAll(/<Relationship [^>]*?Id="([^"]+)"[^>]*?Target="([^"]+)"/g)) relMap[m[1]] = m[2];
+  for (const m of rels.matchAll(/<Relationship [^>]*?Target="([^"]+)"[^>]*?Id="([^"]+)"/g)) relMap[m[2]] = m[1];
+  const sheets = {};
+  for (const m of wb.matchAll(/<sheet [^>]*?name="([^"]+)"[^>]*?r:id="([^"]+)"/g)){
+    const name = unXml(m[1]), target = relMap[m[2]]; if (!target) continue;
+    const p = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+    const xml = await zip.file(p).async('string');
+    sheets[name] = { path: p, xml, cells: readCells(xml, strings) };
+  }
+  return { zip, sheets, strings, wb };
+}
+function readCells(xml, strings){
+  const cells = new Map();
+  for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+    const [, ref, attrs, body = ''] = m;
+    const t = (/ t="([^"]+)"/.exec(attrs) || [])[1] || '';
+    const fm = /<f([^>]*)>([\s\S]*?)<\/f>|<f([^>]*)\/>/.exec(body);
+    const vm = /<v>([\s\S]*?)<\/v>/.exec(body);
+    let v = vm ? unXml(vm[1]) : null;
+    if (t === 's' && v != null) v = strings[Number(v)] ?? '';
+    else if (t === 'inlineStr') v = [...body.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => unXml(x[1])).join('');
+    else if (v != null && t !== 'str' && t !== 'e' && t !== 'b' && !isNaN(Number(v))) v = Number(v);
+    cells.set(ref, { s: (/ s="(\d+)"/.exec(attrs) || [])[1] || '', t, v, f: fm ? unXml(fm[2] || '') : null, shared: Boolean(fm && /t="shared"/.test(fm[1] || fm[3] || '')) });
+  }
+  return cells;
+}
+/** Cấu trúc 1 sheet theo dòng: [{ r, attrs, cells: [{ref, col, s, ...}] }] — dùng để lấy kiểu ô từng loại dòng. */
+function readRows(xml){
+  return [...xml.matchAll(/<row ([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)].map((m) => ({
+    r: Number(/ ?r="(\d+)"/.exec(' ' + m[1])[1]), attrs: m[1],
+    styles: Object.fromEntries([...(m[2] || '').matchAll(/<c r="([A-Z]+)\d+"([^>]*?)\/?>/g)].map((c) => [c[1], (/ s="(\d+)"/.exec(c[2]) || [])[1] || ''])),
+  }));
+}
+const mergesOf = (xml) => [...xml.matchAll(/<mergeCell ref="([^"]+)"/g)].map((m) => m[1]);
+
+/* ---------- Tính công thức (đủ cho PAKD: + − × ÷ ^ %, ô, vùng, SUM/ROUND/MAX/MIN…) ---------- */
+function makeEvaluator(sheets, override){
+  const memo = new Map(), busy = new Set();
+  const FN = {
+    SUM: (a) => a.flat().reduce((s, x) => s + num(x), 0),
+    MAX: (a) => Math.max(...a.flat().map(num)), MIN: (a) => Math.min(...a.flat().map(num)),
+    AVERAGE: (a) => { const l = a.flat(); return l.length ? l.reduce((s, x) => s + num(x), 0) / l.length : 0; },
+    ABS: (a) => Math.abs(num(a[0])),
+    ROUND: (a) => { const p = 10 ** num(a[1]); return Math.round(num(a[0]) * p) / p; },
+    ROUNDUP: (a) => { const p = 10 ** num(a[1]); const x = num(a[0]) * p; return (x < 0 ? Math.floor(x - 1e-9) : Math.ceil(x - 1e-9)) / p; },
+    ROUNDDOWN: (a) => { const p = 10 ** num(a[1]); return Math.trunc(num(a[0]) * p + (num(a[0]) < 0 ? -1e-9 : 1e-9)) / p; },
+    IF: (a) => (num(a[0]) ? a[1] : a[2] ?? 0), IFERROR: (a) => a[0],
+  };
+  function num(x){ return typeof x === 'number' && isFinite(x) ? x : typeof x === 'boolean' ? +x : (x === '' || x == null || isNaN(Number(x))) ? 0 : Number(x); }
+  function cellVal(sheet, ref){
+    const key = sheet + '!' + ref;
+    if (override && key in override) return override[key];
+    if (memo.has(key)) return memo.get(key);
+    const sh = sheets[sheet]; if (!sh) throw new Error('Không có sheet ' + sheet);
+    const c = sh.cells.get(ref);
+    if (!c) return 0;
+    if (!c.f || c.shared) return c.v == null ? 0 : c.v;
+    if (busy.has(key)) throw new Error('Vòng lặp công thức tại ' + key);
+    busy.add(key); let v;
+    try { v = evalFormula(c.f, sheet); } catch (e) { v = c.v == null ? 0 : c.v; } // không tính được thì giữ số cũ
+    busy.delete(key); memo.set(key, v); return v;
+  }
+  function range(sheet, a, b){
+    const [c1, r1] = splitRef(a), [c2, r2] = splitRef(b), out = [];
+    for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) for (let c = Math.min(colNum(c1), colNum(c2)); c <= Math.max(colNum(c1), colNum(c2)); c++) out.push(cellVal(sheet, colName(c) + r));
+    return out;
+  }
+  function evalFormula(f, sheet){
+    const toks = f.match(/'[^']+'!\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?|[A-Za-z_][\w.]*!\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?|\$?[A-Z]+\$?\d+(?::\$?[A-Z]+\$?\d+)?|\d+(?:\.\d+)?(?:E[+-]?\d+)?|[A-Z][A-Z0-9.]*\(|"[^"]*"|[-+*/^%(),<>=&]|\S/gi) || [];
+    let i = 0;
+    const peek = () => toks[i], next = () => toks[i++];
+    const refVal = (tok) => {
+      let sh = sheet, ref = tok; const bang = tok.lastIndexOf('!');
+      if (bang > 0) { sh = tok.slice(0, bang).replace(/^'|'$/g, ''); ref = tok.slice(bang + 1); }
+      ref = ref.replace(/\$/g, '');
+      if (ref.includes(':')) { const [a, b] = ref.split(':'); return range(sh, a, b); }
+      return cellVal(sh, ref);
+    };
+    function primary(){
+      const t = next(); if (t == null) throw new Error('Thiếu toán hạng');
+      if (t === '(') { const v = expr(); if (next() !== ')') throw new Error('Thiếu )'); return v; }
+      if (/^\d/.test(t)) return Number(t);
+      if (/^"/.test(t)) return t.slice(1, -1);
+      if (/\($/.test(t)) {
+        const name = t.slice(0, -1).toUpperCase(), args = [];
+        if (peek() !== ')') { do { args.push(expr()); } while (peek() === ',' && next()); }
+        if (next() !== ')') throw new Error('Thiếu )');
+        if (!FN[name]) throw new Error('Chưa hỗ trợ hàm ' + name);
+        return FN[name](args);
+      }
+      if (/[A-Z]+\$?\d+/i.test(t)) return refVal(t);
+      throw new Error('Không hiểu ' + t);
+    }
+    function postfix(){ let v = primary(); while (peek() === '%') { next(); v = num(v) / 100; } return v; }
+    function unary(){ if (peek() === '-') { next(); return -num(unary()); } if (peek() === '+') { next(); return unary(); } return postfix(); }
+    function power(){ let v = unary(); while (peek() === '^') { next(); v = num(v) ** num(unary()); } return v; }
+    function term(){ let v = power(); while (peek() === '*' || peek() === '/') { const o = next(), w = num(power()); v = o === '*' ? num(v) * w : num(v) / w; } return v; }
+    function expr(){ let v = term(); while (peek() === '+' || peek() === '-') { const o = next(), w = num(term()); v = o === '+' ? num(v) + w : num(v) - w; } return v; }
+    const v = expr(); if (i < toks.length) throw new Error('Thừa ' + toks[i]);
+    return Array.isArray(v) ? num(v[0]) : v;
+  }
+  return { cell: (sheet, ref) => cellVal(sheet, ref), num };
+}
+
+/* =====================================================================
+   2. Hiểu file mẫu: tìm ô theo nhãn (để mẫu dự án khác lệch vài dòng vẫn chạy)
+   ===================================================================== */
+const low = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+function findCell(sheet, test){ for (const [ref, c] of sheet.cells) if (typeof c.v === 'string' && test(low(c.v))) return ref; return null; }
+const rowOf = (ref) => splitRef(ref)[1];
+const shift = (ref, dc) => { const [c, r] = splitRef(ref); return colName(colNum(c) + dc) + r; };
+
+/** Đọc cấu trúc mẫu → T (vị trí ô cần điền, kiểu dòng của sheet Detail / Effort Dev, giá trị mặc định). */
+function analyzeTemplate(tpl){
+  const S = tpl.sheets, need = ['Cover', 'PAKD', 'Quotation', 'Detail', 'Effort Dev'];
+  const miss = need.filter((n) => !S[n]); if (miss.length) throw new Error('File mẫu thiếu sheet: ' + miss.join(', '));
+  const P = S.PAKD, Q = S.Quotation, C = S.Cover, D = S.Detail, E = S['Effort Dev'];
+  const req = (v, what) => { if (!v) throw new Error('Không tìm thấy ' + what + ' trong file mẫu.'); return v; };
+  const pRow = (test, what) => rowOf(req(findCell(P, (s) => test(s)), what + ' (sheet PAKD)'));
+  const T = {
+    cover: { customer: findCell(C, (s) => s.includes('tên khách hàng')), project: findCell(C, (s) => s.includes('tên dự án')), creator: findCell(C, (s) => s.includes('người tạo')), approver: findCell(C, (s) => s.includes('người phê duyệt')) },
+    pakd: { code: 'C' + pRow((s) => s === 'mã dự án', 'Mã dự án'), creator: 'C' + pRow((s) => s === 'người lập', 'Người lập'), created: 'C' + pRow((s) => s.startsWith('ngày tạo'), 'Ngày tạo'), updated: 'C' + pRow((s) => s.startsWith('ngày cập nhật'), 'Ngày cập nhật'),
+      cost: 'D' + pRow((s) => s.includes('chi phí mandays'), 'Chi phí mandays'), labour: 'D' + pRow((s) => s.includes('chi phí nhân công'), 'Chi phí nhân công'),
+      contract: 'D' + pRow((s) => s.includes('giá trị hợp đồng'), 'Giá trị hợp đồng'), net: 'D' + pRow((s) => s.includes('doanh thu thuần'), 'Doanh thu thuần'),
+      totalCost: 'D' + pRow((s) => s === 'chi phí', 'Chi phí'), profitPre: 'D' + pRow((s) => s.includes('lợi nhuận (trước thuế)'), 'Lợi nhuận trước thuế'),
+      profit: 'D' + pRow((s) => s.includes('lợi nhuận (sau thuế)'), 'Lợi nhuận sau thuế'), ratio: 'D' + pRow((s) => s.includes('tỷ lệ lợi nhuận'), 'Tỷ lệ lợi nhuận') },
+    quote: { title: req(findCell(Q, (s) => s.startsWith('quotation for')), 'tiêu đề Quotation'), date: findCell(Q, (s) => s.startsWith('created date')) },
+    coverDate: null,
+  };
+  const qRow = (test, what) => rowOf(req(findCell(Q, test), what + ' (sheet Quotation)'));
+  const qDev = qRow((s) => s === 'development', 'dòng Development'), qDoc = qRow((s) => s.startsWith('uat'), 'dòng UAT and Document');
+  T.quote.dev = { qty: 'D' + qDev, price: 'F' + qDev }; T.quote.doc = { qty: 'D' + qDoc, price: 'F' + qDoc };
+  const stt = findCell(C, (s) => s === 'stt'); if (stt) T.coverDate = shift(stt, 1).replace(/\d+$/, (n) => Number(n) + 1);
+
+  // Sheet Detail: hàng tiêu đề, hàng tổng đầu sheet, mục CRS, dòng chức năng, Tổng Cộng, mục Tài liệu
+  const dRows = readRows(D.xml), dMerge = mergesOf(D.xml), aOf = (r) => low((D.cells.get('A' + r) || {}).v);
+  const totals = dRows.filter((x) => aOf(x.r) === 'tổng cộng');
+  if (totals.length < 2) throw new Error('Sheet Detail của mẫu cần 2 dòng "Tổng Cộng" (phần Dev và phần Tài liệu).');
+  const docHead = dRows.find((x) => x.r > totals[0].r && /^crs/.test(aOf(x.r)));
+  const docRow = dRows.find((x) => x.r > (docHead || totals[0]).r && x.r < totals[1].r);
+  const secRow = dRows.find((x) => x.r < totals[0].r && /^crs/.test(aOf(x.r)));
+  const itemRow = dRows.find((x) => x.r > secRow.r && x.r < totals[0].r && !/^crs/.test(aOf(x.r)));
+  if (!docHead || !docRow || !secRow || !itemRow) throw new Error('Không nhận ra cấu trúc sheet Detail của mẫu.');
+  const sumRow = dRows.find((x) => x.r < secRow.r && x.r > 1);
+  const bufF = (D.cells.get('I' + itemRow.r) || {}).f || '', bufM = /\*\s*([\d.]+)/.exec(bufF);
+  const secMerge = dMerge.find((m) => m.startsWith('A' + secRow.r + ':')), totMerge = dMerge.find((m) => m.startsWith('A' + totals[0].r + ':'));
+  T.detail = { header: dRows.find((x) => x.r === 1), sumRow, secRow, itemRow, totRow: totals[0], docHead, docRow, docTot: totals[1],
+    secEnd: secMerge ? secMerge.split(':')[1].replace(/\d+/, '') : 'J', totEnd: totMerge ? totMerge.split(':')[1].replace(/\d+/, '') : 'D',
+    docText: (D.cells.get('C' + docRow.r) || {}).v || 'Thực hiện tài liệu blueprint và hướng dẫn sử dụng',
+    docLabel: (D.cells.get('A' + docRow.r) || {}).v || 'Document', docEst: Number((D.cells.get('F' + docRow.r) || {}).v) || 0.5,
+    docTitle: String((D.cells.get('A' + docHead.r) || {}).v || '').replace(/^CRS\s*\d+\s*[–-]\s*/i, '') || 'Tài Liệu' };
+  T.buffer = bufM ? Number(bufM[1]) : 1.3;
+
+  // Sheet Effort Dev
+  const eRows = readRows(E.xml), eA = (r) => low((E.cells.get('A' + r) || {}).v), eMerge = mergesOf(E.xml);
+  const eTot = eRows.find((x) => eA(x.r) === 'tổng cộng'), eSec = eRows.find((x) => /^crs/.test(eA(x.r)));
+  const eItem = eRows.find((x) => eSec && x.r > eSec.r && !/^crs/.test(eA(x.r)) && x.r !== (eTot || {}).r);
+  if (!eTot || !eSec || !eItem) throw new Error('Không nhận ra cấu trúc sheet Effort Dev của mẫu.');
+  const em = (r) => { const m = eMerge.find((x) => x.startsWith('A' + r + ':')); return m ? m.split(':')[1].replace(/\d+/, '') : null; };
+  T.effort = { header: eRows.find((x) => x.r === 1), secRow: eSec, itemRow: eItem, totRow: eTot, secEnd: em(eSec.r) || 'D', totEnd: em(eTot.r) || 'C' };
+
+  T.defaults = {
+    priceDev: Number((Q.cells.get(T.quote.dev.price) || {}).v) || 0, priceDoc: Number((Q.cells.get(T.quote.doc.price) || {}).v) || 0,
+    cost: Number((P.cells.get(T.pakd.cost) || {}).v) || 0,
+    approver: T.cover.approver ? String(C.cells.get(T.cover.approver).v).split(':').slice(1).join(':').trim() : '',
+    creator: String((P.cells.get(T.pakd.creator) || {}).v || ''),
+  };
+  // Ngưỡng ghi ở cột ghi chú của PAKD: "Lợi nhuận tối thiểu 27%", "DA upsales dưới 39% (các Crs)"
+  const note = (ref) => String((P.cells.get('F' + rowOf(ref)) || {}).v || '');
+  const pm = /tối thiểu\s*([\d.,]+)\s*%/i.exec(note(T.pakd.ratio)), lm = /upsales[^\n]*?dưới\s*([\d.,]+)\s*%/i.exec(note(T.pakd.labour));
+  T.minProfit = pm ? Number(pm[1].replace(',', '.')) / 100 : null; T.maxLabour = lm ? Number(lm[1].replace(',', '.')) / 100 : null;
+  return T;
+}
+
+/* =====================================================================
+   3. Đọc file Crs dev đã est (hoặc file PAKD làm trước đó)
+   ===================================================================== */
+function readCrs(buf){
+  const wb = XLSX.read(buf, { type: 'array', cellStyles: true });
+  const pick = (test) => wb.SheetNames.find((n) => test(n.trim().toLowerCase()));
+  const effName = pick((n) => n === 'effort dev') || wb.SheetNames.find((n) => { const a = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }); return a.some((r) => r.some((c) => /est dev/i.test(String(c)))); });
+  if (!effName) throw new Error('Không thấy sheet Effort Dev (cột Est Dev / Est Mandays) trong file.');
+  const ws = wb.Sheets[effName], aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+  const hi = aoa.findIndex((r) => r.some((c) => /screen function/i.test(String(c))));
+  if (hi < 0) throw new Error('Sheet ' + effName + ' không có dòng tiêu đề (Function / Screen Function).');
+  const H = aoa[hi].map((c) => low(c));
+  const ci = (test) => H.findIndex(test);
+  const cA = 0, cB = ci((h) => h.includes('screen')), cC = ci((h) => h.includes('detail')), cAI = ci((h) => h.includes('est') && h.includes('ai')), cSE = ci((h) => h.includes('manual') || h.includes('(se') || h.includes('mandays'));
+  const heights = ws['!rows'] || [];
+  const sections = []; let cur = null;
+  const val = (x) => (x === '' || x == null || isNaN(Number(x)) ? null : Number(x));
+  for (let r = hi + 1; r < aoa.length; r++){
+    const row = aoa[r], a = String(row[cA] ?? '').trim(), b = String(row[cB] ?? '').trim(), c = String(row[cC] ?? '').trim();
+    if (low(a) === 'tổng cộng') continue;
+    if (/^crs\s*\d+/i.test(a) && !b && !c) { cur = { title: a, items: [] }; sections.push(cur); continue; }
+    if (!b && !c) continue;
+    if (!cur) { cur = { title: 'CRS01', items: [] }; sections.push(cur); }
+    cur.items.push({ module: a, screen: b, detail: c, ai: val(row[cAI]), se: val(row[cSE]), ht: (heights[r] || {}).hpt || null });
+  }
+  if (!sections.some((s) => s.items.length)) throw new Error('Không có dòng chức năng nào trong sheet ' + effName + '.');
+  // File PAKD đã làm: lấy lại số đã cân đối ở sheet Detail
+  let prev = null;
+  if (wb.Sheets.Detail){
+    const d = XLSX.utils.sheet_to_json(wb.Sheets.Detail, { header: 1, defval: '', raw: true });
+    prev = { items: new Map(), doc: null }; let inDoc = false;
+    d.forEach((row, i) => {
+      if (i === 0) return; const a = low(row[0]);
+      if (/^crs/.test(a) && /tài liệu/.test(a)) { inDoc = true; return; }
+      if (!row[1] && !row[2]) return;
+      const v = { dev: val(row[4]), doc: val(row[5]), tester: val(row[6]), fin: val(row[9]), note: String(row[10] || '').trim(), text: String(row[2] || ''), label: String(row[0] || '') };
+      if (inDoc) prev.doc = v; else prev.items.set(low(row[1]), v);
+    });
+  }
+  // Thông tin chung của file PAKD cũ (mã dự án, tiêu đề báo giá, người tạo / duyệt, ngày)
+  if (prev && wb.Sheets.PAKD){
+    const P = XLSX.utils.sheet_to_json(wb.Sheets.PAKD, { header: 1, defval: '', raw: true }), Q = wb.Sheets.Quotation ? XLSX.utils.sheet_to_json(wb.Sheets.Quotation, { header: 1, defval: '', raw: true }) : [];
+    const C = wb.Sheets.Cover ? XLSX.utils.sheet_to_json(wb.Sheets.Cover, { header: 1, defval: '', raw: true }) : [];
+    const byLabel = (aoa, test) => { for (const r of aoa) { const i = r.findIndex((c) => test(low(c))); if (i >= 0) return r[i + 1]; } return ''; };
+    const after = (aoa, test) => { for (const r of aoa) for (const c of r) if (test(low(c))) return String(c).split(':').slice(1).join(':').trim(); return ''; };
+    const d = byLabel(P, (s) => s.startsWith('ngày tạo'));
+    prev.info = { code: String(byLabel(P, (s) => s === 'mã dự án') || ''), creator: String(byLabel(P, (s) => s === 'người lập') || ''), approver: after(C, (s) => s.startsWith('4. người phê duyệt') || s.startsWith('người phê duyệt')),
+      title: String((Q.flat().find((c) => low(c).startsWith('quotation for')) || '')), date: typeof d === 'number' ? new Date(Math.round((d - 25569) * 86400000)).toISOString().slice(0, 10) : '' };
+  }
+  return { sections, prev, sheet: effName };
+}
+
+/* =====================================================================
+   4. Trạng thái trang + tính toán
+   ===================================================================== */
+let PROJECTS = [], TPL = null, T = null, DATA = null, tplLabel = '';
+const st = { info: {}, rows: [], doc: null }; // rows: [{sec, module, screen, detail, ai, se, dev, tester, fin, note, ht}]
+const F = { customer: 'fCustomer', crName: 'fCrName', date: 'fDate', code: 'fCode', title: 'fTitle', creator: 'fCreator', approver: 'fApprover', priceDev: 'fPriceDev', priceDoc: 'fPriceDoc', cost: 'fCost', buffer: 'fBuffer', tester: 'fTester', step: 'fStep' };
+const NUMF = new Set(['priceDev', 'priceDoc', 'cost', 'buffer', 'tester', 'step']);
+const project = () => PROJECTS.find((p) => p.code === $('projSel').value) || {};
+const r2 = (x) => Math.round(x * 1000) / 1000;
+const fmt = (x, d = 2) => x == null || isNaN(x) ? '—' : Number(r2(x)).toLocaleString('vi-VN', { maximumFractionDigits: d });
+const money = (x) => x == null || isNaN(x) ? '—' : Math.round(x).toLocaleString('vi-VN') + ' đ';
+const pct = (x) => x == null || !isFinite(x) ? '—' : (x * 100).toFixed(1) + '%';
+const ceilStep = (x, s) => x == null ? null : Math.ceil(x / s - 1e-9) * s;
+const step = () => st.info.step > 0 ? st.info.step : 0.25;
+const bufOf = (r) => ((r.dev || 0) + (r.doc || 0) + (r.tester || 0)) * (st.info.buffer || 1);
+const defTester = (dev) => dev ? Math.max(step(), ceilStep(dev * (st.info.tester || 0) / 100, step())) : 0;
+
+function readInfo(){ for (const [k, id] of Object.entries(F)) st.info[k] = NUMF.has(k) ? Number($(id).value) || 0 : $(id).value.trim(); }
+function writeInfo(){ for (const [k, id] of Object.entries(F)) $(id).value = st.info[k] ?? ''; }
+const monthOf = () => { const d = st.info.date ? new Date(st.info.date) : new Date(); return { m: d.getMonth() + 1, y: d.getFullYear() }; };
+const autoCode = () => `${st.info.customer}_Cr tháng ${monthOf().m} - ${st.info.crName}`;
+const autoTitle = () => `Quotation for Change Request ${st.info.customer} - ${st.info.crName}`;
+let lastAuto = { code: '', title: '' };
+function syncAuto(){ // mã dự án / tiêu đề tự theo tên Cr, trừ khi người dùng đã sửa tay
+  if (!st.info.code || st.info.code === lastAuto.code) { st.info.code = autoCode(); $('fCode').value = st.info.code; }
+  if (!st.info.title || st.info.title === lastAuto.title) { st.info.title = autoTitle(); $('fTitle').value = st.info.title; }
+  lastAuto = { code: autoCode(), title: autoTitle() };
+}
+
+/** Dựng nội dung 5 sheet theo trạng thái hiện tại → bản sao các sheet (cells) để tính và để xuất. */
+function buildModel(){
+  const S = TPL.sheets, out = {};
+  for (const [n, sh] of Object.entries(S)) out[n] = { ...sh, cells: new Map(sh.cells) };
+  const setV = (sheet, ref, v) => { const c = out[sheet].cells.get(ref) || { s: '' }; out[sheet].cells.set(ref, { ...c, v, f: null, shared: false, t: typeof v === 'string' ? 'inlineStr' : '' }); };
+  const setF = (sheet, ref, f) => { const c = out[sheet].cells.get(ref) || { s: '' }; out[sheet].cells.set(ref, { ...c, f, shared: false, t: '' }); };
+  const label = (sheet, ref, v) => { if (!ref) return; const old = String(out[sheet].cells.get(ref).v || ''); const i = old.indexOf(':'); setV(sheet, ref, (i >= 0 ? old.slice(0, i + 1) + ' ' : '') + v); };
+  const I = st.info, d = I.date ? new Date(I.date + 'T00:00:00') : new Date();
+  const serial = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000);
+  const dd = (x) => String(x).padStart(2, '0');
+  label('Cover', T.cover.customer, I.customer); label('Cover', T.cover.project, I.code); label('Cover', T.cover.creator, I.creator); label('Cover', T.cover.approver, I.approver);
+  if (T.coverDate && out.Cover.cells.has(T.coverDate)) setV('Cover', T.coverDate, serial);
+  setV('PAKD', T.pakd.code, I.code); setV('PAKD', T.pakd.creator, I.creator); setV('PAKD', T.pakd.created, serial); setV('PAKD', T.pakd.updated, serial); setV('PAKD', T.pakd.cost, I.cost);
+  setV('Quotation', T.quote.title, I.title);
+  if (T.quote.date) label('Quotation', T.quote.date, `${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()}`);
+  setV('Quotation', T.quote.dev.price, I.priceDev); setV('Quotation', T.quote.doc.price, I.priceDoc);
+
+  // ---- Detail ----
+  const Dt = T.detail, dc = new Map(), dRows = [], dMerges = [];
+  const put = (map, ref, s, v, f) => map.set(ref, { s, v: v ?? null, f: f || null, t: typeof v === 'string' ? 'inlineStr' : '', shared: false });
+  const styleRow = (src, r, map, cols) => cols.forEach((c) => put(map, c + r, src.styles[c] || ''));
+  const dCols = Object.keys(Dt.itemRow.styles).concat(Object.keys(Dt.totRow.styles)).filter((c, i, a) => a.indexOf(c) === i).sort((a, b) => colNum(a) - colNum(b));
+  const allCols = (end) => { const o = []; for (let i = 1; i <= colNum(end); i++) o.push(colName(i)); return o; };
+  for (const [ref, c] of S.Detail.cells) if (rowOf(ref) === 1) dc.set(ref, c);
+  dRows.push({ r: 1, attrs: Dt.header.attrs });
+  let r = 2; const sumR = Dt.sumRow ? r++ : null; if (sumR) { styleRow(Dt.sumRow, sumR, dc, Object.keys(Dt.sumRow.styles)); dRows.push({ r: sumR, attrs: Dt.sumRow.attrs }); }
+  const secs = [...new Set(st.rows.map((x) => x.sec))], itemRs = [];
+  secs.forEach((sec) => {
+    styleRow(Dt.secRow, r, dc, allCols(Dt.secEnd)); put(dc, 'A' + r, Dt.secRow.styles.A || '', sec);
+    dMerges.push(`A${r}:${Dt.secEnd}${r}`); dRows.push({ r, attrs: Dt.secRow.attrs }); r++;
+    st.rows.filter((x) => x.sec === sec).forEach((x) => {
+      styleRow(Dt.itemRow, r, dc, dCols.filter((c) => Dt.itemRow.styles[c] != null));
+      put(dc, 'A' + r, Dt.itemRow.styles.A, x.module); put(dc, 'B' + r, Dt.itemRow.styles.B, x.screen); put(dc, 'C' + r, Dt.itemRow.styles.C, x.detail);
+      put(dc, 'E' + r, Dt.itemRow.styles.E, x.dev ?? 0); if (x.tester) put(dc, 'G' + r, Dt.itemRow.styles.G, x.tester);
+      put(dc, 'H' + r, Dt.itemRow.styles.H, null, `SUM(E${r}:G${r})`); put(dc, 'I' + r, Dt.itemRow.styles.I, null, `H${r}*${st.info.buffer}`);
+      put(dc, 'J' + r, Dt.itemRow.styles.J, x.fin ?? 0); if (x.note) put(dc, 'K' + r, Dt.itemRow.styles.K || Dt.docRow.styles.K || '', x.note);
+      dRows.push({ r, ht: x.ht || estHeight(x.detail, 100) }); itemRs.push(r); r++;
+    });
+  });
+  const first = itemRs[0] || r, last = itemRs[itemRs.length - 1] || r;
+  const devTot = r; styleRow(Dt.totRow, r, dc, Object.keys(Dt.totRow.styles)); put(dc, 'A' + r, Dt.totRow.styles.A, 'Tổng Cộng');
+  'EFGHIJ'.split('').forEach((c) => put(dc, c + r, Dt.totRow.styles[c] || '', null, `SUM(${c}${first}:${c}${last})`));
+  if (sumR) 'EFGHIJ'.split('').forEach((c) => put(dc, c + sumR, Dt.sumRow.styles[c] || '', null, `SUM(${c}${first}:${c}${last})`));
+  dMerges.push(`A${r}:${Dt.totEnd}${r}`); dRows.push({ r, attrs: Dt.totRow.attrs }); r++;
+  const docNo = String(secs.length + 1).padStart(2, '0');
+  styleRow(Dt.docHead, r, dc, allCols(Dt.secEnd)); put(dc, 'A' + r, Dt.docHead.styles.A || '', `CRS${docNo} – ${Dt.docTitle}`);
+  dMerges.push(`A${r}:${Dt.secEnd}${r}`); dRows.push({ r, attrs: Dt.docHead.attrs }); r++;
+  const docR = r, D0 = st.doc; styleRow(Dt.docRow, r, dc, Object.keys(Dt.docRow.styles));
+  put(dc, 'A' + r, Dt.docRow.styles.A, D0.label); put(dc, 'B' + r, Dt.docRow.styles.B, D0.label); put(dc, 'C' + r, Dt.docRow.styles.C, D0.detail);
+  put(dc, 'E' + r, Dt.docRow.styles.E, 0); put(dc, 'F' + r, Dt.docRow.styles.F, D0.doc ?? 0); if (D0.tester) put(dc, 'G' + r, Dt.docRow.styles.G, D0.tester);
+  put(dc, 'H' + r, Dt.docRow.styles.H, null, `SUM(F${r}:G${r})`); put(dc, 'I' + r, Dt.docRow.styles.I, null, `H${r}*${st.info.buffer}`);
+  put(dc, 'J' + r, Dt.docRow.styles.J, D0.fin ?? 0); if (D0.note) put(dc, 'K' + r, Dt.docRow.styles.K || '', D0.note);
+  dRows.push({ r, attrs: Dt.docRow.attrs }); r++;
+  const docTot = r; styleRow(Dt.docTot, r, dc, Object.keys(Dt.docTot.styles)); put(dc, 'A' + r, Dt.docTot.styles.A, 'Tổng Cộng');
+  'EFGHIJ'.split('').forEach((c) => put(dc, c + r, Dt.docTot.styles[c] || '', null, `${c}${docR}`));
+  dMerges.push(`A${r}:${Dt.totEnd}${r}`); dRows.push({ r, attrs: Dt.docTot.attrs });
+  out.Detail.cells = dc; out.Detail.rows = dRows; out.Detail.merges = dMerges; out.Detail.last = r;
+
+  // ---- Effort Dev ----
+  const Ef = T.effort, ec = new Map(), eRows = [], eMerges = [];
+  for (const [ref, c] of S['Effort Dev'].cells) if (rowOf(ref) === 1) ec.set(ref, c);
+  eRows.push({ r: 1, attrs: Ef.header.attrs }); r = 2;
+  secs.forEach((sec) => {
+    styleRow(Ef.secRow, r, ec, Object.keys(Ef.secRow.styles)); put(ec, 'A' + r, Ef.secRow.styles.A, sec);
+    eMerges.push(`A${r}:${Ef.secEnd}${r}`); eRows.push({ r, attrs: Ef.secRow.attrs }); r++;
+    st.rows.filter((x) => x.sec === sec).forEach((x) => {
+      styleRow(Ef.itemRow, r, ec, Object.keys(Ef.itemRow.styles));
+      put(ec, 'A' + r, Ef.itemRow.styles.A, x.module); put(ec, 'B' + r, Ef.itemRow.styles.B, x.screen); put(ec, 'C' + r, Ef.itemRow.styles.C, x.detail);
+      if (x.ai != null) put(ec, 'D' + r, Ef.itemRow.styles.D, x.ai); if (x.se != null) put(ec, 'E' + r, Ef.itemRow.styles.E, x.se);
+      eRows.push({ r, ht: x.ht || estHeight(x.detail, 100) }); r++;
+    });
+  });
+  styleRow(Ef.totRow, r, ec, Object.keys(Ef.totRow.styles)); put(ec, 'A' + r, Ef.totRow.styles.A, 'Tổng Cộng');
+  put(ec, 'D' + r, Ef.totRow.styles.D, null, `SUM(D2:D${r - 1})`); put(ec, 'E' + r, Ef.totRow.styles.E, null, `SUM(E2:E${r - 1})`);
+  eMerges.push(`A${r}:${Ef.totEnd}${r}`); eRows.push({ r, attrs: Ef.totRow.attrs });
+  out['Effort Dev'].cells = ec; out['Effort Dev'].rows = eRows; out['Effort Dev'].merges = eMerges; out['Effort Dev'].last = r;
+
+  // ---- nối lại các ô tham chiếu sang 2 sheet vừa dựng ----
+  setF('Quotation', T.quote.dev.qty, `Detail!J${devTot}`); setF('Quotation', T.quote.doc.qty, `Detail!J${docTot}`);
+  const lf = (S.PAKD.cells.get(T.pakd.labour) || {}).f || '';
+  setF('PAKD', T.pakd.labour, /'Effort Dev'!\$?E\$?\d+/.test(lf) ? lf.replace(/'Effort Dev'!\$?E\$?\d+/, `'Effort Dev'!E${r}`) : `('Effort Dev'!E${r})*${T.pakd.cost}`);
+  return out;
+}
+/** Chiều cao dòng theo độ dài nội dung (cột C rộng ~100 ký tự) khi file nguồn không có. */
+function estHeight(text, width){ const lines = String(text || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / (width * 1.05))), 0); return Math.max(30, Math.round(lines * 15.5 + 6)); }
+
+function calc(){
+  const M = buildModel(), ev = makeEvaluator(M), g = (sh, ref) => ev.num(ev.cell(sh, ref));
+  const P = T.pakd, net = g('PAKD', P.net), labour = g('PAKD', P.labour);
+  const res = { M, ev, devQty: g('Quotation', T.quote.dev.qty), docQty: g('Quotation', T.quote.doc.qty), contract: g('PAKD', P.contract), net, labour, totalCost: g('PAKD', P.totalCost),
+    profit: g('PAKD', P.profit), ratio: g('PAKD', P.ratio), labourRatio: net ? labour / net : null,
+    se: st.rows.reduce((s, x) => s + (x.se || 0), 0), ai: st.rows.reduce((s, x) => s + (x.ai || 0), 0) };
+  // Dev tối thiểu (manday báo giá) để đạt ngưỡng lợi nhuận / chi phí nhân công — dò bằng chính công thức PAKD
+  const minProfit = project().minProfit ?? T.minProfit ?? 0.27, maxLabour = project().maxLabour ?? T.maxLabour ?? 0.39;
+  const at = (q) => { const e = makeEvaluator(M, { ['Quotation!' + T.quote.dev.qty]: q }); const n = e.num(e.cell('PAKD', P.net)); return { ratio: e.num(e.cell('PAKD', P.ratio)), lab: n ? e.num(e.cell('PAKD', P.labour)) / n : 1 }; };
+  const need = (ok) => { if (ok(at(res.devQty))) return null; let lo = res.devQty, hi = Math.max(1, res.devQty * 2 + 10); if (!ok(at(hi))) return Infinity; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (ok(at(mid))) hi = mid; else lo = mid; } return ceilStep(hi, step()); };
+  res.minProfit = minProfit; res.maxLabour = maxLabour;
+  res.needProfit = need((x) => x.ratio >= minProfit - 1e-9); res.needLabour = need((x) => x.lab <= maxLabour + 1e-9);
+  return res;
+}
+
+/* =====================================================================
+   5. Giao diện
+   ===================================================================== */
+const num = (v) => v === '' || v == null ? null : Number(v);
+function renderTable(){
+  if (!st.rows.length) { $('estBody').innerHTML = '<tr><td colspan="11" class="empty">Nạp file Crs dev đã est để bắt đầu.</td></tr>'; return; }
+  const inp = (i, k, v, cls = '') => (k === 'ai' || k === 'se')
+    ? (v == null ? '<span class="miss" title="Dev chưa est">chưa est</span>' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 4 }))
+    : `<input type="number" step="${step()}" min="0" data-i="${i}" data-k="${k}" value="${v ?? ''}" class="${cls}" aria-label="${k}">`;
+  let html = '', sec = null;
+  st.rows.forEach((x, i) => {
+    if (x.sec !== sec) { sec = x.sec; html += `<tr class="sec"><td colspan="11">${esc(sec)}</td></tr>`; }
+    html += rowHtml(x, i, inp);
+  });
+  html += `<tr class="tot"><td class="l" colspan="2">Tổng phần Dev</td><td id="tAI"></td><td id="tSE"></td><td id="tDev"></td><td></td><td id="tTester"></td><td id="tSum"></td><td id="tBuf"></td><td id="tFin"></td><td></td></tr>`;
+  html += `<tr class="sec"><td colspan="11">Tài liệu (CRS${String(new Set(st.rows.map((x) => x.sec)).size + 1).padStart(2, '0')} – ${esc(T.detail.docTitle)})</td></tr>` + rowHtml(st.doc, 'doc', inp, true);
+  $('estBody').innerHTML = html;
+}
+function rowHtml(x, i, inp, isDoc){
+  const def = ceilStep(bufOf(x), step()), cut = x.fin != null && def != null && x.fin < def - 1e-9;
+  return `<tr class="${isDoc ? 'doc' : ''}" data-row="${i}"><td class="mod">${esc(x.module || x.label)}</td>
+    <td class="scr"><b>${esc(x.screen || x.label)}</b>${x.detail ? `<details><summary>Chi tiết</summary><pre>${esc(x.detail)}</pre></details>` : ''}</td>
+    <td>${isDoc ? '' : inp(i, 'ai', x.ai)}</td><td>${isDoc ? '' : inp(i, 'se', x.se)}</td>
+    <td>${isDoc ? '' : inp(i, 'dev', x.dev)}</td><td>${isDoc ? inp(i, 'doc', x.doc) : ''}</td><td>${inp(i, 'tester', x.tester)}</td>
+    <td data-c="sum">${fmt((x.dev || 0) + (x.doc || 0) + (x.tester || 0))}</td><td data-c="buf">${fmt(bufOf(x), 3)}</td>
+    <td>${inp(i, 'fin', x.fin, cut ? 'cut' : '')}</td><td class="l" data-c="note">${esc(x.note || '')}</td></tr>`;
+}
+function refreshRow(i){
+  const x = i === 'doc' ? st.doc : st.rows[i], tr = document.querySelector(`tr[data-row="${i}"]`); if (!tr) return;
+  tr.querySelector('[data-c="sum"]').textContent = fmt((x.dev || 0) + (x.doc || 0) + (x.tester || 0));
+  tr.querySelector('[data-c="buf"]').textContent = fmt(bufOf(x), 3);
+  const def = ceilStep(bufOf(x), step()), cut = x.fin != null && x.fin < def - 1e-9;
+  tr.querySelector('[data-k="fin"]').classList.toggle('cut', cut);
+  x.note = cut ? 'Giảm' : ''; tr.querySelector('[data-c="note"]').textContent = x.note;
+}
+function refresh(){
+  if (!T || !st.rows.length) { $('exportBtn').disabled = true; $('saveBtn').disabled = true; return; }
+  const s = (k) => st.rows.reduce((a, x) => a + (x[k] || 0), 0);
+  [['tAI', 'ai'], ['tSE', 'se'], ['tDev', 'dev'], ['tTester', 'tester'], ['tFin', 'fin']].forEach(([id, k]) => { if ($(id)) $(id).textContent = fmt(s(k)); });
+  if ($('tSum')) $('tSum').textContent = fmt(s('dev') + s('tester')); if ($('tBuf')) $('tBuf').textContent = fmt(st.rows.reduce((a, x) => a + bufOf(x), 0), 3);
+  $('thBuf').textContent = `Buffer ×${st.info.buffer}`;
+  let R; try { R = calc(); } catch (e) { console.error(e); $('sum').innerHTML = `<div class="warn">Không tính được PAKD: ${esc(e.message)}</div>`; $('exportBtn').disabled = true; return; }
+  const okP = R.ratio >= R.minProfit - 1e-9, okL = R.labourRatio != null && R.labourRatio <= R.maxLabour + 1e-9;
+  const missing = st.rows.filter((x) => x.se == null).length;
+  $('sum').innerHTML = `
+    <div class="kv"><span>Development</span><b>${fmt(R.devQty)} × ${money(st.info.priceDev)}</b></div>
+    <div class="kv"><span>UAT &amp; Document</span><b>${fmt(R.docQty)} × ${money(st.info.priceDoc)}</b></div>
+    <div class="kv big"><span>Giá trị hợp đồng</span><b>${money(R.contract)}</b></div>
+    <div class="kv"><span>Doanh thu thuần</span><b>${money(R.net)}</b></div>
+    <div class="kv"><span title="Est Manual Code × chi phí manday">Chi phí nhân công (${fmt(R.se)} md)</span><b>${money(R.labour)}</b></div>
+    <div class="kv"><span>Tổng chi phí</span><b>${money(R.totalCost)}</b></div>
+    <div class="kv big"><span>Lợi nhuận sau thuế</span><b>${money(R.profit)}</b></div>
+    <div class="chk ${okP ? 'ok' : 'bad'}">Tỷ lệ lợi nhuận <b>${pct(R.ratio)}</b><br>${okP ? 'Đạt' : 'Chưa đạt'} mức tối thiểu ${pct(R.minProfit)}${R.needProfit && isFinite(R.needProfit) ? `. Cần Final Dev ≥ <b style="font-size:13px">${fmt(R.needProfit)}</b> md (đang ${fmt(R.devQty)}).` : ''}</div>
+    <div class="chk ${okL ? 'ok' : 'bad'}">Chi phí nhân công / doanh thu thuần <b>${pct(R.labourRatio)}</b><br>${okL ? 'Trong' : 'Vượt'} mức Crs dưới ${pct(R.maxLabour)}${R.needLabour && isFinite(R.needLabour) ? `. Cần Final Dev ≥ <b style="font-size:13px">${fmt(R.needLabour)}</b> md.` : ''}</div>
+    <div class="gap">Final Dev ${fmt(R.devQty)} md so với Manual Code ${fmt(R.se)} md và AI ${fmt(R.ai)} md. Final màu đỏ: thấp hơn Buffer làm tròn (đã giảm).</div>
+    ${missing ? `<div class="warn">${missing} dòng dev chưa est Manual Code: chi phí nhân công đang tính thiếu.</div>` : ''}`;
+  $('exportBtn').disabled = false; $('saveBtn').disabled = false; LAST = R;
+  saveDraft();
+}
+
+$('estBody').addEventListener('input', (e) => {
+  const el = e.target, i = el.dataset.i, k = el.dataset.k; if (i == null) return;
+  const x = i === 'doc' ? st.doc : st.rows[Number(i)];
+  x[k] = k === 'note' ? el.value : num(el.value);
+  if (k !== 'note') refreshRow(i);
+  refresh();
+});
+Object.entries(F).forEach(([k, id]) => $(id).addEventListener('input', () => {
+  readInfo(); if (['customer', 'crName', 'date'].includes(k)) syncAuto();
+  if (['buffer', 'step', 'tester'].includes(k)) { if (!(DATA && DATA.prev)) applyDefaults(); renderTable(); }
+  refresh();
+}));
+
+/* ---------- Nạp dữ liệu ---------- */
+/** Tính Dev / Tester / Final mặc định từ est của dev. */
+function applyDefaults(){
+  st.rows.forEach((x) => { x.dev = x.ai != null ? ceilStep(x.ai, step()) : x.se; x.tester = defTester(x.dev); x.fin = x.dev == null ? null : ceilStep(bufOf(x), step()); x.note = ''; });
+  if (st.doc) st.doc.fin = ceilStep(bufOf(st.doc), step());
+}
+function applyCrs(data){
+  DATA = data;
+  const P = data.prev;
+  st.rows = data.sections.flatMap((s) => s.items.map((it) => {
+    const p = P && P.items.get(low(it.screen));
+    const dev = p && p.dev != null ? p.dev : it.ai != null ? ceilStep(it.ai, step()) : it.se;
+    const x = { sec: s.title, ...it, dev, tester: p && p.tester != null ? p.tester : defTester(dev), note: p ? p.note : '' };
+    x.fin = p && p.fin != null ? p.fin : ceilStep(bufOf(x), step());
+    return x;
+  }));
+  const pd = P && P.doc;
+  st.doc = { label: pd && pd.label || T.detail.docLabel, module: pd && pd.label || T.detail.docLabel, detail: pd && pd.text || T.detail.docText, doc: pd && pd.doc != null ? pd.doc : T.detail.docEst, tester: pd ? pd.tester : null, note: pd ? pd.note : '' };
+  st.doc.fin = pd && pd.fin != null ? pd.fin : ceilStep(bufOf(st.doc), step());
+  const pi = P && P.info;
+  if (pi && pi.code){ // mở lại PAKD đã làm: giữ nguyên thông tin cũ
+    const i = pi.code.indexOf(' - ');
+    Object.assign(st.info, { crName: i >= 0 ? pi.code.slice(i + 3) : pi.code, code: pi.code, title: pi.title || st.info.title, creator: pi.creator || st.info.creator, approver: pi.approver || st.info.approver, date: pi.date || st.info.date, _autoName: false });
+    writeInfo(); lastAuto = { code: autoCode(), title: autoTitle() };
+  } else if (!st.info.crName || st.info._autoName) { st.info.crName = String(data.sections[0].title).replace(/^CRS\s*\d+\s*[–-]\s*/i, ''); st.info._autoName = true; $('fCrName').value = st.info.crName; }
+  syncAuto(); renderTable(); refresh();
+  const noEst = st.rows.filter((x) => x.ai == null && x.se == null).length;
+  $('crsHint').innerHTML = `Sheet <b>${esc(data.sheet)}</b>: ${data.sections.length} mục Crs, ${st.rows.length} dòng chức năng${P ? ', lấy lại số đã cân đối ở sheet Detail' : ''}.` + (noEst ? ` <span style="color:var(--danger)">${noEst} dòng chưa có est của dev, nhập trực tiếp ở bảng.</span>` : '');
+}
+async function loadTemplate(buf, name){
+  TPL = await openTemplate(buf); T = analyzeTemplate(TPL); tplLabel = name;
+  const p = project(), D = T.defaults;
+  Object.assign(st.info, { priceDev: D.priceDev, priceDoc: D.priceDoc, cost: D.cost, buffer: T.buffer, approver: D.approver, customer: p.customer || p.name || st.info.customer || '',
+    tester: Math.round((p.testerRatio ?? 0.25) * 100), step: p.step || 0.25 });
+  st.info.creator = localStorage.getItem('pakdCreator') || st.info.creator || '';
+  if (!st.info.date) st.info.date = new Date().toISOString().slice(0, 10);
+  writeInfo(); syncAuto();
+  $('tplHint').textContent = '';
+  if (DATA) applyCrs(DATA); else refresh();
+}
+async function loadProject(skipDraft){
+  const p = project(); st.info = { creator: st.info.creator }; lastAuto = { code: '', title: '' }; // ngày tạo về hôm nay khi đổi dự án
+  $('crsTplBtn').href = '/api/crs/pakd/crs-template?project=' + encodeURIComponent(p.code || '');
+  TPL = null; T = null; refresh();
+  if (!p.hasTemplate) { $('tplHint').innerHTML = '<span style="color:var(--danger)">Dự án chưa có mẫu PAKD &amp; Quotation trên tool: gửi file mẫu để bổ sung.</span>'; return; }
+  $('tplHint').textContent = 'Đang tải mẫu…';
+  try {
+    const res = await fetch('/api/crs/pakd/template/' + encodeURIComponent(p.code), { credentials: 'same-origin' });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Lỗi ' + res.status);
+    await loadTemplate(await res.arrayBuffer(), `Mẫu ${p.name || p.code}`);
+    if (!skipDraft) restoreDraft();
+  } catch (e) { console.error(e); $('tplHint').innerHTML = `<span style="color:var(--danger)">Không mở được mẫu: ${esc(e.message)}</span>`; }
+}
+function bindFile(btn, input, handler){
+  input.addEventListener('change', (e) => { const f = e.target.files[0]; if (f) handler(f); input.value = ''; });
+  ['dragenter', 'dragover'].forEach((ev) => btn.addEventListener(ev, (e) => { e.preventDefault(); btn.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => btn.addEventListener(ev, (e) => { e.preventDefault(); btn.classList.remove('drag'); }));
+  btn.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) handler(f); });
+}
+bindFile($('crsBtn'), $('crsFile'), async (f) => {
+  if (!T) { $('crsHint').innerHTML = '<span style="color:var(--danger)">Dự án chưa có mẫu PAKD, chưa nạp được file Crs.</span>'; return; }
+  try { const d = readCrs(await f.arrayBuffer()); $('crsName').textContent = '📄 ' + f.name; setEditing(null); applyCrs(d); }
+  catch (e) { console.error(e); $('crsHint').innerHTML = `<span style="color:var(--danger)">${esc(e.message)}</span>`; }
+});
+$('projSel').addEventListener('change', () => { DATA = null; st.rows = []; setEditing(null); renderTable(); $('crsName').textContent = '⬆ Chọn hoặc kéo thả file .xlsx'; loadProject(); });
+$('fCreator').addEventListener('change', () => localStorage.setItem('pakdCreator', $('fCreator').value.trim()));
+$('fCrName').addEventListener('input', () => { st.info._autoName = false; });
+
+/* ---------- Bản nháp trên máy (lỡ tải lại trang vẫn còn) ---------- */
+const draftKey = () => 'pakdDraft:' + $('projSel').value;
+function saveDraft(){ try { localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), info: st.info, rows: st.rows, doc: st.doc, crs: $('crsName').textContent, editing: EDITING })); } catch (e) {} }
+function restoreDraft(){
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); if (!d || !d.rows || !d.rows.length) return;
+    Object.assign(st.info, d.info); st.rows = d.rows; st.doc = d.doc; writeInfo(); lastAuto = { code: autoCode(), title: autoTitle() };
+    $('crsName').textContent = d.crs || 'Bản nháp'; if (d.editing) { DATA = { prev: true, sections: [] }; setEditing(d.editing); } renderTable(); refresh();
+    $('crsHint').innerHTML = `Đang mở bản nháp lúc ${new Date(d.at).toLocaleString('vi-VN')}. Nạp file Crs khác để làm mới.`;
+  } catch (e) {}
+}
+
+/* =====================================================================
+   6. Xuất file: sửa XML của mẫu, giữ nguyên mọi phần khác
+   ===================================================================== */
+function cellXml(ref, c){
+  const s = c.s ? ` s="${c.s}"` : '';
+  if (c.f) return `<c r="${ref}"${s}${typeof c.cv === 'string' ? ' t="str"' : ''}><f>${xesc(c.f)}</f>${c.cv != null ? `<v>${xesc(c.cv)}</v>` : ''}</c>`;
+  if (c.v == null || c.v === '') return `<c r="${ref}"${s}/>`;
+  if (typeof c.v === 'number') return `<c r="${ref}"${s}><v>${c.v}</v></c>`;
+  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xesc(c.v)}</t></is></c>`;
+}
+/** Dựng lại toàn bộ sheetData (Detail / Effort Dev). */
+function rebuildSheet(xml, sh){
+  const byRow = new Map();
+  for (const [ref, c] of sh.cells) { const r = rowOf(ref); if (!byRow.has(r)) byRow.set(r, []); byRow.get(r).push([ref, c]); }
+  const rowsXml = sh.rows.map((x) => {
+    let attrs = x.attrs ? x.attrs.replace(/(^|\s)r="\d+"/, `$1r="${x.r}"`) : `r="${x.r}" ht="${x.ht}" customHeight="1"`;
+    if (x.attrs) attrs = attrs.replace(/\s*spans="[^"]*"/, '');
+    const cells = (byRow.get(x.r) || []).sort((a, b) => colNum(splitRef(a[0])[0]) - colNum(splitRef(b[0])[0])).map(([ref, c]) => cellXml(ref, c)).join('');
+    return `<row ${attrs.trim()}>${cells}</row>`;
+  }).join('');
+  let out = xml.replace(/<sheetData>[\s\S]*?<\/sheetData>|<sheetData\/>/, `<sheetData>${rowsXml}</sheetData>`);
+  const mc = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
+  out = /<mergeCells[\s\S]*?<\/mergeCells>/.test(out) ? out.replace(/<mergeCells[\s\S]*?<\/mergeCells>/, mc) : out.replace('</sheetData>', '</sheetData>' + mc);
+  out = out.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:K${sh.last}"/>`);
+  out = out.replace(/<selection [^>]*\/>/g, '<selection activeCell="A1" sqref="A1"/>').replace(/ topLeftCell="[^"]*"/, '');
+  return out;
+}
+/** Sửa từng ô đã đổi trong sheet còn lại (giữ nguyên các ô khác, kể cả công thức dùng chung). */
+function patchSheet(xml, orig, cur, evalAll){
+  let out = xml;
+  for (const [ref, c] of cur.cells){
+    const o = orig.cells.get(ref);
+    const changedVal = !o || o.v !== c.v || o.f !== c.f || o.t !== c.t;
+    const hasF = c.f && !c.shared;
+    if (!changedVal && !hasF) continue;
+    const next = cellXml(ref, { ...c, cv: hasF ? evalAll(ref) : undefined });
+    const re = new RegExp(`<c r="${ref}"(?:[^>]*?/>|[^>]*?>[\\s\\S]*?</c>)`);
+    if (re.test(out)) out = out.replace(re, next);
+    else if (!o) { const r = rowOf(ref); out = out.replace(new RegExp(`(<row [^>]*?r="${r}"[^>]*>)`), `$1${next}`); }
+  }
+  return out;
+}
+/** Tạo file PAKD & Quotation từ mẫu + trạng thái hiện tại → { blob, fname, R }. */
+async function buildFile(){
+    readInfo(); const R = calc(), { M, ev } = R;
+    const zip = await JSZip.loadAsync(await TPL.zip.generateAsync({ type: 'uint8array' })); // bản sao, không đụng mẫu đang mở
+    const val = (sheet) => (ref) => { const v = ev.cell(sheet, ref); return typeof v === 'number' ? (isFinite(v) ? r2b(v) : null) : v; };
+    for (const name of ['Detail', 'Effort Dev']){
+      const sh = M[name]; for (const [ref, c] of sh.cells) if (c.f) c.cv = val(name)(ref);
+      zip.file(TPL.sheets[name].path, rebuildSheet(TPL.sheets[name].xml, sh));
+    }
+    for (const name of ['Cover', 'PAKD', 'Quotation']) zip.file(TPL.sheets[name].path, patchSheet(TPL.sheets[name].xml, TPL.sheets[name], M[name], val(name)));
+    // Excel tự tính lại toàn bộ khi mở; bỏ calcChain cũ vì vị trí công thức đã đổi
+    let wb = TPL.wb.replace(/<calcPr([^>]*?)\/>/, (m, a) => `<calcPr${a.replace(/\s*fullCalcOnLoad="[^"]*"/, '')} fullCalcOnLoad="1"/>`);
+    wb = wb.replace(/<workbookView ([^>]*?)activeTab="\d+"/, '<workbookView $1activeTab="0"').replace(/ tabSelected="1"/g, '');
+    zip.file('xl/workbook.xml', wb);
+    for (const name of Object.keys(TPL.sheets)) { const p = TPL.sheets[name].path; const x = await zip.file(p).async('string'); zip.file(p, name === 'Cover' ? x.replace(/<sheetView /, '<sheetView tabSelected="1" ') : x.replace(/ tabSelected="1"/g, '')); }
+    if (zip.file('xl/calcChain.xml')) {
+      zip.remove('xl/calcChain.xml');
+      zip.file('xl/_rels/workbook.xml.rels', (await zip.file('xl/_rels/workbook.xml.rels').async('string')).replace(/<Relationship [^>]*?calcChain[^>]*?\/>/, ''));
+      zip.file('[Content_Types].xml', (await zip.file('[Content_Types].xml').async('string')).replace(/<Override [^>]*?calcChain[^>]*?\/>/, ''));
+    }
+    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression: 'DEFLATE' });
+    const { m, y } = monthOf();
+    const slug = st.info.crName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+    const fname = `PAKD and Quotation_${st.info.customer}_Crs Tháng ${m}.${y}${slug ? '_' + slug : ''}.xlsx`.replace(/[\\/:*?"<>|]/g, '');
+    return { blob, fname, R };
+}
+function download(blob, fname){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function exportFile(){
+  const btn = $('exportBtn'); btn.disabled = true; $('exportStatus').textContent = 'Đang tạo file…'; $('exportStatus').className = 'status';
+  try {
+    const { blob, fname } = await buildFile(); download(blob, fname);
+    window.__lastExport = blob; // để kiểm tra
+    $('exportStatus').textContent = 'Đã xuất ' + fname; $('exportStatus').className = 'status ok';
+  } catch (e) { console.error(e); $('exportStatus').textContent = 'Lỗi xuất file: ' + e.message; $('exportStatus').className = 'status err'; }
+  btn.disabled = false;
+}
+const r2b = (v) => Math.round(v * 1e9) / 1e9;
+$('exportBtn').addEventListener('click', exportFile);
+
+/* =====================================================================
+   7. PAKD đã lưu: lưu lên server, mở lại sửa tiếp, xuất lại file, chuyển sang tính lợi nhuận thực tế
+   ===================================================================== */
+let LAST = null, EDITING = null, SAVED = [];
+function setEditing(e){
+  EDITING = e || null;
+  $('editing').hidden = !EDITING;
+  $('editing').innerHTML = EDITING ? `Đang sửa bản đã lưu: <b>${esc(EDITING.code)}</b>. Bấm Lưu để ghi đè, hoặc <button class="linkbtn" type="button" id="saveNew">lưu thành bản mới</button>.` : '';
+  if (EDITING) $('saveNew').addEventListener('click', () => savePakd(true));
+  $('saveBtn').textContent = EDITING ? '💾 Lưu thay đổi' : '💾 Lưu PAKD';
+}
+const toB64 = (blob) => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(blob); });
+async function savePakd(asNew, up){
+  const btn = $('saveBtn'); btn.disabled = true; $('exportStatus').textContent = 'Đang lưu…'; $('exportStatus').className = 'status';
+  try {
+    const built = await buildFile(), { R } = built, { blob, fname } = up || built, { m, y } = monthOf(); // up: file PAKD tải lên, lưu nguyên bản gốc
+    const body = { id: asNew ? undefined : EDITING && EDITING.id, project: $('projSel').value, customer: st.info.customer, crName: st.info.crName, code: st.info.code,
+      month: `${String(m).padStart(2, '0')}/${y}`, fileName: fname, fileB64: await toB64(blob),
+      summary: { contract: R.contract, net: R.net, labour: R.labour, profit: R.profit, ratio: R.ratio, devQty: R.devQty, docQty: R.docQty, se: R.se },
+      state: { info: st.info, rows: st.rows, doc: st.doc, crs: $('crsName').textContent } };
+    const res = await fetch('/api/crs/pakd/saved', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'Lỗi ' + res.status);
+    DATA = { prev: true, sections: [] }; setEditing({ id: d.item.id, code: d.item.code || d.item.crName }); saveDraft();
+    $('exportStatus').innerHTML = `Đã lưu lúc ${new Date().toLocaleTimeString('vi-VN')}. <a href="/crs/loi-nhuan-du-an?pakd=${encodeURIComponent(d.item.id)}">Tính lợi nhuận thực tế →</a>`; $('exportStatus').className = 'status ok';
+    await loadSaved(); btn.disabled = false; return d.item;
+  } catch (e) { console.error(e); $('exportStatus').textContent = 'Lỗi lưu: ' + e.message; $('exportStatus').className = 'status err'; if (up) { btn.disabled = false; throw e; } }
+  btn.disabled = false;
+}
+$('saveBtn').addEventListener('click', () => savePakd(false));
+
+async function loadSaved(){
+  try {
+    const res = await fetch('/api/crs/pakd/saved', { credentials: 'same-origin' }); const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Lỗi ' + res.status);
+    SAVED = d.items || []; $('savedCount').textContent = SAVED.length;
+    const projs = [...new Set(SAVED.map((x) => x.project).filter(Boolean))], cur = $('savedProj').value;
+    $('savedProj').innerHTML = '<option value="">Tất cả dự án</option>' + projs.map((c) => `<option value="${esc(c)}">${esc((PROJECTS.find((p) => p.code === c) || {}).name || c)}</option>`).join('');
+    $('savedProj').value = projs.includes(cur) ? cur : '';
+    $('savedStatus').innerHTML = d.persistent === false ? '<span style="color:var(--danger)">Server chưa cấu hình database: PAKD lưu tạm, sẽ mất khi deploy lại.</span>' : '';
+    renderSaved();
+  } catch (e) { $('savedBody').innerHTML = `<tr><td colspan="8" class="empty" style="color:var(--danger)">Không tải được danh sách: ${esc(e.message)}</td></tr>`; }
+}
+function renderSaved(){
+  const q = low($('savedQ').value), pj = $('savedProj').value;
+  const list = SAVED.filter((x) => (!pj || x.project === pj) && (!q || low([x.crName, x.code, x.customer, x.createdBy, x.updatedBy, x.month].join(' ')).includes(q)));
+  if (!list.length) { $('savedBody').innerHTML = `<tr><td colspan="8" class="empty">${SAVED.length ? 'Không có PAKD khớp bộ lọc.' : 'Chưa có PAKD nào được lưu. Lập PAKD rồi bấm "Lưu PAKD".'}</td></tr>`; return; }
+  const min = (code) => (PROJECTS.find((p) => p.code === code) || {}).minProfit ?? 0.27;
+  $('savedBody').innerHTML = list.map((x) => {
+    const r = x.summary || {}, ok = r.ratio != null && r.ratio >= min(x.project) - 1e-9;
+    return `<tr><td class="l">${esc((PROJECTS.find((p) => p.code === x.project) || {}).name || x.project || x.customer)}</td>
+      <td class="l"><b>${esc(x.crName)}</b><div class="muted" style="font-size:11.5px">${esc(x.code)}</div></td>
+      <td>${esc(x.month || '')}</td><td>${fmt(r.devQty)}</td><td>${money(r.contract)}</td>
+      <td class="${ok ? 'okc' : 'badc'}">${pct(r.ratio)}</td>
+      <td class="l" style="font-size:12px">${esc(x.updatedBy || x.createdBy || '')}<div class="muted">${new Date(x.updatedAt).toLocaleString('vi-VN')}</div></td>
+      <td><div class="acts">
+        <button class="btn btn-sm" type="button" data-open="${esc(x.id)}">Mở để sửa</button>
+        <a class="btn btn-sm" href="/api/crs/pakd/saved/${encodeURIComponent(x.id)}/file">⬇ Xuất file</a>
+        <a class="btn btn-sm" href="/crs/loi-nhuan-du-an?pakd=${encodeURIComponent(x.id)}">Lợi nhuận thực tế →</a>
+        <button class="btn btn-sm btn-del" type="button" data-del="${esc(x.id)}">Xoá</button></div></td></tr>`;
+  }).join('');
+}
+$('savedQ').addEventListener('input', renderSaved); $('savedProj').addEventListener('change', renderSaved);
+$('savedBody').addEventListener('click', async (e) => {
+  const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
+  if (o) openSaved(o.dataset.open);
+  if (d) {
+    const x = SAVED.find((y) => y.id === d.dataset.del); if (!x || !confirm(`Xoá PAKD đã lưu "${x.code || x.crName}"? Không khôi phục được.`)) return;
+    const res = await fetch('/api/crs/pakd/saved/' + encodeURIComponent(x.id), { method: 'DELETE', credentials: 'same-origin' });
+    if (!res.ok) { $('savedStatus').textContent = 'Lỗi xoá: ' + ((await res.json().catch(() => ({}))).error || res.status); return; }
+    if (EDITING && EDITING.id === x.id) setEditing(null);
+    loadSaved();
+  }
+});
+async function openSaved(id){
+  $('savedStatus').textContent = 'Đang mở…'; $('savedStatus').className = 'status';
+  try {
+    const res = await fetch('/api/crs/pakd/saved/' + encodeURIComponent(id), { credentials: 'same-origin' }); const x = await res.json();
+    if (!res.ok) throw new Error(x.error || 'Lỗi ' + res.status);
+    if (!PROJECTS.some((p) => p.code === x.project)) throw new Error('Dự án ' + x.project + ' không còn trên tool.');
+    $('projSel').value = x.project; DATA = null; st.rows = [];
+    await loadProject(true);
+    if (!T) throw new Error('Không mở được mẫu PAKD của dự án.');
+    Object.assign(st.info, x.state.info); st.rows = x.state.rows; st.doc = x.state.doc; writeInfo(); lastAuto = { code: autoCode(), title: autoTitle() };
+    DATA = { prev: true, sections: [] }; setEditing({ id: x.id, code: x.code || x.crName });
+    $('crsName').textContent = x.state.crs || '📄 ' + x.fileName; $('crsHint').textContent = '';
+    renderTable(); refresh(); showTab('edit'); window.scrollTo(0, 0); $('savedStatus').textContent = '';
+  } catch (e) { console.error(e); $('savedStatus').textContent = 'Không mở được: ' + e.message; $('savedStatus').className = 'status err'; }
+}
+/** Tải file PAKD & Quotation đã làm sẵn lên: nhận dự án, đọc lại số liệu, lưu kèm file gốc. */
+async function uploadPakd(f){
+  const say = (h, cls) => { $('savedStatus').innerHTML = h; $('savedStatus').className = 'status' + (cls ? ' ' + cls : ''); };
+  say('Đang đọc ' + esc(f.name) + '…');
+  try {
+    const buf = await f.arrayBuffer(), d = readCrs(buf);
+    if (!d.prev || !d.prev.info) throw new Error('File không phải PAKD & Quotation (thiếu sheet Detail / PAKD). Muốn lập từ file Crs dev est thì dùng tab "Lập PAKD".');
+    const hay = low([f.name, d.prev.info.code, d.prev.info.title].join(' ')), has = (w) => w && hay.includes(low(w));
+    const hit = PROJECTS.filter((p) => p.hasTemplate && (has(p.customer) || has(p.name) || has(p.code)));
+    const p = hit.length === 1 ? hit[0] : PROJECTS.find((x) => x.code === $('savedProj').value) || (PROJECTS.filter((x) => x.hasTemplate).length === 1 ? PROJECTS.find((x) => x.hasTemplate) : null);
+    if (!p) throw new Error('Không nhận ra file thuộc dự án nào: chọn dự án ở ô lọc bên trái rồi tải lại.');
+    $('projSel').value = p.code; DATA = null; st.rows = []; setEditing(null);
+    await loadProject(true);
+    if (!T) throw new Error('Dự án ' + (p.name || p.code) + ' chưa có mẫu PAKD trên tool.');
+    applyCrs(d); $('crsName').textContent = '📄 ' + f.name;
+    const item = await savePakd(true, { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fname: f.name });
+    $('savedQ').value = ''; renderSaved();
+    say(`Đã lưu <b>${esc(item.code || item.crName)}</b> (${esc(p.name || p.code)}). <a href="/crs/loi-nhuan-du-an?pakd=${encodeURIComponent(item.id)}">Tính lợi nhuận thực tế →</a>`, 'ok');
+  } catch (e) { console.error(e); say(esc('Không lưu được: ' + e.message), 'err'); }
+}
+bindFile($('upBtn'), $('upFile'), uploadPakd);
+function showTab(t){
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  $('tabEdit').hidden = t !== 'edit'; $('tabSaved').hidden = t !== 'saved';
+  if (t === 'saved') loadSaved();
+}
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+/* ---------- Khởi động ---------- */
+(async function init(){
+  try {
+    const res = await fetch('/api/crs/pakd/projects', { credentials: 'same-origin' });
+    if (res.status === 401) { location.href = '/?next=' + encodeURIComponent(location.pathname); return; }
+    PROJECTS = (await res.json()).projects || [];
+  } catch (e) { PROJECTS = []; }
+  $('projSel').innerHTML = PROJECTS.map((p) => `<option value="${esc(p.code)}">${esc(p.name || p.code)}</option>`).join('');
+  const q = new URLSearchParams(location.search).get('project'); if (q && PROJECTS.some((p) => p.code === q)) $('projSel').value = q;
+  loadProject();
+  loadSaved(); if (new URLSearchParams(location.search).get('tab') === 'saved') showTab('saved');
+})();
+</script>
+</body>
+</html>
