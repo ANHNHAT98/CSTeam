@@ -461,8 +461,8 @@ const defTester = (dev) => dev ? Math.max(step(), ceilStep(dev * (st.info.tester
 function readInfo(){ for (const [k, id] of Object.entries(F)) st.info[k] = NUMF.has(k) ? Number($(id).value) || 0 : $(id).value.trim(); }
 function writeInfo(){ for (const [k, id] of Object.entries(F)) $(id).value = st.info[k] ?? ''; }
 const monthOf = () => { const d = st.info.date ? new Date(st.info.date) : new Date(); return { m: d.getMonth() + 1, y: d.getFullYear() }; };
-const autoCode = () => `${st.info.customer}_Cr tháng ${monthOf().m} - ${st.info.crName}`;
-const autoTitle = () => `Quotation for Change Request ${st.info.customer} - ${st.info.crName}`;
+const autoCode = () => `${st.info.customer || ''}_Cr tháng ${monthOf().m}` + (st.info.crName ? ` - ${st.info.crName}` : '');
+const autoTitle = () => `Quotation for Change Request ${st.info.customer || ''}` + (st.info.crName ? ` - ${st.info.crName}` : '');
 let lastAuto = { code: '', title: '' };
 function syncAuto(){ // mã dự án / tiêu đề tự theo tên Cr, trừ khi người dùng đã sửa tay
   if (!st.info.code || st.info.code === lastAuto.code) { st.info.code = autoCode(); $('fCode').value = st.info.code; }
@@ -607,7 +607,7 @@ function refreshRow(i){
   x.note = cut ? 'Giảm' : ''; tr.querySelector('[data-c="note"]').textContent = x.note;
 }
 function refresh(){
-  if (!T || !st.rows.length) { $('exportBtn').disabled = true; $('saveBtn').disabled = true; return; }
+  if (!T || !st.rows.length) { $('exportBtn').disabled = true; $('saveBtn').disabled = true; if (!st.rows.length) $('sum').innerHTML = '<div class="muted" style="font-size:13px">Chưa có dữ liệu.</div>'; return; }
   const s = (k) => st.rows.reduce((a, x) => a + (x[k] || 0), 0);
   [['tAI', 'ai'], ['tSE', 'se'], ['tDev', 'dev'], ['tTester', 'tester'], ['tFin', 'fin']].forEach(([id, k]) => { if ($(id)) $(id).textContent = fmt(s(k)); });
   if ($('tSum')) $('tSum').textContent = fmt(s('dev') + s('tester')); if ($('tBuf')) $('tBuf').textContent = fmt(st.rows.reduce((a, x) => a + bufOf(x), 0), 3);
@@ -831,13 +831,21 @@ async function savePakd(asNew, up){
     const res = await fetch('/api/crs/pakd/saved', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || 'Lỗi ' + res.status);
-    DATA = { prev: true, sections: [] }; setEditing({ id: d.item.id, code: d.item.code || d.item.crName }); saveDraft();
-    $('exportStatus').innerHTML = `Đã lưu lúc ${new Date().toLocaleTimeString('vi-VN')}. <a href="/crs/loi-nhuan-du-an?pakd=${encodeURIComponent(d.item.id)}">Tính lợi nhuận thực tế →</a>`; $('exportStatus').className = 'status ok';
-    await loadSaved(); btn.disabled = false; return d.item;
-  } catch (e) { console.error(e); $('exportStatus').textContent = 'Lỗi lưu: ' + e.message; $('exportStatus').className = 'status err'; if (up) { btn.disabled = false; throw e; } }
-  btn.disabled = false;
+    await resetEditor(); // lưu xong: dọn bảng để lập PAKD mới, bản vừa lưu nằm ở tab PAKD đã lưu
+    $('exportStatus').innerHTML = `Đã lưu <b>${esc(d.item.code || d.item.crName)}</b> lúc ${new Date().toLocaleTimeString('vi-VN')}, bảng đã dọn để lập PAKD mới. <a href="/crs/loi-nhuan-du-an?pakd=${encodeURIComponent(d.item.id)}">Tính lợi nhuận thực tế →</a> · <button class="linkbtn" type="button" data-reopen="${esc(d.item.id)}">Mở lại bản vừa lưu</button>`; $('exportStatus').className = 'status ok';
+    await loadSaved(); btn.disabled = !st.rows.length; return d.item;
+  } catch (e) { console.error(e); $('exportStatus').textContent = 'Lỗi lưu: ' + e.message; $('exportStatus').className = 'status err'; if (up) { btn.disabled = !st.rows.length; throw e; } }
+  btn.disabled = !st.rows.length;
 }
 $('saveBtn').addEventListener('click', () => savePakd(false));
+$('exportStatus').addEventListener('click', (e) => { const b = e.target.closest('[data-reopen]'); if (b) openSaved(b.dataset.reopen); });
+/** Dọn bảng về trạng thái trống của dự án đang chọn (bỏ bản nháp, bỏ chế độ sửa). */
+async function resetEditor(){
+  try { localStorage.removeItem(draftKey()); } catch (e) {}
+  DATA = null; st.rows = []; st.doc = null; setEditing(null);
+  $('crsName').textContent = '⬆ Chọn hoặc kéo thả file .xlsx'; $('crsHint').textContent = '';
+  renderTable(); await loadProject(true); refresh();
+}
 
 async function loadSaved(){
   try {
@@ -894,7 +902,7 @@ async function openSaved(id){
     Object.assign(st.info, x.state.info); st.rows = x.state.rows; st.doc = x.state.doc; writeInfo(); lastAuto = { code: autoCode(), title: autoTitle() };
     DATA = { prev: true, sections: [] }; setEditing({ id: x.id, code: x.code || x.crName });
     $('crsName').textContent = x.state.crs || '📄 ' + x.fileName; $('crsHint').textContent = '';
-    renderTable(); refresh(); showTab('edit'); window.scrollTo(0, 0); $('savedStatus').textContent = '';
+    renderTable(); refresh(); showTab('edit'); window.scrollTo(0, 0); $('savedStatus').textContent = ''; $('exportStatus').textContent = '';
   } catch (e) { console.error(e); $('savedStatus').textContent = 'Không mở được: ' + e.message; $('savedStatus').className = 'status err'; }
 }
 /** Tải file PAKD & Quotation đã làm sẵn lên: nhận dự án, đọc lại số liệu, lưu kèm file gốc. */
