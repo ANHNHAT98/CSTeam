@@ -628,7 +628,6 @@ function refresh(){
     <div class="gap">Final Dev ${fmt(R.devQty)} md so với Manual Code ${fmt(R.se)} md và AI ${fmt(R.ai)} md. Final màu đỏ: thấp hơn Buffer làm tròn (đã giảm).</div>
     ${missing ? `<div class="warn">${missing} dòng dev chưa est Manual Code: chi phí nhân công đang tính thiếu.</div>` : ''}`;
   $('exportBtn').disabled = false; $('saveBtn').disabled = false; LAST = R;
-  saveDraft();
 }
 
 $('estBody').addEventListener('input', (e) => {
@@ -684,7 +683,7 @@ async function loadTemplate(buf, name){
   $('tplHint').textContent = '';
   if (DATA) applyCrs(DATA); else refresh();
 }
-async function loadProject(skipDraft){
+async function loadProject(){
   const p = project(); st.info = { creator: st.info.creator }; lastAuto = { code: '', title: '' }; // ngày tạo về hôm nay khi đổi dự án
   $('crsTplBtn').href = '/api/crs/pakd/crs-template?project=' + encodeURIComponent(p.code || '');
   TPL = null; T = null; refresh();
@@ -694,7 +693,6 @@ async function loadProject(skipDraft){
     const res = await fetch('/api/crs/pakd/template/' + encodeURIComponent(p.code), { credentials: 'same-origin' });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Lỗi ' + res.status);
     await loadTemplate(await res.arrayBuffer(), `Mẫu ${p.name || p.code}`);
-    if (!skipDraft) restoreDraft();
   } catch (e) { console.error(e); $('tplHint').innerHTML = `<span style="color:var(--danger)">Không mở được mẫu: ${esc(e.message)}</span>`; }
 }
 function bindFile(btn, input, handler){
@@ -712,17 +710,8 @@ $('projSel').addEventListener('change', () => { DATA = null; st.rows = []; setEd
 $('fCreator').addEventListener('change', () => localStorage.setItem('pakdCreator', $('fCreator').value.trim()));
 $('fCrName').addEventListener('input', () => { st.info._autoName = false; });
 
-/* ---------- Bản nháp trên máy (lỡ tải lại trang vẫn còn) ---------- */
-const draftKey = () => 'pakdDraft:' + $('projSel').value;
-function saveDraft(){ try { localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), info: st.info, rows: st.rows, doc: st.doc, crs: $('crsName').textContent, editing: EDITING })); } catch (e) {} }
-function restoreDraft(){
-  try {
-    const d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); if (!d || !d.rows || !d.rows.length) return;
-    Object.assign(st.info, d.info); st.rows = d.rows; st.doc = d.doc; writeInfo(); lastAuto = { code: autoCode(), title: autoTitle() };
-    $('crsName').textContent = d.crs || 'Bản nháp'; if (d.editing) { DATA = { prev: true, sections: [] }; setEditing(d.editing); } renderTable(); refresh();
-    $('crsHint').innerHTML = `Đang mở bản nháp lúc ${new Date(d.at).toLocaleString('vi-VN')}. Nạp file Crs khác để làm mới.`;
-  } catch (e) {}
-}
+/* Không giữ bản nháp: mỗi lần vào trang là bảng trống. Xoá bản nháp cũ còn sót trên máy. */
+try { Object.keys(localStorage).filter((k) => k.startsWith('pakdDraft:')).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
 
 /* =====================================================================
    6. Xuất file: sửa XML của mẫu, giữ nguyên mọi phần khác
@@ -841,10 +830,9 @@ $('saveBtn').addEventListener('click', () => savePakd(false));
 $('exportStatus').addEventListener('click', (e) => { const b = e.target.closest('[data-reopen]'); if (b) openSaved(b.dataset.reopen); });
 /** Dọn bảng về trạng thái trống của dự án đang chọn (bỏ bản nháp, bỏ chế độ sửa). */
 async function resetEditor(){
-  try { localStorage.removeItem(draftKey()); } catch (e) {}
   DATA = null; st.rows = []; st.doc = null; setEditing(null);
   $('crsName').textContent = '⬆ Chọn hoặc kéo thả file .xlsx'; $('crsHint').textContent = '';
-  renderTable(); await loadProject(true); refresh();
+  renderTable(); await loadProject(); refresh();
 }
 
 async function loadSaved(){
@@ -897,7 +885,7 @@ async function openSaved(id){
     if (!res.ok) throw new Error(x.error || 'Lỗi ' + res.status);
     if (!PROJECTS.some((p) => p.code === x.project)) throw new Error('Dự án ' + x.project + ' không còn trên tool.');
     $('projSel').value = x.project; DATA = null; st.rows = [];
-    await loadProject(true);
+    await loadProject();
     if (!T) throw new Error('Không mở được mẫu PAKD của dự án.');
     Object.assign(st.info, x.state.info); st.rows = x.state.rows; st.doc = x.state.doc; writeInfo(); lastAuto = { code: autoCode(), title: autoTitle() };
     DATA = { prev: true, sections: [] }; setEditing({ id: x.id, code: x.code || x.crName });
@@ -917,7 +905,7 @@ async function uploadPakd(f){
     const p = hit.length === 1 ? hit[0] : PROJECTS.find((x) => x.code === $('savedProj').value) || (PROJECTS.filter((x) => x.hasTemplate).length === 1 ? PROJECTS.find((x) => x.hasTemplate) : null);
     if (!p) throw new Error('Không nhận ra file thuộc dự án nào: chọn dự án ở ô lọc bên trái rồi tải lại.');
     $('projSel').value = p.code; DATA = null; st.rows = []; setEditing(null);
-    await loadProject(true);
+    await loadProject();
     if (!T) throw new Error('Dự án ' + (p.name || p.code) + ' chưa có mẫu PAKD trên tool.');
     applyCrs(d); $('crsName').textContent = '📄 ' + f.name;
     const item = await savePakd(true, { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fname: f.name });
