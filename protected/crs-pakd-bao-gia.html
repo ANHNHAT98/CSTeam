@@ -105,7 +105,7 @@
   #savedTbl .acts a,#savedTbl .acts button{font-size:12px;padding:5px 9px;text-decoration:none;}
   .btn-del{color:var(--danger)!important;}
   .okc{color:var(--success);font-weight:600;} .badc{color:var(--danger);font-weight:600;}
-  .filterbar{display:flex;gap:10px;margin-bottom:10px;} .filterbar input{max-width:320px;} .filterbar select{max-width:200px;}
+  .filterbar{display:flex;gap:10px;margin-bottom:10px;} .filterbar input{max-width:320px;} .filterbar select{max-width:200px;} .filterbar .upbtn{margin-left:auto;cursor:pointer;white-space:nowrap;} .filterbar .upbtn.drag{outline:2px dashed var(--primary,#2563eb);}
 </style>
 </head>
 <body>
@@ -122,7 +122,7 @@
 
   <div id="tabSaved" hidden>
     <div class="panel">
-      <div class="filterbar"><select id="savedProj" aria-label="Lọc dự án"><option value="">Tất cả dự án</option></select><input type="text" id="savedQ" placeholder="Tìm theo tên Cr, mã dự án, người lưu…" aria-label="Tìm"></div>
+      <div class="filterbar"><select id="savedProj" aria-label="Lọc dự án"><option value="">Tất cả dự án</option></select><input type="text" id="savedQ" placeholder="Tìm theo tên Cr, mã dự án, người lưu…" aria-label="Tìm"><label class="btn btn-primary upbtn" id="upBtn" title="Lưu file PAKD &amp; Quotation đã làm sẵn (xlsx) vào danh sách">⬆ Tải file PAKD lên<input type="file" id="upFile" accept=".xlsx" hidden></label></div>
       <div class="tw"><table id="savedTbl">
         <thead><tr><th class="l">Dự án</th><th class="l">Tên Cr / Mã dự án</th><th>Tháng</th><th>Final Dev</th><th>Giá trị hợp đồng</th><th>Lợi nhuận (KH)</th><th class="l">Lưu bởi</th><th></th></tr></thead>
         <tbody id="savedBody"><tr><td colspan="8" class="empty">Đang tải…</td></tr></tbody>
@@ -820,10 +820,10 @@ function setEditing(e){
   $('saveBtn').textContent = EDITING ? '💾 Lưu thay đổi' : '💾 Lưu PAKD';
 }
 const toB64 = (blob) => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(blob); });
-async function savePakd(asNew){
+async function savePakd(asNew, up){
   const btn = $('saveBtn'); btn.disabled = true; $('exportStatus').textContent = 'Đang lưu…'; $('exportStatus').className = 'status';
   try {
-    const { blob, fname, R } = await buildFile(), { m, y } = monthOf();
+    const built = await buildFile(), { R } = built, { blob, fname } = up || built, { m, y } = monthOf(); // up: file PAKD tải lên, lưu nguyên bản gốc
     const body = { id: asNew ? undefined : EDITING && EDITING.id, project: $('projSel').value, customer: st.info.customer, crName: st.info.crName, code: st.info.code,
       month: `${String(m).padStart(2, '0')}/${y}`, fileName: fname, fileB64: await toB64(blob),
       summary: { contract: R.contract, net: R.net, labour: R.labour, profit: R.profit, ratio: R.ratio, devQty: R.devQty, docQty: R.docQty, se: R.se },
@@ -833,8 +833,8 @@ async function savePakd(asNew){
     if (!res.ok) throw new Error(d.error || 'Lỗi ' + res.status);
     DATA = { prev: true, sections: [] }; setEditing({ id: d.item.id, code: d.item.code || d.item.crName }); saveDraft();
     $('exportStatus').innerHTML = `Đã lưu lúc ${new Date().toLocaleTimeString('vi-VN')}. <a href="/crs/loi-nhuan-du-an?pakd=${encodeURIComponent(d.item.id)}">Tính lợi nhuận thực tế →</a>`; $('exportStatus').className = 'status ok';
-    loadSaved();
-  } catch (e) { console.error(e); $('exportStatus').textContent = 'Lỗi lưu: ' + e.message; $('exportStatus').className = 'status err'; }
+    await loadSaved(); btn.disabled = false; return d.item;
+  } catch (e) { console.error(e); $('exportStatus').textContent = 'Lỗi lưu: ' + e.message; $('exportStatus').className = 'status err'; if (up) { btn.disabled = false; throw e; } }
   btn.disabled = false;
 }
 $('saveBtn').addEventListener('click', () => savePakd(false));
@@ -897,6 +897,27 @@ async function openSaved(id){
     renderTable(); refresh(); showTab('edit'); window.scrollTo(0, 0); $('savedStatus').textContent = '';
   } catch (e) { console.error(e); $('savedStatus').textContent = 'Không mở được: ' + e.message; $('savedStatus').className = 'status err'; }
 }
+/** Tải file PAKD & Quotation đã làm sẵn lên: nhận dự án, đọc lại số liệu, lưu kèm file gốc. */
+async function uploadPakd(f){
+  const say = (h, cls) => { $('savedStatus').innerHTML = h; $('savedStatus').className = 'status' + (cls ? ' ' + cls : ''); };
+  say('Đang đọc ' + esc(f.name) + '…');
+  try {
+    const buf = await f.arrayBuffer(), d = readCrs(buf);
+    if (!d.prev || !d.prev.info) throw new Error('File không phải PAKD & Quotation (thiếu sheet Detail / PAKD). Muốn lập từ file Crs dev est thì dùng tab "Lập PAKD".');
+    const hay = low([f.name, d.prev.info.code, d.prev.info.title].join(' ')), has = (w) => w && hay.includes(low(w));
+    const hit = PROJECTS.filter((p) => p.hasTemplate && (has(p.customer) || has(p.name) || has(p.code)));
+    const p = hit.length === 1 ? hit[0] : PROJECTS.find((x) => x.code === $('savedProj').value) || (PROJECTS.filter((x) => x.hasTemplate).length === 1 ? PROJECTS.find((x) => x.hasTemplate) : null);
+    if (!p) throw new Error('Không nhận ra file thuộc dự án nào: chọn dự án ở ô lọc bên trái rồi tải lại.');
+    $('projSel').value = p.code; DATA = null; st.rows = []; setEditing(null);
+    await loadProject(true);
+    if (!T) throw new Error('Dự án ' + (p.name || p.code) + ' chưa có mẫu PAKD trên tool.');
+    applyCrs(d); $('crsName').textContent = '📄 ' + f.name;
+    const item = await savePakd(true, { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fname: f.name });
+    $('savedQ').value = ''; renderSaved();
+    say(`Đã lưu <b>${esc(item.code || item.crName)}</b> (${esc(p.name || p.code)}). <a href="/crs/loi-nhuan-du-an?pakd=${encodeURIComponent(item.id)}">Tính lợi nhuận thực tế →</a>`, 'ok');
+  } catch (e) { console.error(e); say(esc('Không lưu được: ' + e.message), 'err'); }
+}
+bindFile($('upBtn'), $('upFile'), uploadPakd);
 function showTab(t){
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
   $('tabEdit').hidden = t !== 'edit'; $('tabSaved').hidden = t !== 'saved';
