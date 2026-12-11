@@ -1535,7 +1535,7 @@ async function computeKpiMonth(month, trigger) {
     await run('cs21', 'CS21', async () => kpiAi.scoreMember(ais, { month, member, level, config }));
     await run('cs23', 'CS23', async () => kpiCert.scoreMember(certs, { month, member, level, config }));
     await run('cs25', 'CS25', async () => kpiCrPlan.scoreMember(crplans, { month, member, level, config }));
-    kpiMonthly.normalizeWeights(row.kpis);
+    kpiMonthly.normalizeWeights(row.kpis, m.weights);
     row.total = kpiMonthly.totalOf(row.kpis);
     members.push(row);
   }

@@ -55,6 +55,7 @@ async function setupFor(month, creatorsCfg) {
       by: s && BY_MODES.includes(s.by) ? s.by : 'assign',
       active: s ? s.active !== false : true,
       off: s && Array.isArray(s.off) ? s.off.filter((k) => KPI_KEYS.includes(k)) : [],
+      weights: s && s.weights && typeof s.weights === 'object' ? s.weights : null, // trọng số nhập tay của tháng (tổng 100%)
     };
   });
   return {
@@ -63,6 +64,13 @@ async function setupFor(month, creatorsCfg) {
     fromMonth: src ? src.month : null, savedAt: src ? src.savedAt : null, savedBy: src ? src.savedBy : null,
     months: all.map((x) => x.month).sort().reverse(),
   };
+}
+
+function cleanWeights(w, off) {
+  if (!w || typeof w !== 'object') return null;
+  const out = {};
+  Object.entries(w).forEach(([k, v]) => { const n = Number(v); if (KPI_KEYS.includes(k) && !(off || []).includes(k) && Number.isFinite(n) && n > 0) out[k] = round(n, 4); });
+  return Object.keys(out).length ? out : null;
 }
 
 async function saveSetup(month, list, levels, user) {
@@ -74,7 +82,10 @@ async function saveSetup(month, list, levels, user) {
     by: BY_MODES.includes(m.by) ? m.by : 'assign',
     active: m.active !== false,
     off: Array.isArray(m.off) ? [...new Set(m.off)].filter((k) => KPI_KEYS.includes(k)) : [],
+    weights: cleanWeights(m.weights, m.off),
   }));
+  const bad = members.filter((m) => m.active && m.level && m.weights && Math.abs(Object.values(m.weights).reduce((a, b) => a + b, 0) - 100) > 0.01);
+  if (bad.length) throw new Error('Tổng trọng số phải đúng 100%: ' + bad.map((m) => `${m.email.split('@')[0]} (${round(Object.values(m.weights).reduce((a, b) => a + b, 0))}%)`).join(', '));
   const rec = { month, members, savedAt: new Date().toISOString(), savedBy: user || '' };
   await membersStore.mutate((cur) => {
     const rest = (Array.isArray(cur) ? cur : []).filter((x) => x && isMonth(x.month) && x.month !== month);
@@ -83,15 +94,19 @@ async function saveSetup(month, list, levels, user) {
   return rec;
 }
 
-/** Tháng nào bật bao nhiêu KPI thì trọng số các KPI đang áp dụng được chia lại theo tỉ lệ cho đủ 100%
-    (vd Junior tắt CS07 15% → còn 85% → CS01 20% thành 23,53%…). Giữ trọng số gốc ở baseWeight. */
-function normalizeWeights(kpis) {
-  const used = Object.values(kpis).filter((k) => k.applicable && Number(k.weight) > 0);
-  const sum = used.reduce((s, k) => s + Number(k.weight), 0);
+/** Trọng số tháng: dùng trọng số nhập tay ở setup (custom, tổng 100%); KPI nào không nhập thì lấy trọng số Master KPI.
+    Nếu tổng các KPI đang áp dụng ≠ 100% (vd tắt CS07 mà không nhập lại) thì chia lại theo tỉ lệ cho đủ 100%. Trọng số Master giữ ở baseWeight. */
+function normalizeWeights(kpis, custom) {
+  const c = custom && typeof custom === 'object' ? custom : {};
+  const used = Object.entries(kpis).filter(([key, k]) => k.applicable && Number(c[key] != null ? c[key] : k.weight) > 0);
+  const raw = Object.fromEntries(used.map(([key, k]) => [key, Number(c[key] != null ? c[key] : k.weight)]));
+  const sum = Object.values(raw).reduce((s, x) => s + x, 0);
+  Object.entries(kpis).forEach(([key, k]) => { if (k.applicable && raw[key] == null) { k.baseWeight = Number(k.weight) || 0; k.weight = 0; k.points = 0; } });
   if (!sum) return kpis;
-  used.forEach((k) => {
+  used.forEach(([key, k]) => {
     k.baseWeight = Number(k.weight);
-    k.weight = round((k.baseWeight * 100) / sum, 4);
+    k.custom = c[key] != null;
+    k.weight = round((raw[key] * 100) / sum, 4);
     k.points = k.progress == null ? 0 : round((k.progress * k.weight) / 100);
   });
   return kpis;

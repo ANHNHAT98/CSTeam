@@ -50,7 +50,10 @@
   .banner.saved{background:#E8F3EC;color:#245C3A;} .banner.inherited{background:#FFF3DC;color:#7A4F08;} .banner.default{background:#FBEAEC;color:#8C2633;}
   .kc{display:flex;flex-wrap:wrap;gap:3px 4px;} .kc label{font-size:11.5px;display:flex;align-items:center;gap:2px;background:#EAF1F8;border-radius:6px;padding:2px 5px;cursor:pointer;font-family:'IBM Plex Mono',monospace;}
   .kc label.na{background:#F1F3F6;color:#A7B5C6;cursor:default;text-decoration:line-through;} .kc label.offk{background:#F4F7FB;color:var(--muted);}
-  .wsum{font-weight:700;} .kc label i{font-style:normal;font-size:10.5px;color:var(--muted);min-width:34px;text-align:right;} .kc{max-width:300px;}
+  .wsum{font-weight:700;} .wsum .bad{color:var(--danger);} .wsum .okw{color:var(--success);} .kc{max-width:380px;}
+  .kc .wi{width:52px;font:inherit;font-size:11.5px;padding:1px 3px;border:1px solid var(--grid-line-strong);border-radius:4px;text-align:right;background:#fff;}
+  .kc .wi:disabled{background:transparent;border-color:transparent;}
+  button.mini{display:block;margin:4px auto 0;font-size:11px;padding:2px 8px;border-radius:6px;}
   .empty{color:var(--muted);font-size:13.5px;padding:10px 0;}
 </style>
 </head>
@@ -72,13 +75,13 @@
     </div>
     <div class="panel">
       <div style="overflow-x:auto" id="setupTbl"></div>
-      <p class="meta" style="margin:10px 0 0">KPI gạch ngang = không áp dụng cho level đó (Master KPI). Bỏ tick 1 KPI = tháng này không xét KPI đó; trọng số các KPI còn lại được <b>chia lại theo tỉ lệ cho đủ 100%</b> (số % cạnh mỗi KPI). Leader không xét KPI nên không có trong danh sách. Dự án dùng cho CS01/CS02/CS03/CS05/CS07 — để trống thì mỗi KPI dùng dự án mặc định của trang đó.</p>
+      <p class="meta" style="margin:10px 0 0">KPI gạch ngang = không áp dụng cho level đó (Master KPI). Bỏ tick 1 KPI = tháng này không xét KPI đó. <b>Trọng số tháng nhập tuỳ ý</b> trong ô cạnh mỗi KPI, miễn tổng đúng <b>100%</b> mới lưu được; bấm <b>↺ Tự chia</b> để điền lại theo trọng số Master KPI chia theo tỉ lệ. Leader không xét KPI nên không có trong danh sách. Dự án dùng cho CS01/CS02/CS03/CS05/CS07 — để trống thì mỗi KPI dùng dự án mặc định của trang đó.</p>
     </div>
   </div>
 
   <!-- ===== CHỐT ===== -->
   <div class="only-result">
-    <p class="sub">Tự động chốt lúc <b>12:00 ngày 5 hằng tháng</b> cho <b>tháng trước</b>, theo setup của tháng đó: mỗi thành viên được tính điểm từng KPI (CS01, CS02, CS03, CS05, CS07, CS21, CS23, CS25) bằng đúng cách tính của trang KPI tương ứng. Điểm KPI = Progress × trọng số tháng (trọng số Master KPI chia lại cho đủ 100% theo các KPI đang áp dụng); <b>Tổng KPI</b> = tổng điểm. KPI chưa có dữ liệu tính 0 điểm và được đánh dấu.</p>
+    <p class="sub">Tự động chốt lúc <b>12:00 ngày 5 hằng tháng</b> cho <b>tháng trước</b>, theo setup của tháng đó: mỗi thành viên được tính điểm từng KPI (CS01, CS02, CS03, CS05, CS07, CS21, CS23, CS25) bằng đúng cách tính của trang KPI tương ứng. Điểm KPI = Progress × trọng số tháng (theo setup tháng, tổng 100%); <b>Tổng KPI</b> = tổng điểm. KPI chưa có dữ liệu tính 0 điểm và được đánh dấu.</p>
     <div class="panel">
       <div class="bar">
         <div class="field"><label for="month">Tháng</label><input type="month" id="month"></div>
@@ -142,42 +145,68 @@ async function loadSetup(month){
     $('sStatus').textContent = '';
   } catch (e) { $('sStatus').textContent = 'Lỗi: ' + e.message; $('sStatus').className = 'status err'; }
 }
+/* Trọng số tháng: mỗi KPI đang tick có ô nhập %, tổng phải đúng 100%. Gợi ý = trọng số Master KPI chia lại theo tỉ lệ. */
+function suggest(lv, keys){
+  const w = S.weights[lv] || {}; const sum = keys.reduce((s, k) => s + (w[k] || 0), 0); if (!sum) return {};
+  const out = {}; keys.forEach(k => { out[k] = Math.round(w[k] * 10000 / sum) / 100; });
+  const diff = Math.round((100 - Object.values(out).reduce((a, b) => a + b, 0)) * 100) / 100;
+  if (diff && keys.length) { const big = keys.reduce((a, b) => out[b] > out[a] ? b : a); out[big] = Math.round((out[big] + diff) * 100) / 100; }
+  return out;
+}
+function onKeys(tr){ const w = S.weights[tr.querySelector('.lv').value] || {}; return [...tr.querySelectorAll('.k')].filter(cb => w[cb.value] != null && cb.checked).map(cb => cb.value); }
+function fillSuggest(tr){ const sg = suggest(tr.querySelector('.lv').value, onKeys(tr)); tr.querySelectorAll('.wi').forEach(inp => { inp.value = sg[inp.dataset.k] != null ? String(sg[inp.dataset.k]) : ''; }); }
 function rowWeight(tr){
   const lv = tr.querySelector('.lv').value; const w = (S.weights[lv] || {});
-  const cbs = [...tr.querySelectorAll('.k')];
-  const sum = cbs.reduce((s, cb) => s + (w[cb.value] != null && cb.checked ? w[cb.value] : 0), 0);
-  const n = cbs.filter(cb => w[cb.value] != null && cb.checked).length;
-  cbs.forEach(cb => {
-    const ok = w[cb.value] != null; const lab = cb.parentElement; const on = ok && cb.checked;
+  let sum = 0, n = 0;
+  tr.querySelectorAll('.k').forEach(cb => {
+    const ok = w[cb.value] != null; const lab = cb.closest('label'); const on = ok && cb.checked; const inp = tr.querySelector('.wi[data-k="' + cb.value + '"]');
     cb.disabled = !ok; lab.classList.toggle('na', !ok); lab.classList.toggle('offk', ok && !cb.checked);
-    const eff = on && sum ? w[cb.value] * 100 / sum : null;
-    lab.querySelector('i').textContent = eff == null ? '' : fmt(eff, 1) + '%';
-    lab.title = !ok ? (lv ? 'Không áp dụng cho ' + lv : 'Chọn role trước') : on ? 'Trọng số gốc ' + w[cb.value] + '% → tháng này ' + fmt(eff) + '%' : 'Tắt trong tháng (gốc ' + w[cb.value] + '%)';
+    inp.disabled = !on; if (!on) inp.value = '';
+    lab.title = !ok ? (lv ? 'Không áp dụng cho ' + lv : 'Chọn role trước') : 'Trọng số Master KPI: ' + w[cb.value] + '%';
+    if (on) { n++; sum += Number(String(inp.value).replace(',', '.')) || 0; }
   });
-  const el = tr.querySelector('.wsum');
-  el.innerHTML = !lv ? '—' : !n ? '<span style="color:#B23A48">0 KPI</span>' : '100%<span class="sm">' + n + ' KPI' + (sum !== 100 ? ' · gốc ' + sum + '% → chia lại' : '') + '</span>';
+  sum = Math.round(sum * 100) / 100;
+  const ok100 = Math.abs(sum - 100) < 0.01;
+  tr.dataset.sum = sum; tr.dataset.need = lv && tr.querySelector('.act').checked && n ? '1' : '';
+  tr.querySelector('.wsum').innerHTML = !lv ? '—' : !n ? '<span class="bad">0 KPI</span>' : '<span class="' + (ok100 ? 'okw' : 'bad') + '">' + fmt(sum) + '%</span><span class="sm">' + n + ' KPI' + (ok100 ? '' : ' · cần đủ 100%') + '</span><button type="button" class="mini rs" title="Điền lại theo trọng số Master KPI, chia theo tỉ lệ cho đủ 100%">↺ Tự chia</button>';
 }
 function renderSetup(){
-  $('setupTbl').innerHTML = '<table class="cfg"><thead><tr><th class="l">Thành viên</th><th>Tính KPI</th><th>Role (level)</th><th class="l">KPI áp dụng trong tháng<small>% = trọng số tháng này</small></th><th>Tổng trọng số</th><th>Ticket CS01/CS02 theo</th><th class="l">Dự án phụ trách</th></tr></thead><tbody>'
+  $('setupTbl').innerHTML = '<table class="cfg"><thead><tr><th class="l">Thành viên</th><th>Tính KPI</th><th>Role (level)</th><th class="l">KPI áp dụng &amp; trọng số tháng (%)<small>nhập tuỳ ý, tổng đúng 100%</small></th><th>Tổng trọng số</th><th>Ticket CS01/CS02 theo</th><th class="l">Dự án phụ trách</th></tr></thead><tbody>'
     + S.members.map((m, i) => '<tr data-i="' + i + '"><td class="l"><div class="nm">' + esc(shortName(m)) + '</div><div class="em">' + esc(m.email) + '</div></td>'
       + '<td><input type="checkbox" class="act"' + (m.active ? ' checked' : '') + '></td>'
       + '<td><select class="lv"><option value="">— chọn —</option>' + S.levels.map(l => '<option' + (l === m.level ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td>'
-      + '<td class="l"><div class="kc">' + S.kpiList.map(k => '<label><input type="checkbox" class="k" value="' + k.key + '"' + (m.off.includes(k.key) ? '' : ' checked') + '>' + k.code + '<i></i></label>').join('') + '</div></td>'
+      + '<td class="l"><div class="kc">' + S.kpiList.map(k => '<label><input type="checkbox" class="k" value="' + k.key + '"' + (m.off.includes(k.key) ? '' : ' checked') + '>' + k.code + '<input type="number" class="wi" data-k="' + k.key + '" min="0" max="100" step="0.01"></label>').join('') + '</div></td>'
       + '<td><span class="wsum"></span></td>'
       + '<td><select class="by">' + [['assign', 'Được giao'], ['owner', 'Người tạo'], ['projectOwner', 'Owner dự án']].map(([v, t]) => '<option value="' + v + '"' + (v === m.by ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td>'
       + '<td class="l"><div class="pj">' + S.projects.map(p => '<label><input type="checkbox" class="p" value="' + esc(p.code) + '"' + (m.projects.includes(p.code) ? ' checked' : '') + '>' + esc(p.name) + '</label>').join('') + '</div></td></tr>').join('') + '</tbody></table>';
-  $('setupTbl').querySelectorAll('tbody tr').forEach(tr => { rowWeight(tr); tr.addEventListener('change', () => rowWeight(tr)); });
+  $('setupTbl').querySelectorAll('tbody tr').forEach(tr => {
+    const m = S.members[Number(tr.dataset.i)];
+    if (m.weights && Object.keys(m.weights).length) tr.querySelectorAll('.wi').forEach(inp => { const v = m.weights[inp.dataset.k]; inp.value = v != null ? String(Math.round(v * 100) / 100) : ''; });
+    else fillSuggest(tr);
+    rowWeight(tr);
+    tr.addEventListener('input', e => { if (e.target.classList.contains('wi')) rowWeight(tr); });
+    tr.addEventListener('change', e => {
+      const t = e.target;
+      if (t.classList.contains('lv')) fillSuggest(tr);
+      else if (t.classList.contains('k') && t.checked) { const inp = tr.querySelector('.wi[data-k="' + t.value + '"]'); inp.disabled = false; inp.value = String((S.weights[tr.querySelector('.lv').value] || {})[t.value] || ''); }
+      rowWeight(tr);
+    });
+    tr.addEventListener('click', e => { if (e.target.classList.contains('rs')) { fillSuggest(tr); rowWeight(tr); } });
+  });
 }
 function collectSetup(){
   return [...$('setupTbl').querySelectorAll('tbody tr')].map(tr => {
     const m = S.members[Number(tr.dataset.i)];
     return { email: m.email, active: tr.querySelector('.act').checked, level: tr.querySelector('.lv').value, by: tr.querySelector('.by').value,
-      off: [...tr.querySelectorAll('.k')].filter(x => !x.checked).map(x => x.value), projects: [...tr.querySelectorAll('.p:checked')].map(x => x.value) };
+      off: [...tr.querySelectorAll('.k')].filter(x => !x.checked).map(x => x.value),
+      weights: Object.fromEntries([...tr.querySelectorAll('.wi')].filter(x => !x.disabled && x.value !== '').map(x => [x.dataset.k, Number(String(x.value).replace(',', '.'))])), projects: [...tr.querySelectorAll('.p:checked')].map(x => x.value) };
   });
 }
 if (MODE === 'setup') {
   $('saveSetup').onclick = async () => {
     const members = collectSetup(); const month = $('sMonth').value;
+    const off100 = [...$('setupTbl').querySelectorAll('tbody tr')].filter(tr => tr.dataset.need && Math.abs(Number(tr.dataset.sum) - 100) >= 0.01).map(tr => S.members[Number(tr.dataset.i)].email.split('@')[0] + ' (' + fmt(Number(tr.dataset.sum)) + '%)');
+    if (off100.length) { $('sStatus').textContent = 'Tổng trọng số phải đúng 100%: ' + off100.join(', '); $('sStatus').className = 'status err'; return; }
     const miss = members.filter(m => m.active && !m.level).map(m => m.email.split('@')[0]);
     if (miss.length && !confirm('Chưa chọn role cho: ' + miss.join(', ') + ' — những người này sẽ không được tính KPI. Vẫn lưu?')) return;
     $('saveSetup').disabled = true; $('sStatus').textContent = 'Đang lưu…'; $('sStatus').className = 'status';
