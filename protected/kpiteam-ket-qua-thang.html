@@ -50,6 +50,10 @@
   .banner.saved{background:#E8F3EC;color:#245C3A;} .banner.inherited{background:#FFF3DC;color:#7A4F08;} .banner.default{background:#FBEAEC;color:#8C2633;}
   .kc{display:flex;flex-wrap:wrap;gap:3px 4px;} .kc label{font-size:11.5px;display:flex;align-items:center;gap:2px;background:#EAF1F8;border-radius:6px;padding:2px 5px;cursor:pointer;font-family:'IBM Plex Mono',monospace;}
   .kc label.na{background:#F1F3F6;color:#A7B5C6;cursor:default;text-decoration:line-through;} .kc label.offk{background:#F4F7FB;color:var(--muted);}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;} .acts button{font-size:12.5px;padding:5px 10px;}
+  .lock{background:#EEF1F5;color:#5B7089;} .open{background:#E8F3EC;color:#245C3A;}
+  .cp{display:inline-flex;gap:6px;align-items:center;} .cp input{font:inherit;font-size:12.5px;padding:4px 6px;border-radius:6px;border:1px solid var(--grid-line-strong);}
+  .ro .rs{display:none;}
   .wsum{font-weight:700;} .wsum .bad{color:var(--danger);} .wsum .okw{color:var(--success);} .kc{max-width:380px;}
   .kc .wi{width:52px;font:inherit;font-size:11.5px;padding:1px 3px;border:1px solid var(--grid-line-strong);border-radius:4px;text-align:right;background:#fff;}
   .kc .wi:disabled{background:transparent;border-color:transparent;}
@@ -64,11 +68,25 @@
 
   <!-- ===== SETUP ===== -->
   <div class="only-setup">
-    <p class="sub"><b>Đầu tháng</b> setup cho từng thành viên: <b>Role (level)</b> — quyết định ngưỡng + trọng số theo Master KPI, <b>KPI áp dụng</b> trong tháng, dự án phụ trách. Ngày <b>5 tháng sau</b> hệ thống chốt KPI tháng đó <b>theo đúng setup này</b>. Tháng chưa lưu setup sẽ dùng lại setup của tháng gần nhất trước đó.</p>
+    <p class="sub"><b>Đầu tháng</b> setup cho từng thành viên: <b>Role (level)</b> — quyết định ngưỡng + trọng số theo Master KPI, <b>KPI áp dụng</b> trong tháng, dự án phụ trách. Ngày <b>5 tháng sau</b> hệ thống chốt KPI tháng đó <b>theo đúng setup này</b>; tháng đã chốt thì setup bị <b>khoá, chỉ xem</b>. Tháng chưa tạo setup sẽ dùng lại setup của tháng gần nhất trước đó — dùng <b>⧉ Sao chép</b> để tạo nhanh tháng mới từ tháng cũ.</p>
+    <!-- Danh sách tháng đã tạo setup -->
+    <div class="panel" id="listView">
+      <div class="bar" style="justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Các tháng đã setup</h2>
+        <button type="button" class="primary" id="newBtn">＋ Tạo mới</button>
+      </div>
+      <div class="status" id="lStatus"></div>
+      <div style="overflow-x:auto;margin-top:10px" id="listTbl"></div>
+    </div>
+
+    <!-- Tạo mới / Sửa / Xem 1 tháng -->
+    <div id="editView" style="display:none">
     <div class="panel">
       <div class="bar">
-        <div class="field"><label for="sMonth">Setup cho tháng</label><input type="month" id="sMonth"></div>
-        <button type="button" class="primary" id="saveSetup">💾 Lưu setup tháng này</button>
+        <button type="button" id="backBtn">← Danh sách</button>
+        <h2 id="eTitle" style="margin:0 8px 0 0;align-self:center">—</h2>
+        <div class="field"><label for="sMonth">Tháng</label><input type="month" id="sMonth"></div>
+        <button type="button" class="primary" id="saveSetup">💾 Lưu</button>
         <span class="status" id="sStatus" style="margin:0"></span>
       </div>
       <div id="sBanner"></div>
@@ -76,6 +94,7 @@
     <div class="panel">
       <div style="overflow-x:auto" id="setupTbl"></div>
       <p class="meta" style="margin:10px 0 0">KPI gạch ngang = không áp dụng cho level đó (Master KPI). Bỏ tick 1 KPI = tháng này không xét KPI đó. <b>Trọng số tháng nhập tuỳ ý</b> trong ô cạnh mỗi KPI, miễn tổng đúng <b>100%</b> mới lưu được; bấm <b>↺ Tự chia</b> để điền lại theo trọng số Master KPI chia theo tỉ lệ. Leader không xét KPI nên không có trong danh sách. Dự án dùng cho CS01/CS02/CS03/CS05/CS07 — để trống thì mỗi KPI dùng dự án mặc định của trang đó.</p>
+    </div>
     </div>
   </div>
 
@@ -131,19 +150,74 @@ async function api(url, opts){
 }
 
 /* ===================== SETUP ===================== */
-let S = null;
+let S = null;          // setup đang mở trong trình sửa
+let L = null;          // danh sách tháng đã tạo
+let EDIT = null;       // { mode:'create'|'edit'|'view', month }
+const addMonth = (ym, n) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+const created = ym => L && L.setups.some(x => x.month === ym);
+const isLocked = ym => L && L.lockedMonths.includes(ym);
+/** Tháng gợi ý để tạo / sao chép: tháng này nếu chưa tạo, không thì tháng kế tiếp chưa tạo & chưa chốt. */
+function nextFree(from){ let m = from || (L ? L.currentMonth : ''); for (let i = 0; i < 36 && (created(m) || isLocked(m)); i++) m = addMonth(m, 1); return m; }
+function lMsg(t, cls){ $('lStatus').innerHTML = t; $('lStatus').className = 'status' + (cls ? ' ' + cls : ''); }
+
+async function loadList(msg, cls){
+  lMsg('Đang tải…');
+  try {
+    L = await api('/api/kpi/monthly/setups');
+    if (!L.setups.length) { $('listTbl').innerHTML = '<div class="empty">Chưa có tháng nào được setup. Bấm <b>＋ Tạo mới</b> để setup tháng ' + mLabel(L.currentMonth) + '.</div>'; }
+    else $('listTbl').innerHTML = '<table><thead><tr><th class="l">Tháng</th><th>Trạng thái</th><th>Thành viên</th><th class="l">Tạo</th><th class="l">Sửa lần cuối</th><th>Thao tác</th></tr></thead><tbody>'
+      + L.setups.map(x => '<tr data-m="' + x.month + '"><td class="l"><b>' + mLabel(x.month) + '</b>' + (x.month === L.currentMonth ? ' <span class="badge cron">tháng này</span>' : '') + '</td>'
+        + '<td>' + (x.locked ? '<span class="badge lock" title="Chốt lúc ' + esc(dtVN(x.lockedAt)) + '">🔒 Đã chốt</span>' : '<span class="badge open">Đang mở</span>') + '</td>'
+        + '<td>' + x.members + '</td>'
+        + '<td class="l"><span class="sm" style="display:inline">' + esc(x.createdBy || '—') + ' · ' + esc(dtVN(x.createdAt)) + '</span></td>'
+        + '<td class="l"><span class="sm" style="display:inline">' + esc(x.savedBy || '—') + ' · ' + esc(dtVN(x.savedAt)) + '</span></td>'
+        + '<td><div class="acts">' + (x.locked ? '<button type="button" data-a="view">👁 Xem</button>' : '<button type="button" data-a="edit">✏ Sửa</button>')
+        + '<button type="button" data-a="copy">⧉ Sao chép</button><span class="cpbox"></span></div></td></tr>').join('') + '</tbody></table>';
+    lMsg(msg || '', cls);
+  } catch (e) { lMsg('Lỗi: ' + esc(e.message), 'err'); }
+}
+
+function showList(msg, cls){ EDIT = null; $('editView').style.display = 'none'; $('listView').style.display = ''; history.replaceState(null, '', location.pathname + '?cfg=setup'); loadList(msg, cls); }
+
+async function openEditor(mode, month){
+  EDIT = { mode, month };
+  $('listView').style.display = 'none'; $('editView').style.display = '';
+  $('eTitle').textContent = mode === 'create' ? '＋ Tạo setup mới' : mode === 'edit' ? '✏ Sửa setup' : '👁 Xem setup';
+  $('sMonth').disabled = mode !== 'create';
+  $('saveSetup').style.display = mode === 'view' ? 'none' : '';
+  $('saveSetup').textContent = mode === 'create' ? '💾 Tạo setup tháng này' : '💾 Lưu thay đổi';
+  history.replaceState(null, '', location.pathname + '?cfg=setup&' + mode + '=' + month);
+  await loadSetup(month);
+}
+
 async function loadSetup(month){
   $('sStatus').textContent = 'Đang tải…'; $('sStatus').className = 'status';
+  $('setupTbl').innerHTML = '';
   try {
-    S = await api('/api/kpi/monthly/setup' + (month ? '?month=' + month : ''));
+    S = await api('/api/kpi/monthly/setup?month=' + month);
     $('sMonth').value = S.month;
-    const b = S.source === 'saved' ? ['saved', '✔ Đã lưu setup tháng ' + mLabel(S.month) + ' lúc ' + esc(dtVN(S.savedAt)) + (S.savedBy ? ' bởi <b>' + esc(S.savedBy) + '</b>' : '') + '.']
-      : S.source === 'inherited' ? ['inherited', '⚠ Tháng ' + mLabel(S.month) + ' <b>chưa lưu setup</b> — đang hiện setup của tháng <b>' + mLabel(S.fromMonth) + '</b>. Kiểm tra rồi bấm <b>Lưu setup tháng này</b> (nếu không lưu, ngày chốt vẫn dùng setup tháng ' + mLabel(S.fromMonth) + ').']
-      : ['default', '⚠ Chưa có setup nào — đang hiện role mặc định. Chọn role cho các thành viên còn trống rồi bấm <b>Lưu setup tháng này</b>.'];
+    let b, block = false;
+    if (EDIT.mode === 'create') {
+      if (S.source === 'saved') { b = ['inherited', '⚠ Tháng ' + mLabel(S.month) + ' <b>đã có setup</b> — quay lại danh sách và bấm <b>Sửa</b>, hoặc chọn tháng khác.']; block = true; }
+      else if (S.locked) { b = ['default', '🔒 Tháng ' + mLabel(S.month) + ' đã chốt KPI lúc ' + esc(dtVN(S.lockedAt)) + ' — không tạo setup được. Chọn tháng khác.']; block = true; }
+      else b = S.source === 'inherited' ? ['saved', 'Điền sẵn theo setup tháng <b>' + mLabel(S.fromMonth) + '</b> — chỉnh lại rồi bấm <b>Tạo setup tháng này</b>.'] : ['default', 'Chưa có setup nào — đang điền role mặc định. Chọn role cho các thành viên còn trống rồi bấm <b>Tạo setup tháng này</b>.'];
+    } else if (S.locked) {
+      b = ['default', '🔒 Tháng ' + mLabel(S.month) + ' <b>đã chốt KPI</b> lúc ' + esc(dtVN(S.lockedAt)) + ' — setup chỉ xem, không chỉnh sửa được.'];
+      if (EDIT.mode === 'edit') { EDIT.mode = 'view'; $('eTitle').textContent = '👁 Xem setup'; $('saveSetup').style.display = 'none'; }
+    } else {
+      b = ['saved', 'Tạo bởi <b>' + esc(S.createdBy || S.savedBy || '—') + '</b>; sửa lần cuối ' + esc(dtVN(S.savedAt)) + (S.savedBy ? ' bởi <b>' + esc(S.savedBy) + '</b>' : '') + '.' + (EDIT.mode === 'view' ? '' : ' Tháng chưa chốt — chỉnh sửa được đến khi chốt (12:00 ngày 5 tháng sau).')];
+    }
     $('sBanner').innerHTML = '<div class="banner ' + b[0] + '">' + b[1] + '</div>';
-    renderSetup();
+    $('saveSetup').disabled = block;
+    if (!block) renderSetup();
     $('sStatus').textContent = '';
   } catch (e) { $('sStatus').textContent = 'Lỗi: ' + e.message; $('sStatus').className = 'status err'; }
+}
+/** Chế độ xem: khoá mọi ô nhập. */
+function applyReadonly(){
+  const ro = EDIT && EDIT.mode === 'view';
+  $('setupTbl').classList.toggle('ro', ro);
+  if (ro) $('setupTbl').querySelectorAll('input,select').forEach(x => { x.disabled = true; });
 }
 /* Trọng số tháng: mỗi KPI đang tick có ô nhập %, tổng phải đúng 100%. Gợi ý = trọng số Master KPI chia lại theo tỉ lệ. */
 function suggest(lv, keys){
@@ -193,6 +267,7 @@ function renderSetup(){
     });
     tr.addEventListener('click', e => { if (e.target.classList.contains('rs')) { fillSuggest(tr); rowWeight(tr); } });
   });
+  applyReadonly();
 }
 function collectSetup(){
   return [...$('setupTbl').querySelectorAll('tbody tr')].map(tr => {
@@ -203,19 +278,48 @@ function collectSetup(){
   });
 }
 if (MODE === 'setup') {
+  $('newBtn').onclick = () => openEditor('create', nextFree());
+  $('backBtn').onclick = () => showList();
+  $('sMonth').addEventListener('change', () => { if (EDIT && EDIT.mode === 'create' && $('sMonth').value) { EDIT.month = $('sMonth').value; history.replaceState(null, '', location.pathname + '?cfg=setup&create=' + EDIT.month); loadSetup(EDIT.month); } });
+  $('listTbl').addEventListener('click', async e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    const tr = btn.closest('tr'); const month = tr.dataset.m; const a = btn.dataset.a;
+    if (a === 'edit' || a === 'view') return openEditor(a, month);
+    if (a === 'copy') {
+      $('listTbl').querySelectorAll('.cpbox').forEach(x => { x.innerHTML = ''; });
+      tr.querySelector('.cpbox').innerHTML = '<span class="cp">→ <input type="month" class="cpTo" value="' + nextFree(addMonth(month, 1)) + '"><button type="button" class="primary" data-a="cpok">Sao chép</button><button type="button" data-a="cpx">Huỷ</button></span>';
+      return;
+    }
+    if (a === 'cpx') { tr.querySelector('.cpbox').innerHTML = ''; return; }
+    if (a === 'cpok') {
+      const to = tr.querySelector('.cpTo').value;
+      if (!to) return;
+      if (created(to)) return lMsg('Tháng ' + mLabel(to) + ' đã có setup — chỉ sao chép sang tháng chưa tạo.', 'err');
+      if (isLocked(to)) return lMsg('Tháng ' + mLabel(to) + ' đã chốt KPI — không sao chép vào được.', 'err');
+      btn.disabled = true;
+      try { await api('/api/kpi/monthly/setup/copy', { method: 'POST', body: JSON.stringify({ from: month, to }) }); await loadList('Đã sao chép setup ' + mLabel(month) + ' → <b>' + mLabel(to) + '</b>. Bấm <b>Sửa</b> ở tháng ' + mLabel(to) + ' để chỉnh nếu cần.', 'ok'); }
+      catch (err) { btn.disabled = false; lMsg('Lỗi: ' + esc(err.message), 'err'); }
+    }
+  });
   $('saveSetup').onclick = async () => {
+    if (!EDIT || EDIT.mode === 'view') return;
     const members = collectSetup(); const month = $('sMonth').value;
     const off100 = [...$('setupTbl').querySelectorAll('tbody tr')].filter(tr => tr.dataset.need && Math.abs(Number(tr.dataset.sum) - 100) >= 0.01).map(tr => S.members[Number(tr.dataset.i)].email.split('@')[0] + ' (' + fmt(Number(tr.dataset.sum)) + '%)');
     if (off100.length) { $('sStatus').textContent = 'Tổng trọng số phải đúng 100%: ' + off100.join(', '); $('sStatus').className = 'status err'; return; }
     const miss = members.filter(m => m.active && !m.level).map(m => m.email.split('@')[0]);
     if (miss.length && !confirm('Chưa chọn role cho: ' + miss.join(', ') + ' — những người này sẽ không được tính KPI. Vẫn lưu?')) return;
     $('saveSetup').disabled = true; $('sStatus').textContent = 'Đang lưu…'; $('sStatus').className = 'status';
-    try { await api('/api/kpi/monthly/setup', { method: 'PUT', body: JSON.stringify({ month, members }) }); await loadSetup(month); $('sStatus').textContent = 'Đã lưu setup tháng ' + mLabel(month) + '.'; $('sStatus').className = 'status ok'; }
-    catch (e) { $('sStatus').textContent = 'Lỗi: ' + e.message; $('sStatus').className = 'status err'; }
+    try {
+      await api('/api/kpi/monthly/setup', { method: 'PUT', body: JSON.stringify({ month, members, mode: EDIT.mode }) });
+      showList((EDIT.mode === 'create' ? 'Đã tạo setup tháng ' : 'Đã lưu setup tháng ') + '<b>' + mLabel(month) + '</b>.', 'ok');
+    } catch (e) { $('sStatus').textContent = 'Lỗi: ' + e.message; $('sStatus').className = 'status err'; }
     finally { $('saveSetup').disabled = false; }
   };
-  $('sMonth').addEventListener('change', () => { if ($('sMonth').value) loadSetup($('sMonth').value); });
-  const qm = QS.get('month'); loadSetup(/^\d{4}-\d{2}$/.test(qm || '') ? qm : '');
+  (async () => {
+    await loadList();
+    const pick = ['edit', 'view', 'create'].find(k => /^\d{4}-\d{2}$/.test(QS.get(k) || ''));
+    if (pick) openEditor(pick, QS.get(pick));
+  })();
 }
 
 /* ===================== CHỐT ===================== */

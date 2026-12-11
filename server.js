@@ -1492,7 +1492,9 @@ function crPlanCtx() { return { allowedMembers: loadProjectCreators().creators }
    Mỗi KPI dùng đúng hàm tính của trang KPI tương ứng, với role (level) + KPI áp dụng + dự án theo SETUP CỦA THÁNG ĐÓ.
    GET  /api/kpi/monthly?month=YYYY-MM                  → kết quả đã chốt + danh sách tháng đã chốt
    GET  /api/kpi/monthly/setup?month=YYYY-MM            → setup tháng (đã lưu / kế thừa tháng trước / mặc định)
-   PUT  /api/kpi/monthly/setup { month, members:[] }    → lưu setup tháng
+   GET  /api/kpi/monthly/setups                         → danh sách tháng đã tạo setup (+ đã chốt = khoá)
+   PUT  /api/kpi/monthly/setup { month, members:[], mode:'create'|'edit' } → lưu setup tháng (tháng đã chốt → 423)
+   POST /api/kpi/monthly/setup/copy { from, to }        → sao chép setup sang tháng chưa tạo
    POST /api/kpi/monthly/run { month }                  → chốt (lại) ngay 1 tháng
    POST /api/cron/kpi-monthly[?async=1&month=]   header X-Cron-Key → 12:00 ngày 5 hằng tháng chốt KPI THÁNG TRƯỚC */
 const kpiMonthly = require('./kpiMonthly');
@@ -1568,12 +1570,35 @@ app.get('/api/kpi/monthly/setup', requireAuth, async (req, res) => {
     // KPI nào áp dụng cho level nào + trọng số (theo kpi-sla-config.json), để trang setup hiện N/A và tổng trọng số
     const sec = { cs01: config.kpis.firstResponse, cs02: config.kpis.resolution, cs03: config.complaint, cs05: config.defect, cs07: config.cr, cs21: config.ai, cs23: config.cert, cs25: config.crplan };
     const weights = {}; config.levels.forEach((l) => { weights[l] = {}; Object.entries(sec).forEach(([k, c]) => { const w = c && c.weights ? c.weights[l] : null; if (w != null && c.thresholds && c.thresholds[l]) weights[l][k] = w; }); });
-    res.json({ ...setup, levels: config.levels, weights, kpiList: kpiMonthly.KPI_LIST, projects: loadInstructionProjects().map((p) => ({ code: p.code, name: p.name || p.code })), currentMonth: kpiMonthly.currentMonth() });
+    const snap = await kpiMonthly.getSnapshot(month);
+    res.json({ ...setup, locked: Boolean(snap), lockedAt: snap ? snap.computedAt : null, levels: config.levels, weights, kpiList: kpiMonthly.KPI_LIST, projects: loadInstructionProjects().map((p) => ({ code: p.code, name: p.name || p.code })), currentMonth: kpiMonthly.currentMonth() });
   } catch (e) { console.error('[kpi/monthly/setup] lỗi:', e.message); res.status(502).json({ error: e.message }); }
 });
+// Tháng đã chốt KPI thì setup bị khoá (chỉ xem).
+async function assertSetupOpen(month) {
+  const snap = kpiMonthly.isMonth(month) ? await kpiMonthly.getSnapshot(month) : null;
+  if (snap) throw Object.assign(new Error(`Tháng ${month} đã chốt KPI lúc ${new Date(snap.computedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} — không sửa setup được.`), { status: 423 });
+}
+app.get('/api/kpi/monthly/setups', requireAuth, async (req, res) => {
+  try {
+    const [list, snaps] = await Promise.all([kpiMonthly.listSetups(), kpiMonthly.listSnapshots()]);
+    const locked = new Map(snaps.map((x) => [x.month, x.computedAt]));
+    res.json({ setups: list.map((x) => ({ ...x, locked: locked.has(x.month), lockedAt: locked.get(x.month) || null })), currentMonth: kpiMonthly.currentMonth(), lockedMonths: [...locked.keys()] });
+  } catch (e) { console.error('[kpi/monthly/setups] lỗi:', e.message); res.status(502).json({ error: e.message }); }
+});
 app.put('/api/kpi/monthly/setup', requireAuth, async (req, res) => {
-  try { const b = req.body || {}; res.json({ saved: await kpiMonthly.saveSetup(String(b.month || ''), b.members, kpiSla.loadConfig().levels, req.session && req.session.username) }); }
-  catch (e) { console.error('[kpi/monthly/setup] lỗi:', e.message); res.status(400).json({ error: e.message }); }
+  try {
+    const b = req.body || {}; const month = String(b.month || '');
+    await assertSetupOpen(month);
+    res.json({ saved: await kpiMonthly.saveSetup(month, b.members, kpiSla.loadConfig().levels, req.session && req.session.username, { mustNotExist: b.mode === 'create' }) });
+  } catch (e) { console.error('[kpi/monthly/setup] lỗi:', e.message); res.status(e.status || 400).json({ error: e.message }); }
+});
+app.post('/api/kpi/monthly/setup/copy', requireAuth, async (req, res) => {
+  try {
+    const b = req.body || {}; const to = String(b.to || '');
+    await assertSetupOpen(to);
+    res.json({ saved: await kpiMonthly.copySetup(String(b.from || ''), to, req.session && req.session.username) });
+  } catch (e) { console.error('[kpi/monthly/setup/copy] lỗi:', e.message); res.status(e.status || 400).json({ error: e.message }); }
 });
 app.post('/api/kpi/monthly/run', requireAuth, async (req, res) => {
   const month = String((req.body || {}).month || '');

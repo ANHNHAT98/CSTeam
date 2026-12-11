@@ -62,6 +62,7 @@ async function setupFor(month, creatorsCfg) {
     month, members,
     source: exact ? 'saved' : prev ? 'inherited' : 'default',
     fromMonth: src ? src.month : null, savedAt: src ? src.savedAt : null, savedBy: src ? src.savedBy : null,
+    createdAt: src ? src.createdAt || src.savedAt : null, createdBy: src ? src.createdBy || src.savedBy : null,
     months: all.map((x) => x.month).sort().reverse(),
   };
 }
@@ -73,7 +74,7 @@ function cleanWeights(w, off) {
   return Object.keys(out).length ? out : null;
 }
 
-async function saveSetup(month, list, levels, user) {
+async function saveSetup(month, list, levels, user, { mustNotExist = false } = {}) {
   if (!isMonth(month)) throw new Error('Tháng setup không hợp lệ (YYYY-MM).');
   const members = (Array.isArray(list) ? list : []).filter((m) => m && m.email && !EXCLUDE.has(lc(m.email))).map((m) => ({
     email: lc(m.email),
@@ -86,11 +87,39 @@ async function saveSetup(month, list, levels, user) {
   }));
   const bad = members.filter((m) => m.active && m.level && m.weights && Math.abs(Object.values(m.weights).reduce((a, b) => a + b, 0) - 100) > 0.01);
   if (bad.length) throw new Error('Tổng trọng số phải đúng 100%: ' + bad.map((m) => `${m.email.split('@')[0]} (${round(Object.values(m.weights).reduce((a, b) => a + b, 0))}%)`).join(', '));
-  const rec = { month, members, savedAt: new Date().toISOString(), savedBy: user || '' };
+  const now = new Date().toISOString();
+  let rec = { month, members, savedAt: now, savedBy: user || '' };
   await membersStore.mutate((cur) => {
-    const rest = (Array.isArray(cur) ? cur : []).filter((x) => x && isMonth(x.month) && x.month !== month);
+    const all = (Array.isArray(cur) ? cur : []).filter((x) => x && isMonth(x.month));
+    const old = all.find((x) => x.month === month);
+    if (old && mustNotExist) throw Object.assign(new Error(`Tháng ${month} đã có setup — dùng nút Sửa.`), { status: 409 });
+    rec = { ...rec, createdAt: old ? old.createdAt || old.savedAt : now, createdBy: old ? old.createdBy || old.savedBy : user || '' };
+    const rest = all.filter((x) => x.month !== month);
     return { list: [...rest, rec].sort((a, b) => a.month.localeCompare(b.month)), result: { month } };
   }, `Setup KPI tháng ${month}`);
+  return rec;
+}
+
+/** Danh sách các tháng đã tạo setup (mới nhất trước). */
+async function listSetups() {
+  const all = (await membersStore.readAll() || []).filter((x) => x && isMonth(x.month) && Array.isArray(x.members));
+  return all.map((x) => ({ month: x.month, members: x.members.filter((m) => !EXCLUDE.has(lc(m.email))).length, savedAt: x.savedAt, savedBy: x.savedBy || '', createdAt: x.createdAt || x.savedAt, createdBy: x.createdBy || x.savedBy || '' }))
+    .sort((a, b) => b.month.localeCompare(a.month));
+}
+/** Sao chép setup tháng `from` sang tháng `to` (tháng đích chưa được tạo). */
+async function copySetup(from, to, user) {
+  if (!isMonth(from) || !isMonth(to)) throw new Error('Tháng không hợp lệ (YYYY-MM).');
+  if (from === to) throw new Error('Tháng đích phải khác tháng nguồn.');
+  const all = (await membersStore.readAll() || []).filter((x) => x && isMonth(x.month));
+  const src = all.find((x) => x.month === from);
+  if (!src) throw Object.assign(new Error(`Tháng ${from} chưa có setup để sao chép.`), { status: 404 });
+  const now = new Date().toISOString();
+  const rec = { month: to, members: JSON.parse(JSON.stringify(src.members)), savedAt: now, savedBy: user || '', createdAt: now, createdBy: user || '', copiedFrom: from };
+  await membersStore.mutate((cur) => {
+    const list = (Array.isArray(cur) ? cur : []).filter((x) => x && isMonth(x.month));
+    if (list.some((x) => x.month === to)) throw Object.assign(new Error(`Tháng ${to} đã có setup — chỉ sao chép sang tháng chưa tạo.`), { status: 409 });
+    return { list: [...list, rec].sort((a, b) => a.month.localeCompare(b.month)), result: { month: to } };
+  }, `Sao chép setup KPI ${from} → ${to}`);
   return rec;
 }
 
@@ -136,4 +165,4 @@ async function saveSnapshot(snap) {
   return snap;
 }
 
-module.exports = { KPI_LIST, DEFAULT_LEVELS, EXCLUDE, normalizeWeights, previousMonth, currentMonth, isMonth, setupFor, saveSetup, totalOf, listSnapshots, getSnapshot, saveSnapshot, round };
+module.exports = { KPI_LIST, DEFAULT_LEVELS, EXCLUDE, normalizeWeights, listSetups, copySetup, previousMonth, currentMonth, isMonth, setupFor, saveSetup, totalOf, listSnapshots, getSnapshot, saveSnapshot, round };
