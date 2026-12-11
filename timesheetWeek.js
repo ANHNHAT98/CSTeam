@@ -1,0 +1,165 @@
+'use strict';
+/* Ticket → Timesheet tháng: kiểm tra thành viên team đã log timesheet trên ERP cho MỌI ngày Thứ 2 → Thứ 6 của tháng chưa.
+   Nguồn ERP (chỉ đọc):
+     - Timesheet (+ bảng con Timesheet Detail: from_time, hours)  → giờ log theo ngày, bỏ bản đã Cancel (docstatus 2)
+     - Employee (user_id / company_email / holiday_list)          → nối nhân viên ERP với email thành viên
+     - Leave Application (from_date, to_date, half_day, status)   → nghỉ phép; bỏ đơn Rejected / Cancelled
+     - Holiday List của nhân viên                                → ngày lễ (không cần log)
+   Quy tắc 1 ngày làm việc (T2–T6 trong tháng):
+     - Nghỉ phép CẢ NGÀY (đơn Approved hoặc đang chờ duyệt) → không cần log.
+     - Nghỉ NỬA NGÀY → vẫn phải log.
+     - Ngày lễ → không cần log.
+     - Có giờ log > 0 → Đã log. Không có → Chưa log; hôm nay chưa log → "Hôm nay" (chưa tính thiếu); ngày tương lai → Chưa đến.
+   build() là hàm thuần (không gọi ERP) để dễ kiểm tra; fetchWeek() lấy dữ liệu ERP rồi gọi build(). */
+
+const DAY_MS = 86400000;
+const WD = ['T2', 'T3', 'T4', 'T5', 'T6'];
+const isoDay = (d) => d.toISOString().slice(0, 10);
+const monthRange = (ym) => { const [y, m] = ym.split('-').map(Number); return { from: `${ym}-01`, to: isoDay(new Date(Date.UTC(y, m, 0))) }; };
+const isMonth = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s || ''));
+const addDays = (iso, n) => isoDay(new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * DAY_MS));
+const mondayOf = (iso) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return isoDay(d); };
+const todayVN = () => isoDay(new Date(Date.now() + 7 * 3600000));
+const lc = (s) => String(s || '').trim().toLowerCase();
+const normName = (s) => lc(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+const round2 = (x) => Math.round(x * 100) / 100;
+
+/**
+ * members:    [{ email, name }]
+ * employees:  [{ name (mã NV), employee_name, user_id, company_email, holiday_list }]
+ * logs:       [{ employee, employee_name, owner, day: 'YYYY-MM-DD', hours, timesheet }]
+ * leaves:     [{ employee, employee_name, owner, from_date, to_date, half_day, half_day_date, status, leave_type, name }]
+ * holidays:   { [holiday_list]: { 'YYYY-MM-DD': 'mô tả' } }
+ */
+function build({ month, members = [], employees = [], logs = [], leaves = [], holidays = {}, today = todayVN() }) {
+  const { from, to } = monthRange(month);
+  const days = []; // mọi ngày T2–T6 trong tháng
+  for (let k = from; k <= to; k = addDays(k, 1)) { const wd = (new Date(`${k}T00:00:00Z`).getUTCDay() + 6) % 7; if (wd < 5) days.push({ key: k, label: WD[wd], dm: `${k.slice(8, 10)}/${k.slice(5, 7)}` }); }
+  const dayKeys = new Set(days.map((d) => d.key));
+
+  // Nối nhân viên ERP ↔ thành viên: theo email (user_id / company_email), không có thì theo họ tên
+  const byEmail = new Map(); const byName = new Map();
+  for (const e of employees) {
+    [e.user_id, e.company_email].filter(Boolean).forEach((m) => byEmail.set(lc(m), e));
+    if (e.employee_name) byName.set(normName(e.employee_name), e);
+  }
+  const empOf = (m) => byEmail.get(lc(m.email)) || (m.name && byName.get(normName(m.name))) || null;
+  const empToMember = new Map(); const nameToMember = new Map(); const emailToMember = new Map();
+  const rows = members.map((m) => {
+    const emp = empOf(m);
+    const row = { email: lc(m.email), name: m.name || (emp && emp.employee_name) || m.email, employee: emp ? emp.name : '', holidayList: emp ? emp.holiday_list || '' : '', days: {}, totalHours: 0, missing: 0, logged: 0, leave: 0, pendingToday: false, matched: Boolean(emp) };
+    if (emp) empToMember.set(emp.name, row);
+    nameToMember.set(normName(row.name), row);
+    emailToMember.set(row.email, row);
+    days.forEach((d) => { row.days[d.key] = { hours: 0, timesheets: [], leave: null, holiday: '' }; });
+    return row;
+  });
+  // Bản ghi ERP → thành viên: mã nhân viên, rồi người tạo (owner = email), rồi họ tên
+  const memberOf = (x) => (x.employee && empToMember.get(x.employee)) || (x.owner && emailToMember.get(lc(x.owner))) || (x.employee_name && nameToMember.get(normName(x.employee_name))) || null;
+
+  for (const l of logs) {
+    if (!dayKeys.has(l.day)) continue;
+    const r = memberOf(l); if (!r) continue;
+    const c = r.days[l.day]; c.hours += Number(l.hours) || 0;
+    if (l.timesheet && !c.timesheets.includes(l.timesheet)) c.timesheets.push(l.timesheet);
+  }
+  for (const lv of leaves) {
+    const st = lc(lv.status);
+    if (st === 'rejected' || st === 'cancelled' || Number(lv.docstatus) === 2) continue;
+    const r = memberOf(lv); if (!r) continue;
+    const lf = String(lv.from_date || '').slice(0, 10); const lt = String(lv.to_date || lv.from_date || '').slice(0, 10);
+    const halfDay = Number(lv.half_day) === 1 ? String(lv.half_day_date || (lf === lt ? lf : '')).slice(0, 10) : '';
+    for (const d of days) {
+      if (d.key < lf || d.key > lt) continue;
+      const half = halfDay ? d.key === halfDay : false;
+      const prev = r.days[d.key].leave;
+      if (prev && !prev.half) continue; // đã có đơn cả ngày
+      r.days[d.key].leave = { half, approved: st === 'approved', type: lv.leave_type || '', name: lv.name || '' };
+    }
+  }
+  for (const r of rows) for (const d of days) {
+    const h = (holidays[r.holidayList] || {})[d.key]; if (h) r.days[d.key].holiday = h;
+  }
+
+  for (const r of rows) {
+    for (const d of days) {
+      const c = r.days[d.key]; c.hours = round2(c.hours); r.totalHours += c.hours;
+      const fullLeave = c.leave && !c.leave.half;
+      if (c.hours > 0) { c.status = 'logged'; r.logged++; }
+      else if (fullLeave) { c.status = 'leave'; r.leave++; }
+      else if (c.holiday) { c.status = 'holiday'; }
+      else if (d.key > today) c.status = 'future';
+      else if (d.key === today) { c.status = 'today'; r.pendingToday = true; }
+      else { c.status = 'missing'; r.missing++; }
+      if (fullLeave && c.hours > 0) r.leave++; // nghỉ cả ngày nhưng vẫn log: vẫn tính là ngày nghỉ để hiện
+    }
+    r.totalHours = round2(r.totalHours);
+    r.missingDays = days.filter((d) => r.days[d.key].status === 'missing').map((d) => `${d.label} ${d.dm}`);
+    r.required = days.filter((d) => ['logged', 'missing', 'today'].includes(r.days[d.key].status) && !(r.days[d.key].leave && !r.days[d.key].leave.half)).length; // ngày phải log tính đến nay
+    r.state = r.missing ? 'missing' : r.pendingToday ? 'today' : 'ok';
+  }
+  rows.sort((a, b) => (b.missing - a.missing) || a.name.localeCompare(b.name, 'vi'));
+  const summary = {
+    members: rows.length,
+    ok: rows.filter((r) => r.state === 'ok').length,
+    missing: rows.filter((r) => r.state === 'missing').length,
+    today: rows.filter((r) => r.state === 'today').length,
+    missingDays: rows.reduce((a, r) => a + r.missing, 0),
+    leaveDays: rows.reduce((a, r) => a + r.leave, 0),
+    hours: round2(rows.reduce((a, r) => a + r.totalHours, 0)),
+    unmatched: rows.filter((r) => !r.matched).map((r) => r.email),
+  };
+  summary.workDays = days.length;
+  return { month: { key: month, from, to, today }, days, rows, summary };
+}
+
+/* ---------- lấy dữ liệu ERP ---------- */
+async function mapLimit(items, n, fn) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }));
+  return out;
+}
+
+async function fetchLogs(erp, from, to, warnings) {
+  const filters = [['start_date', '<=', to], ['end_date', '>=', from], ['docstatus', '<', 2]];
+  const base = ['name', 'employee', 'employee_name', 'owner'];
+  try { // 1 lần gọi: lấy kèm cột bảng con Timesheet Detail
+    const list = await erp.listDocs('Timesheet', { filters, fields: [...base, '`tabTimesheet Detail`.from_time as log_from', '`tabTimesheet Detail`.hours as log_hours'], limit: 20000 });
+    return list.filter((x) => x.log_from).map((x) => ({ employee: x.employee, employee_name: x.employee_name, owner: x.owner, timesheet: x.name, day: String(x.log_from).slice(0, 10), hours: Number(x.log_hours) || 0 }));
+  } catch (e) { // ERP không cho lấy cột bảng con qua list → đọc từng Timesheet
+    const heads = await erp.listDocs('Timesheet', { filters, fields: base, limit: 5000 });
+    if (heads.length > 1500) warnings.push(`Có ${heads.length} Timesheet trong tháng, chỉ đọc chi tiết 1500 bản đầu.`);
+    const docs = await mapLimit(heads.slice(0, 1500), 8, (h) => erp.getDoc('Timesheet', h.name).catch(() => null));
+    const out = [];
+    docs.forEach((d, i) => { if (!d) return; const h = heads[i]; (d.time_logs || []).forEach((t) => { if (t.from_time) out.push({ employee: h.employee, employee_name: h.employee_name, owner: h.owner, timesheet: h.name, day: String(t.from_time).slice(0, 10), hours: Number(t.hours) || 0 }); }); });
+    return out;
+  }
+}
+
+async function fetchMonth(erp, { month, members }) {
+  const { from, to } = monthRange(month); // đầu / cuối tháng
+  const warnings = [];
+  let employees = [];
+  try {
+    employees = await erp.listDocs('Employee', { fields: ['name', 'employee_name', 'user_id', 'company_email', 'holiday_list', 'status'], limit: 5000 });
+  } catch (e) {
+    try { employees = await erp.listDocs('Employee', { fields: ['name', 'employee_name', 'user_id'], limit: 5000 }); }
+    catch (e2) { warnings.push('Không đọc được danh sách Employee trên ERP (' + e2.message.slice(0, 120) + ') — nối theo người tạo Timesheet / họ tên.'); }
+  }
+  const logs = await fetchLogs(erp, from, to, warnings);
+  let leaves = [];
+  try {
+    leaves = await erp.listDocs('Leave Application', { filters: [['from_date', '<=', to], ['to_date', '>=', from], ['docstatus', '<', 2]], fields: ['name', 'employee', 'employee_name', 'owner', 'from_date', 'to_date', 'half_day', 'half_day_date', 'status', 'leave_type', 'docstatus'], limit: 2000 });
+  } catch (e) { warnings.push('Không đọc được đơn nghỉ phép (Leave Application) trên ERP — ngày nghỉ phép sẽ hiện là "Chưa log". Lỗi: ' + e.message.slice(0, 120)); }
+  const holidays = {};
+  const lists = [...new Set(employees.filter((e) => members.some((m) => [lc(e.user_id), lc(e.company_email)].includes(lc(m.email)))).map((e) => e.holiday_list).filter(Boolean))];
+  await Promise.all(lists.map(async (hl) => {
+    try { const d = await erp.getDoc('Holiday List', hl); holidays[hl] = Object.fromEntries((d.holidays || []).filter((h) => !Number(h.weekly_off)).map((h) => [String(h.holiday_date).slice(0, 10), h.description ? String(h.description).replace(/<[^>]+>/g, '').trim() : 'Ngày lễ'])); }
+    catch (e) { /* không có quyền đọc Holiday List thì bỏ qua */ }
+  }));
+  const data = build({ month, members, employees, logs, leaves, holidays });
+  if (data.summary.unmatched.length) warnings.push(`${data.summary.unmatched.length} thành viên chưa nối được với nhân viên ERP (theo email/họ tên), chỉ dò theo người tạo Timesheet: ${data.summary.unmatched.join(', ')}.`);
+  return { ...data, warnings, meta: { timesheetLogs: logs.length, leaves: leaves.length, employees: employees.length, generatedAt: new Date().toISOString() } };
+}
+
+module.exports = { build, fetchMonth, monthRange, isMonth, mondayOf, addDays, todayVN };

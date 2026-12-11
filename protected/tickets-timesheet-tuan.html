@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<script src="/beer-loader.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timesheet tháng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{--ink:#12233D;--blueprint:#1F4E79;--paper:#EEF2F6;--panel:#FFFFFF;--grid-line:rgba(31,78,121,.14);--grid-line-strong:rgba(31,78,121,.28);--success:#3F7D58;--danger:#B23A48;--muted:#5B7089;--radius:10px;}
+  *{box-sizing:border-box;} html,body{margin:0;padding:0;}
+  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;
+    background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:32px 32px;}
+  .ops-topbar{background:#12233D;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;}
+  .ops-topbar a{color:#fff;text-decoration:none;font-size:13px;font-weight:700;opacity:.9;} .ops-topbar a:hover{opacity:1;text-decoration:underline;}
+  .ops-topbar .crumb{font-size:12px;color:#B9C6D6;font-family:monospace;}
+  .wrap{max-width:1400px;margin:0 auto;padding:28px 28px 90px;}
+  h1{font-family:'Space Grotesk',sans-serif;font-size:24px;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px;line-height:1.6;}
+  .panel{background:var(--panel);border:1px solid var(--grid-line-strong);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;}
+  .panel h2{font-family:'Space Grotesk',sans-serif;font-size:15.5px;margin:0 0 10px;}
+  .bar{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:flex-end;}
+  .field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600;}
+  .field input,.field select{font:inherit;font-size:13.5px;font-weight:500;color:var(--ink);padding:8px 12px;border-radius:8px;border:1px solid var(--grid-line-strong);background:#fff;min-width:170px;}
+  .field input[list]{min-width:240px;}
+  button{font:inherit;font-size:13.5px;padding:8px 14px;border-radius:8px;border:1px solid var(--blueprint);background:#fff;color:var(--blueprint);cursor:pointer;font-weight:600;}
+  button.primary{background:var(--blueprint);color:#fff;} button.export{border-color:var(--success);color:var(--success);}
+  button:disabled{opacity:.5;cursor:default;}
+  .status{font-size:13px;color:var(--muted);margin-top:10px;} .status.err{color:var(--danger);font-weight:600;}
+  .warn{background:#FFFAF0;border-left:4px solid #E8A33D;padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:8px;line-height:1.5;}
+  .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px;}
+  .kpi{background:#fff;border:1px solid var(--grid-line-strong);border-radius:12px;padding:12px 14px;border-top:5px solid var(--blueprint);}
+  .kpi.ok{border-top-color:var(--success);} .kpi.bad{border-top-color:var(--danger);} .kpi.lv{border-top-color:#7A5BA6;}
+  .kpi .l{font-size:12px;color:var(--muted);font-weight:600;} .kpi .v{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;margin-top:2px;}
+  .kpi .d{font-size:11.5px;color:var(--muted);}
+  @media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr);}}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{background:var(--blueprint);color:#fff;font-weight:600;padding:8px 10px;text-align:left;white-space:nowrap;}
+  th.c,td.c{text-align:center;} td{padding:7px 10px;border-bottom:1px solid #E3E9F0;vertical-align:middle;}
+  tr.miss td:first-child{border-left:4px solid var(--danger);} tr.ok td:first-child{border-left:4px solid var(--success);} tr.tdy td:first-child{border-left:4px solid #E8A33D;}
+  .nm{font-weight:600;} .em{font-size:11.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+  .cell{display:inline-block;min-width:74px;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;line-height:1.3;}
+  .cell small{display:block;font-weight:500;font-size:10.5px;}
+  table.grid th.d,table.grid td.d{padding:4px 2px;text-align:center;min-width:34px;}
+  table.grid th.d{font-size:11px;line-height:1.2;} table.grid th.d small{display:block;font-weight:500;opacity:.8;}
+  table.grid th.wk,table.grid td.wk{border-left:2px solid #C9D5E3;}
+  .mc{display:inline-block;width:32px;border-radius:6px;padding:4px 0;font-size:11px;font-weight:700;cursor:default;}
+  table.grid td.sticky,table.grid th.sticky{position:sticky;left:0;background:#fff;z-index:1;min-width:190px;} table.grid th.sticky{background:var(--blueprint);}
+  .s-logged{background:#EAF5EE;color:#2C5E43;} .s-missing{background:#FBE9EB;color:#8B2A36;} .s-leave{background:#F1ECF8;color:#5A3F86;}
+  .s-holiday{background:#EAF1F8;color:var(--blueprint);} .s-future{background:#F2F4F7;color:#8EA3BA;} .s-today{background:#FFF3DC;color:#8A5A0B;}
+  .tag{font-size:11.5px;font-weight:700;border-radius:12px;padding:2px 10px;white-space:nowrap;display:inline-block;}
+  .tag.ok{background:#EAF5EE;color:#2C5E43;} .tag.miss{background:#FBE9EB;color:#8B2A36;} .tag.tdy{background:#FFF3DC;color:#8A5A0B;}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;margin-top:10px;color:var(--muted);align-items:center;}
+  .legend .cell{min-width:0;} table.grid th.c{white-space:nowrap;padding:8px 8px;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;} @media(max-width:900px){.two{grid-template-columns:1fr;}}
+  ul.lst{margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;} .empty{color:var(--muted);font-size:13px;}
+  a.ts{color:inherit;}
+</style>
+</head>
+<body>
+<div class="ops-topbar"><a href="/">← Quay về</a><span class="crumb">Ticket dự án / Timesheet tháng</span></div>
+<div class="wrap">
+  <h1>Timesheet tháng (các ngày Thứ 2 → Thứ 6)</h1>
+  <p class="sub">Lấy Timesheet trực tiếp từ ERP cho từng thành viên trong team theo tháng: ai đã log, ai chưa log ngày nào. Ngày <b>nghỉ phép cả ngày</b> (đơn Leave Application đã duyệt hoặc chờ duyệt) và <b>ngày lễ</b> không cần log; nghỉ <b>nửa ngày</b> vẫn phải log.</p>
+
+  <div class="panel">
+    <div class="bar">
+      <div class="field"><label for="month">Tháng</label><input type="month" id="month"></div>
+      <button type="button" id="prevW">‹ Tháng trước</button>
+      <button type="button" id="thisW">Tháng này</button>
+      <button type="button" id="nextW">Tháng sau ›</button>
+      <div class="field"><label for="group">Team (User Group ERP)</label><input id="group" list="groups" autocomplete="off"><datalist id="groups"></datalist></div>
+      <button type="button" class="primary" id="loadBtn">⟳ Lấy dữ liệu</button>
+      <button type="button" class="export" id="xlsxBtn" disabled>⬇ Excel</button>
+      <button type="button" id="copyBtn" disabled>📋 Copy danh sách chưa log</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div id="content" style="display:none">
+    <div id="warns"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="panel">
+      <h2 id="tblTitle"></h2>
+      <div style="overflow-x:auto" id="tbl"></div>
+      <div class="legend">
+        <span class="cell s-logged">Đã log</span><span class="cell s-missing">Chưa log</span><span class="cell s-today">Hôm nay chưa log</span>
+        <span class="cell s-leave">Nghỉ phép</span><span class="cell s-holiday">Ngày lễ</span><span class="cell s-future">Chưa đến</span>
+        <span>· Ô "Đã log" ghi số giờ; nghỉ ½ ngày vẫn phải log (ô có dấu ½). Rê chuột vào ô để xem chi tiết.</span>
+      </div>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Chưa log đủ</h2><div id="missList"></div></div>
+      <div class="panel"><h2>Đã log đủ</h2><div id="okList"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso = d => d.toISOString().slice(0, 10);
+const todayIso = () => iso(new Date(Date.now() + 7 * 3600000));
+const mondayOf = s => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return iso(d); };
+const addDays = (s, n) => iso(new Date(new Date(s + 'T00:00:00Z').getTime() + n * 86400000));
+const dm = s => s.slice(8, 10) + '/' + s.slice(5, 7);
+const thisMonth = () => todayIso().slice(0, 7);
+const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return iso(d).slice(0, 7); };
+const mLabel = ym => ym.slice(5, 7) + '/' + ym.slice(0, 4);
+const fmtH = h => (Math.round(h * 100) / 100).toString().replace('.', ',');
+const STATUS_TXT = { logged: 'Đã log', missing: 'Chưa log', today: 'Hôm nay', leave: 'Nghỉ phép', holiday: 'Ngày lễ', future: 'Chưa đến' };
+let data = null;
+
+/* tham số trên URL: ?month=YYYY-MM&group=... */
+const qp = new URLSearchParams(location.search);
+$('month').value = /^\d{4}-\d{2}$/.test(qp.get('month') || '') ? qp.get('month') : thisMonth();
+$('group').value = qp.get('group') || localStorage.getItem('tsWeekGroup') || '';
+function shift(n){ $('month').value = addMonths($('month').value || thisMonth(), n); load(false); }
+$('prevW').onclick = () => shift(-1); $('nextW').onclick = () => shift(1);
+$('thisW').onclick = () => { $('month').value = thisMonth(); load(false); };
+$('month').addEventListener('change', () => { if ($('month').value) load(false); });
+$('loadBtn').onclick = () => load(true);
+$('group').addEventListener('change', () => load(false));
+
+fetch('/api/erp/user-groups', { beer: false }).then(r => r.ok ? r.json() : []).then(list => {
+  $('groups').innerHTML = (list || []).map(g => '<option value="' + esc(g) + '">').join('');
+}).catch(() => {});
+
+function setStatus(msg, err){ $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); }
+
+async function load(refresh){
+  const month = $('month').value || thisMonth();
+  const group = $('group').value.trim();
+  const qs = new URLSearchParams({ month }); if (group) qs.set('group', group); if (refresh) qs.set('refresh', '1');
+  history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(Object.assign({ month }, group ? { group } : {})).toString());
+  $('loadBtn').disabled = true; setStatus('Đang lấy timesheet tháng ' + mLabel(month) + ' từ ERP…');
+  try {
+    const r = await fetch('/api/ticket/timesheet?' + qs.toString(), { credentials: 'same-origin' });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    if (!r.ok) throw new Error(d.error || ('Lỗi HTTP ' + r.status));
+    data = d; if (!group) $('group').value = d.group;
+    localStorage.setItem('tsWeekGroup', d.group);
+    render(d);
+    setStatus('Xong — team "' + d.group + '", ' + d.meta.timesheetLogs + ' dòng log, ' + d.meta.leaves + ' đơn nghỉ phép' + (d.cached ? ' (dữ liệu tạm lưu ≤ 5 phút, bấm ⟳ để lấy mới)' : '') + '.');
+  } catch (e) {
+    setStatus('Lỗi: ' + e.message, true);
+  } finally { $('loadBtn').disabled = false; }
+}
+
+const SHORT = { missing: '✕', today: '·', leave: 'P', holiday: 'L', future: '' };
+function cellTip(c, day){
+  let t = day.label + ' ' + day.dm + ': ' + STATUS_TXT[c.status];
+  if (c.status === 'logged') t += ' ' + fmtH(c.hours) + 'h';
+  if (c.leave) t += ' · ' + (c.leave.half ? 'nghỉ ½ ngày' : 'nghỉ phép') + (c.leave.type ? ' (' + c.leave.type + ')' : '') + (c.leave.approved ? '' : ' · chờ duyệt');
+  if (c.holiday) t += ' · ' + c.holiday;
+  if (c.timesheets && c.timesheets.length) t += ' · Timesheet: ' + c.timesheets.join(', ');
+  return t;
+}
+function miniCell(c, day){
+  const txt = c.status === 'logged' ? fmtH(c.hours) : SHORT[c.status];
+  return '<span class="mc s-' + c.status + '" title="' + esc(cellTip(c, day)) + '">' + txt + (c.leave && c.leave.half ? '½' : '') + '</span>';
+}
+function cellHtml(c, d){
+  let sub = '';
+  if (c.status === 'logged') sub = fmtH(c.hours) + 'h';
+  else if (c.status === 'leave') sub = (c.leave && c.leave.type ? c.leave.type : '') + (c.leave && !c.leave.approved ? ' · chờ duyệt' : '');
+  else if (c.status === 'holiday') sub = c.holiday;
+  if (c.leave && c.leave.half) sub += (sub ? ' · ' : '') + '½ phép';
+  if (c.leave && !c.leave.half && c.status === 'logged') sub += ' · nghỉ phép';
+  const tip = c.timesheets && c.timesheets.length ? 'Timesheet: ' + c.timesheets.join(', ') : '';
+  return '<span class="cell s-' + c.status + '" title="' + esc(tip) + '">' + STATUS_TXT[c.status] + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>';
+}
+
+function render(d){
+  $('content').style.display = '';
+  const s = d.summary;
+  $('warns').innerHTML = (d.warnings || []).map(w => '<div class="warn">⚠ ' + esc(w) + '</div>').join('');
+  $('kpis').innerHTML =
+      '<div class="kpi"><div class="l">Thành viên</div><div class="v">' + s.members + '</div><div class="d">' + esc(d.group) + '</div></div>'
+    + '<div class="kpi ok"><div class="l">Đã log đủ</div><div class="v">' + s.ok + '</div><div class="d">' + (s.today ? s.today + ' người còn hôm nay chưa log' : '&nbsp;') + '</div></div>'
+    + '<div class="kpi bad"><div class="l">Chưa log đủ</div><div class="v">' + s.missing + '</div><div class="d">Thiếu tổng ' + s.missingDays + ' ngày</div></div>'
+    + '<div class="kpi lv"><div class="l">Ngày nghỉ phép</div><div class="v">' + s.leaveDays + '</div><div class="d">Không cần log</div></div>'
+    + '<div class="kpi"><div class="l">Tổng giờ log</div><div class="v">' + fmtH(s.hours) + 'h</div><div class="d">' + s.workDays + ' ngày T2–T6 trong tháng ' + mLabel(d.month.key) + '</div></div>';
+  $('tblTitle').textContent = 'Chi tiết theo ngày — tháng ' + mLabel(d.month.key) + ' (' + s.workDays + ' ngày Thứ 2 → Thứ 6)';
+  const wk = x => x.label === 'T2' ? ' wk' : '';
+  $('tbl').innerHTML = '<table class="grid"><thead><tr><th class="sticky">Thành viên</th>' + d.days.map(x => '<th class="d' + wk(x) + '">' + x.label + '<small>' + x.key.slice(8, 10) + '</small></th>').join('') + '<th class="c">Đã log</th><th class="c">Nghỉ phép</th><th class="c">Thiếu</th><th class="c">Tổng giờ</th><th>Kết quả</th></tr></thead><tbody>'
+    + d.rows.map(r => '<tr class="' + (r.state === 'missing' ? 'miss' : r.state === 'today' ? 'tdy' : 'ok') + '"><td class="sticky"><div class="nm">' + esc(r.name) + '</div><div class="em">' + esc(r.email) + (r.employee ? ' · ' + esc(r.employee) : '') + '</div></td>'
+      + d.days.map(x => '<td class="d' + wk(x) + '">' + miniCell(r.days[x.key], x) + '</td>').join('')
+      + '<td class="c">' + r.logged + '</td><td class="c">' + r.leave + '</td><td class="c">' + (r.missing ? '<b style="color:var(--danger)">' + r.missing + '</b>' : '0') + '</td><td class="c"><b>' + fmtH(r.totalHours) + 'h</b></td><td>' + tagOf(r) + '</td></tr>').join('') + '</tbody></table>';
+  const miss = d.rows.filter(r => r.state === 'missing'); const ok = d.rows.filter(r => r.state !== 'missing');
+  $('missList').innerHTML = miss.length ? '<ul class="lst">' + miss.map(r => '<li><b>' + esc(r.name) + '</b> — thiếu ' + r.missing + ' ngày: ' + r.missingDays.join(', ') + '</li>').join('') + '</ul>' : '<div class="empty">Không có ai thiếu timesheet 🎉</div>';
+  $('okList').innerHTML = ok.length ? '<ul class="lst">' + ok.map(r => '<li><b>' + esc(r.name) + '</b> — ' + fmtH(r.totalHours) + 'h' + (r.leave ? ' · nghỉ phép ' + r.leave + ' ngày' : '') + (r.state === 'today' ? ' · <span class="tag tdy">hôm nay chưa log</span>' : '') + '</li>').join('') + '</ul>' : '<div class="empty">Chưa có ai log đủ.</div>';
+  $('xlsxBtn').disabled = false; $('copyBtn').disabled = false;
+}
+function tagOf(r){
+  if (r.state === 'missing') return '<span class="tag miss">Thiếu ' + r.missing + ' ngày</span>';
+  if (r.state === 'today') return '<span class="tag tdy">Hôm nay chưa log</span>';
+  return '<span class="tag ok">Đủ</span>';
+}
+
+$('copyBtn').onclick = async () => {
+  if (!data) return;
+  const miss = data.rows.filter(r => r.state === 'missing');
+  const head = 'Timesheet tháng ' + mLabel(data.month.key) + ' (' + data.group + ')';
+  const text = miss.length ? head + ' — chưa log đủ:\n' + miss.map((r, i) => (i + 1) + '. ' + r.name + ': thiếu ' + r.missing + ' ngày (' + r.missingDays.join(', ') + ')').join('\n')
+    : head + ': tất cả đã log đủ.';
+  try { await navigator.clipboard.writeText(text); setStatus('Đã copy danh sách chưa log.'); } catch (e) { prompt('Copy nội dung:', text); }
+};
+
+$('xlsxBtn').onclick = () => {
+  if (!data) return;
+  const head = ['Thành viên', 'Email', 'Mã NV'].concat(data.days.map(x => x.label + ' ' + x.dm), ['Ngày đã log', 'Ngày nghỉ phép', 'Ngày thiếu', 'Tổng giờ', 'Kết quả']);
+  const rows = data.rows.map(r => [r.name, r.email, r.employee].concat(data.days.map(x => { const c = r.days[x.key]; return c.status === 'logged' ? c.hours : STATUS_TXT[c.status] + (c.leave && c.leave.half ? ' (½ phép)' : ''); }),
+    [r.logged, r.leave, r.missing, r.totalHours, r.state === 'missing' ? 'Thiếu ' + r.missing + ' ngày (' + r.missingDays.join(', ') + ')' : r.state === 'today' ? 'Hôm nay chưa log' : 'Đủ']));
+  const ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
+  ws['!cols'] = [{ wch: 26 }, { wch: 30 }, { wch: 12 }].concat(data.days.map(() => ({ wch: 10 })), [{ wch: 11 }, { wch: 13 }, { wch: 10 }, { wch: 10 }, { wch: 40 }]);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Timesheet');
+  XLSX.writeFile(wb, 'Timesheet_thang_' + data.month.key + '.xlsx');
+};
+
+load(false);
+</script>
+</body>
+</html>

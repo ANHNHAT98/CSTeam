@@ -436,6 +436,7 @@
       <a class="side-leaf" href="/tickets/tra-cuu-erp" data-path="/tickets/tra-cuu-erp">Tra cứu ERP</a>
       <a class="side-leaf" href="/tickets/sla-first-response" data-path="/tickets/sla-first-response">SLA Phản Hồi Đầu Tiên</a>
       <a class="side-leaf" href="/tickets/sla-resolution" data-path="/tickets/sla-resolution">SLA Xử Lý Hoàn Tất</a>
+      <a class="side-leaf" href="/tickets/timesheet" data-path="/tickets/timesheet">Timesheet tháng</a>
       <a class="side-leaf" href="/kpiteam/loi-nhuan-thang" data-path="/kpiteam/loi-nhuan-thang">Lợi nhuận tháng</a>
     </div>
 
@@ -556,7 +557,25 @@ function showApp(username){
   logoutBtn.classList.add('show');
   document.getElementById('settingsBtn').classList.add('show');
   whoamiBox.innerHTML = `<b>${username}</b>Đăng nhập lúc ${new Date().toLocaleTimeString('vi-VN')}`;
-  if (typeof loadDashboard === 'function') loadDashboard();
+  if (typeof loadDashboard !== 'function') return;
+  // Đi từ trang chức năng khác về (bấm "← Quay về" để chọn menu) → KHÔNG tự tải dashboard cho nhanh,
+  // chỉ mở sẵn menu. Dashboard tải khi bấm mục "Dashboard" / "⟳ Tải dữ liệu" / đổi kỳ xem, hoặc mở thẳng / F5 trang chủ.
+  if (cameFromOtherPage()) { openSideMenu(); setDashStatus('Chưa tải — bấm "Dashboard" trên menu hoặc ⟳ Tải dữ liệu để xem.', ''); return; }
+  loadDashboard();
+}
+function cameFromOtherPage(){
+  try{
+    const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav && nav.type === 'reload') return false; // F5 trang chủ → vẫn tải
+    if (!document.referrer) return false;          // gõ thẳng URL / bookmark → vẫn tải
+    const r = new URL(document.referrer);
+    return r.origin === location.origin && r.pathname !== '/';
+  }catch(e){ return false; }
+}
+function openSideMenu(){
+  const sh = document.getElementById('appShell'); if (!sh) return;
+  sh.classList.remove('nav-collapsed');
+  document.getElementById('menuBtn').textContent = '✕ Đóng menu';
 }
 function showGate(){
   loginGate.style.display = 'flex';
@@ -1050,6 +1069,11 @@ function monthKeyLabel(d){
 }
 
 loadDashBtn.addEventListener('click', loadDashboard);
+// Mục "Dashboard" trên menu khi đang ở trang chủ: tải ngay tại chỗ, không reload cả trang
+document.querySelectorAll('.side-leaf[data-path="/"]').forEach(a => a.addEventListener('click', (e) => {
+  if (location.pathname !== '/') return;
+  e.preventDefault(); loadDashboard();
+}));
 
 /* ---------- Menu: mặc định thu gọn để dashboard dùng hết chiều ngang; bấm ☰ Menu để mở ---------- */
 document.getElementById('menuBtn').addEventListener('click', () => {

@@ -286,6 +286,11 @@ app.get('/khac/ma-hoa-password-macos', requirePageAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'protected', 'khac-ma-hoa-password-macos.html'));
 });
 
+app.get(['/tickets/timesheet', '/tickets/timesheet-tuan'], requirePageAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'protected', 'tickets-timesheet-tuan.html'));
+});
+
 app.get('/kpiteam/loi-nhuan-thang', requirePageAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'protected', 'kpiteam-loi-nhuan-thang.html'));
 });
@@ -872,6 +877,31 @@ async function effortDecMembers(warnings) {
     return { group, members: m.members.map((x) => x.email) };
   } catch (e) { warnings.push(`Không đọc được User Group "${DEC_USER_GROUP}" (nhóm DEC): ` + e.message); return { group: DEC_USER_GROUP, members: [] }; }
 }
+/* ---------- Ticket → Timesheet tháng: ai đã / chưa log timesheet các ngày T2–T6 trong tháng (ERP, chỉ đọc). Tính ở timesheetWeek.js ----------
+   GET /api/ticket/timesheet?month=YYYY-MM&group=<User Group ERP> */
+const tsWeekCache = new Map();
+app.get('/api/ticket/timesheet', requireAuth, async (req, res) => {
+  if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
+  const tsw = require('./timesheetWeek');
+  const week = tsw.isMonth(req.query.month) ? String(req.query.month) : tsw.todayVN().slice(0, 7); // tháng
+  const group = String(req.query.group || DEC_USER_GROUP).trim();
+  const key = week + '|' + group; const hit = tsWeekCache.get(key);
+  if (hit && req.query.refresh !== '1' && Date.now() - hit.at < 5 * 60000) return res.json({ ...hit.data, cached: true });
+  try {
+    let g;
+    try { g = await erp.getUserGroupMembers(group); }
+    catch (e) { return res.status(e.status === 404 ? 404 : 502).json({ error: e.status === 404 ? `Không tìm thấy User Group "${group}" trên ERP.` : e.message }); }
+    if (!g.members.length) return res.status(400).json({ error: `User Group "${g.group}" không có thành viên.` });
+    const data = { group: g.group, ...(await tsw.fetchMonth(erp, { month: week, members: g.members })) };
+    data.erpUrl = erp.getBaseUrl() || '';
+    tsWeekCache.set(key, { at: Date.now(), data });
+    res.json(data);
+  } catch (e) {
+    console.error('[timesheet-tuan] lỗi:', e.message);
+    res.status(502).json({ error: e.message });
+  }
+});
+
 app.get('/api/bao-cao/effort', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
