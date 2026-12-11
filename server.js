@@ -1220,7 +1220,8 @@ app.get('/api/kpi/complaint-score', requireAuth, async (req, res) => {
     const allProjects = loadInstructionProjects().map((p) => p.code);
     const projects = (requested.length ? requested : allProjects).filter((p) => allProjects.includes(p));
     if (!projects.length) return res.status(400).json({ error: 'Chưa chọn dự án hợp lệ.' });
-    const all = await kpiComplaint.store.readAll();
+    // trang CS03 chỉ hiện / tính complaint nhân viên nhập tay; complaint từ gợi ý tự động (auto) chỉ cộng vào lúc chốt KPI tháng
+    const all = (await kpiComplaint.store.readAll()).filter((e) => !e.auto);
     const out = kpiComplaint.scoreMember(all, { month, member, level, projects, config });
     out.overview = kpiComplaint.overview(all, { month, projects, config });
     out.config = { levels: config.levels, projects: allProjects, channels: c.channels, types: kpiComplaint.TYPES, thresholds: c.thresholds, weights: c.weights, progressComplaintPenalty: c.progressComplaintPenalty, repeatPenaltyByCount: c.repeatPenaltyByCount, name: c.matrixName };
@@ -1724,6 +1725,9 @@ async function scanComplaintErp(month) {
     const built = await loadDefectData(projects, month, config, true);
     for (const c of built.candidates) {
       if (!inMonth(c.ticket.opening) || (c.at && !inMonth(c.at))) continue;
+      // "lặp lại ticket cũ" chỉ dựa trên tiêu đề giống nhau (độ tin cậy thấp) thường là yêu cầu hỗ trợ định kỳ (batch, kiểm tra điểm bán…), không phải complaint → bỏ.
+      // Chỉ giữ khi ticket mới có liên kết / nhắc mã ticket cũ (high), giống cách CS05 mặc định tính.
+      if (c.kind === 'related' && c.confidence !== 'high') continue;
       const issue = c.kind === 'reopen' ? c.ticket.name : (c.olds[0] && c.olds[0].name) || c.ticket.name;
       const project = c.ticket.project;
       found.push({ key: `erp-${c.kind}|${c.ticket.name}|${month}`, source: c.kind === 'reopen' ? 'erp-reopen' : 'erp-related', month, date: day(c.at), project, issue, ticket: c.ticket.name,

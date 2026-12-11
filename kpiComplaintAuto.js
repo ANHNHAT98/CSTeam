@@ -89,13 +89,18 @@ async function pendingByMember(month) {
   return out;
 }
 
-/** Ghi kết quả quét ERP của 1 tháng: thêm gợi ý mới, cập nhật gợi ý đang chờ; gợi ý chờ không còn thấy thì xoá; gợi ý đã Tính/Bỏ qua giữ nguyên. */
+const AUTO_USER = 'Tự động khi chốt KPI';
+/** Ghi kết quả quét ERP của 1 tháng: thêm gợi ý mới, cập nhật gợi ý đang chờ; gợi ý chờ không còn thấy thì xoá.
+    Gợi ý do hệ thống TỰ Tính lúc chốt mà nay không còn đạt điều kiện → gỡ luôn (xoá complaint đã ghi). Gợi ý leader tự Tính/Bỏ qua giữ nguyên. */
 async function saveScan(month, found) {
   const now = new Date().toISOString();
-  return store.mutate((cur) => {
+  let dropped = [];
+  const res = await store.mutate((cur) => {
     const all = Array.isArray(cur) ? cur : [];
     const keys = new Set(found.map((f) => f.key));
-    const next = all.filter((s) => !(s.month === month && s.source.startsWith('erp-') && s.status === 'pending' && !keys.has(s.key)));
+    const stale = (s) => s.month === month && s.source.startsWith('erp-') && !keys.has(s.key) && (s.status === 'pending' || (s.status === 'accepted' && s.decidedBy === AUTO_USER));
+    dropped = all.filter((s) => stale(s) && s.status === 'accepted').map((s) => s.id);
+    const next = all.filter((s) => !stale(s));
     let added = 0; let updated = 0;
     for (const f of found) {
       const i = next.findIndex((s) => s.key === f.key);
@@ -104,6 +109,11 @@ async function saveScan(month, found) {
     }
     return { list: next, result: { added, updated, total: found.length } };
   }, `Quét gợi ý complaint ERP ${month}`);
+  if (dropped.length) {
+    const ids = new Set(dropped);
+    await kpiComplaint.store.mutate((cur) => ({ list: (cur || []).filter((e) => !ids.has(e.auto)), result: {} }), `complaint: gỡ ${dropped.length} gợi ý tự tính không còn hợp lệ`);
+  }
+  return { ...res, removedAuto: dropped.length };
 }
 
 async function addMail(sug) {

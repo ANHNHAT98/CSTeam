@@ -59,6 +59,12 @@
   .kc .wi:disabled{background:transparent;border-color:transparent;}
   button.mini{display:block;margin:4px auto 0;font-size:11px;padding:2px 8px;border-radius:6px;}
   .empty{color:var(--muted);font-size:13.5px;padding:10px 0;}
+  .tag{font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;} .tag.progress{background:#FBE9EB;color:#8B2A36;} .tag.repeat{background:#FFF3DC;color:#8A5A0B;}
+  .hint{color:var(--muted);font-size:12px;} .msg{border-radius:8px;padding:8px 12px;font-size:13px;} .msg.info{background:#EAF1F8;color:#1F4E79;} .msg.ok{background:#E8F3EC;color:#245C3A;} .msg.err{background:#FBEAEC;color:#8C2633;}
+  #sugFilter button{font-size:12px;padding:4px 10px;} #sugFilter button.on{background:var(--blueprint);color:#fff;} .tbl-scroll{overflow-x:auto;} #sugTbl td{text-align:left;vertical-align:top;} td.n,th.n{text-align:right;} td.mono,.mono{font-family:'IBM Plex Mono',monospace;font-size:12px;white-space:nowrap;}
+  .sg-mem{display:flex;flex-wrap:wrap;gap:3px 6px;max-width:230px;} .sg-mem label{font-size:11.5px;display:flex;gap:3px;align-items:center;background:#F4F7FB;border-radius:6px;padding:1px 6px;}
+  .sg-st{font-size:11.5px;font-weight:700;border-radius:10px;padding:2px 8px;white-space:nowrap;} .sg-st.pending{background:#FFF3DC;color:#8A5A0B;} .sg-st.accepted{background:#FBE9EB;color:#8B2A36;} .sg-st.rejected{background:#EEF1F5;color:#5B7089;}
+  .sg-act button{padding:3px 10px;font-size:12px;margin:2px 0;} .sg-in{font:inherit;font-size:12px;padding:3px 5px;border-radius:6px;border:1px solid var(--grid-line-strong);max-width:150px;}
 </style>
 </head>
 <body>
@@ -115,6 +121,33 @@
       <div class="meta" id="meta"></div>
       <div style="overflow-x:auto" id="resTbl"></div>
     </div>
+    <div class="panel" id="sugPanel">
+      <h2 id="sugTitle">🤖 Gợi ý complaint tự động (ERP &amp; mail)</h2>
+      <div class="hint" style="font-size:12.5px;margin-bottom:10px">Tool tự dò từ ERP (khách <b>nhắc lại</b> trên cùng ticket, ticket <b>mở lại</b>, ticket mới <b>lặp lại</b> ticket cũ — chỉ ticket có <b>Opening Date trong tháng</b> và phát sinh trong tháng, không tính tới ngày chốt) và từ <b>mail</b> (Power Automate đẩy sang hoặc dán tay). Gợi ý chỉ dùng cho <b>chốt KPI tháng</b>, cộng thêm vào complaint nhân viên nhập tay ở trang CS03 (trang CS03 không hiện phần này). <b>Khi chốt (12:00 ngày 5 hoặc bấm Chốt lại)</b>, mọi gợi ý còn <b>Chờ duyệt</b> sẽ <b>tự được Tính</b> — gợi ý nào không phải complaint thì bấm <b>Bỏ qua</b> rồi Chốt lại. Bấm <b>Tính</b> nếu cần sửa người / dự án / loại trước khi tính. Người bị tính mặc định = owner dự án theo Setup KPI tháng.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="primary" id="sugScan">⟳ Quét ERP tháng này</button>
+        <button type="button" id="sugPasteBtn">✉ Dán mail</button>
+        <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap" id="sugFilter"></span>
+      </div>
+      <div id="sugPaste" style="display:none;margin-top:10px">
+        <textarea id="sugText" style="width:100%;min-height:140px;font:inherit;font-size:13px;padding:8px;border-radius:8px;border:1px solid var(--grid-line-strong)" placeholder="Dán nguyên mail (có thể kèm dòng From: / Subject: / Sent: ở đầu)…"></textarea>
+        <div style="margin-top:6px"><button type="button" class="primary" id="sugPasteOk">Tạo gợi ý từ mail</button> <button type="button" id="sugPasteX">Đóng</button></div>
+      </div>
+      <div id="sugMsg" style="margin-top:10px"></div>
+      <div class="tbl-scroll"><div id="sugTbl"></div></div>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">⚙ Cài tự động: quét ERP hằng ngày + nhận mail qua Power Automate</summary>
+        <div class="hint" style="font-size:12.5px;line-height:1.7;margin-top:8px">
+          <b>1. Quét ERP hằng ngày</b> — cron-job.org: <code>POST https://csteam.onrender.com/api/cron/complaint-scan?async=1</code>, header <code>X-Cron-Key</code> = CRON_SECRET (giống các job khác), mỗi ngày 07:30. 5 ngày đầu tháng quét cả tháng trước để kịp chốt ngày 5.<br>
+          <b>2. Mail → Power Automate</b> (cần connector <b>HTTP</b>):<br>
+          &nbsp;① Trigger <i>When a new email arrives (V3)</i> — Folder Inbox, lọc theo người gửi (Manager / khách) hoặc Subject Filter tuỳ ý.<br>
+          &nbsp;② (tuỳ chọn) <i>Condition</i>: Subject/Body chứa "chậm", "trễ", "tiến độ", "lại bị", "vẫn lỗi"…<br>
+          &nbsp;③ Action <i>HTTP</i>: Method <code>POST</code>, URI <code>https://csteam.onrender.com/api/kpi/complaint-inbox</code>, Headers <code>Content-Type: application/json</code> và <code>X-Cron-Key: &lt;CRON_SECRET&gt;</code>, Body:<br>
+          <code>{"from":"@{triggerOutputs()?['body/from']}","subject":"@{triggerOutputs()?['body/subject']}","body":"@{triggerOutputs()?['body/bodyPreview']}","receivedAt":"@{triggerOutputs()?['body/receivedDateTime']}","messageId":"@{triggerOutputs()?['body/id']}"}</code><br>
+          Mail trùng (cùng messageId) chỉ tạo 1 gợi ý. Không có connector HTTP thì dùng nút <b>✉ Dán mail</b>.
+        </div>
+      </details>
+    </div>
+
     <div class="panel how">
       <details>
         <summary>⏰ Cài lịch tự chạy (cron-job.org)</summary>
@@ -333,6 +366,7 @@ async function load(month){
     $('month').value = D.month;
     $('saved').innerHTML = '<option value="">— chọn —</option>' + D.snapshots.map(s => '<option value="' + s.month + '"' + (s.month === D.month ? ' selected' : '') + '>' + mLabel(s.month) + ' · ' + (s.trigger === 'cron' ? 'tự động' : 'thủ công') + '</option>').join('');
     renderResult();
+    if (MODE === 'result') loadSug();
     setStatus(D.running ? 'Đang chốt KPI tháng ' + mLabel(D.running) + '…' : '');
   } catch (e) { setStatus('Lỗi: ' + e.message, 'err'); }
 }
@@ -342,7 +376,7 @@ function cellKpi(k){
   if (!k.applicable) return '<span class="na" title="Không áp dụng cho level này">N/A</span>';
   if (k.error) return '<span class="pt">0</span><span class="er" title="' + esc(k.error) + '">lỗi</span>';
   const tip = 'Actual ' + fmt(k.actual) + ' · Progress ' + fmt(k.progress) + '% · trọng số ' + fmt(k.weight) + '%' + (k.baseWeight != null && k.baseWeight !== k.weight ? ' (gốc ' + fmt(k.baseWeight) + '%)' : '') + (k.band ? ' · ' + k.band : '');
-  const pend = k.pending ? '<span class="nd" style="display:block" title="Gợi ý complaint còn chờ vì thiếu người / dự án / mã issue — bổ sung ở trang CS03 rồi Chốt lại">⚠ ' + k.pending + ' gợi ý thiếu thông tin</span>' : '';
+  const pend = k.pending ? '<span class="nd" style="display:block" title="Gợi ý complaint còn chờ vì thiếu người / dự án / mã issue — bổ sung ở bảng Gợi ý complaint bên dưới rồi Chốt lại">⚠ ' + k.pending + ' gợi ý thiếu thông tin</span>' : '';
   return '<span class="pt" title="' + esc(tip) + '">' + fmt(k.points) + '</span>' + (k.noData ? '<span class="nd" title="' + esc(k.note || '') + '">chưa có dữ liệu</span>' : '<span class="sm">' + fmt(k.progress, 0) + '% × ' + fmt(k.weight, 1) + '</span>') + pend;
 }
 function gradeCls(pct){ return pct == null ? '' : pct >= 100 ? 'g-good' : pct >= 80 ? 'g-mid' : 'g-bad'; }
@@ -354,7 +388,7 @@ function cs03Note(a){
   if (!a) return '';
   const sk = a.skipped || [];
   return '<br>CS03: tự tính <b>' + (a.accepted || 0) + '</b> gợi ý complaint (ERP/mail) khi chốt'
-    + (sk.length ? ' · <b style="color:#8A5A0B" title="' + esc(sk.map(x => (x.subject || x.id) + ' — ' + x.why).join('\n')) + '">' + sk.length + ' gợi ý thiếu thông tin vẫn chờ duyệt</b> (bổ sung ở trang CS03 rồi Chốt lại)' : '')
+    + (sk.length ? ' · <b style="color:#8A5A0B" title="' + esc(sk.map(x => (x.subject || x.id) + ' — ' + x.why).join('\n')) + '">' + sk.length + ' gợi ý thiếu thông tin vẫn chờ duyệt</b> (bổ sung ở bảng Gợi ý complaint bên dưới rồi Chốt lại)' : '')
     + ((a.warnings || []).length ? ' · <span style="color:#B23A48" title="' + esc(a.warnings.join('\n')) + '">⚠ ' + a.warnings.length + ' cảnh báo khi quét</span>' : '');
 }
 function renderResult(){
@@ -377,6 +411,75 @@ function renderResult(){
     }).join('') + '</tbody></table>';
   $('xlsxBtn').disabled = false;
 }
+/* ---------- gợi ý complaint CS03 tự động (chỉ dùng khi chốt) ---------- */
+const sgMonth = () => (D && D.month) || $('month').value;
+const mFmt = mLabel; const dmy = s => s ? String(s).slice(8,10)+'/'+String(s).slice(5,7)+'/'+String(s).slice(0,4) : '';
+const pName = p => p || ''; const sgShort = e => String(e||'').split('@')[0];
+/* ---------- gợi ý complaint tự động (ERP & mail) ---------- */
+let SG = null, sgFilter = 'pending';
+const SG_ST = { pending: 'Chờ duyệt', accepted: 'Đã tính', rejected: 'Bỏ qua' };
+function sgMsg(h, cls){ $('sugMsg').innerHTML = h ? '<div class="msg '+(cls||'info')+'">'+h+'</div>' : ''; }
+async function loadSug(){
+  try{ SG = await api('/api/kpi/complaint-suggest?month='+sgMonth()); renderSug(); }
+  catch(e){ $('sugTbl').innerHTML = ''; sgMsg('Không tải được gợi ý: '+esc(e.message), 'err'); }
+}
+function renderSug(){
+  const all = SG.items, cnt = k => all.filter(x=>x.status===k).length;
+  $('sugTitle').textContent = '🤖 Gợi ý complaint tự động (ERP & mail) — tháng '+mFmt(sgMonth());
+  $('sugFilter').innerHTML = ['pending','accepted','rejected','all'].map(k=>'<button type="button" data-f="'+k+'" class="'+(sgFilter===k?'on':'')+'">'+(k==='all'?'Tất cả':SG_ST[k])+' ('+(k==='all'?all.length:cnt(k))+')</button>').join('');
+  $('sugFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{ sgFilter=b.dataset.f; renderSug(); });
+  const ls = SG.lastScan;
+  if (ls && !$('sugMsg').innerHTML) sgMsg('Lần quét gần nhất '+new Date(ls.at).toLocaleString('vi-VN')+': '+ls.total+' gợi ý (mới '+ls.added+')'+(ls.warnings&&ls.warnings.length?'<br>⚠ '+ls.warnings.map(esc).join('<br>⚠ '):''), ls.warnings&&ls.warnings.length?'err':'info');
+  const rows = all.filter(x=>sgFilter==='all'||x.status===sgFilter);
+  if(!rows.length){ $('sugTbl').innerHTML = '<div class="empty">'+(all.length?'Không có gợi ý ở mục này.':'Chưa có gợi ý nào cho tháng này — bấm <b>⟳ Quét ERP tháng này</b> hoặc <b>✉ Dán mail</b>.')+'</div>'; return; }
+  const projOpts = cur => '<option value="">— chọn dự án —</option>'+SG.projects.map(p=>'<option value="'+esc(p)+'"'+(p===cur?' selected':'')+'>'+esc(pName(p))+'</option>').join('');
+  $('sugTbl').innerHTML = '<table><thead><tr><th>Nguồn</th><th>Ngày</th><th>Dự án · Ticket / issue</th><th>Loại</th><th class="n">Số lần</th><th>Tính cho</th><th>Bằng chứng</th><th>Trạng thái</th><th></th></tr></thead><tbody>'
+    + rows.map(x=>{
+      const pend = x.status==='pending';
+      const mem = pend ? '<div class="sg-mem">'+SG.members.map(m=>'<label><input type="checkbox" class="sm" value="'+esc(m)+'"'+((x.members||[]).includes(m)?' checked':'')+'>'+esc(sgShort(m))+'</label>').join('')+'</div>'
+        : esc((x.members||[]).map(shortName).join(', ')||'—');
+      const proj = pend ? '<select class="sg-in sp">'+projOpts(x.project)+'</select><br><input class="sg-in si" value="'+esc(x.issue||'')+'" placeholder="mã ticket / issue">' : esc(pName(x.project)||'—')+'<br><span class="mono">'+esc(x.issue||'')+'</span>';
+      const typ = pend ? '<select class="sg-in st"><option value="repeat"'+(x.type==='repeat'?' selected':'')+'>Lặp lại</option><option value="progress"'+(x.type==='progress'?' selected':'')+'>Tiến độ</option></select>' : '<span class="tag '+x.type+'">'+(x.type==='progress'?'Tiến độ':'Lặp lại')+'</span>';
+      const ev = (x.subject?'<b>'+esc(x.subject)+'</b><br>':'')+(x.mail&&x.mail.from?'Từ: '+esc(x.mail.from)+'<br>':'')+(x.evidence||[]).map(esc).join('<br>')+(x.mail&&x.mail.preview?'<details><summary>Nội dung</summary>'+esc(x.mail.preview)+'</details>':'');
+      const act = pend ? '<button type="button" class="primary" data-d="accept">Tính</button> <button type="button" data-d="reject">Bỏ qua</button>'
+        : x.status==='accepted' ? '<button type="button" data-d="reject" title="Xoá complaint đã ghi từ gợi ý này và đánh dấu Bỏ qua (lần chốt sau không tự tính lại)">Bỏ qua</button>' : '<button type="button" data-d="pending">Khôi phục</button>';
+      return '<tr data-id="'+esc(x.id)+'"><td><span class="sg-src">'+esc(SG.sources[x.source]||x.source)+'</span>'+(x.confidence==='low'?'<br><span class="hint">độ tin cậy thấp</span>':'')+'</td><td class="mono">'+esc(dmy(x.date))+'</td><td>'+proj+'</td><td>'+typ+'</td><td class="n">'+(x.count||1)+'</td><td>'+mem+'</td><td class="sg-ev">'+ev+'</td><td><span class="sg-st '+x.status+'">'+SG_ST[x.status]+'</span>'+(x.decidedBy?'<br><span class="hint">'+esc(x.decidedBy)+'</span>':'')+'</td><td class="sg-act" style="white-space:nowrap">'+act+'</td></tr>';
+    }).join('')+'</tbody></table><div class="hint" style="margin-top:6px">Số lần = số phản hồi lặp lại tính vào CS03 cho mỗi người được tích (1 → −5%, 2 → −10%, từ 3 → −15% cho cùng 1 issue; complaint tiến độ −20%/lần).</div>';
+  $('sugTbl').querySelectorAll('button[data-d]').forEach(b=>b.onclick=()=>decideSug(b.closest('tr'), b.dataset.d, b));
+}
+async function decideSug(tr, decision, btn){
+  const body = { decision };
+  if (decision==='accept'){
+    body.members = [...tr.querySelectorAll('.sm:checked')].map(x=>x.value);
+    body.type = tr.querySelector('.st').value; body.project = tr.querySelector('.sp').value; body.issue = tr.querySelector('.si').value.trim();
+    if(!body.members.length) return sgMsg('Tích ít nhất 1 thành viên bị tính.', 'err');
+    if(!body.project) return sgMsg('Chọn dự án trước khi bấm Tính.', 'err');
+  }
+  btn.disabled = true;
+  try{ await api('/api/kpi/complaint-suggest/'+encodeURIComponent(tr.dataset.id)+'/decide', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    sgMsg(decision==='accept'?'Đã ghi vào CS03.':decision==='reject'?'Đã bỏ qua gợi ý (complaint đã ghi từ gợi ý này, nếu có, đã được xoá).':'Đã đưa gợi ý về chờ duyệt (complaint đã ghi từ gợi ý này được xoá).', 'ok'); await loadSug(); }
+  catch(e){ btn.disabled = false; sgMsg('Lỗi: '+esc(e.message), 'err'); }
+}
+$('sugScan').onclick = async () => {
+  $('sugScan').disabled = true; sgMsg('Đang quét ERP tháng '+mFmt(sgMonth())+' (ticket mở lại, lặp lại, khách nhắc lại)… có thể mất 1–2 phút.');
+  try{ const r = await api('/api/kpi/complaint-suggest/scan', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ month: sgMonth() }) });
+    sgMsg('Quét xong: '+r.total+' gợi ý (mới '+r.added+', cập nhật '+r.updated+').'+(r.warnings&&r.warnings.length?'<br>⚠ '+r.warnings.map(esc).join('<br>⚠ '):''), r.warnings&&r.warnings.length?'err':'ok'); sgFilter='pending'; await loadSug(); }
+  catch(e){ sgMsg('Lỗi quét: '+esc(e.message), 'err'); }
+  finally{ $('sugScan').disabled = false; }
+};
+$('sugPasteBtn').onclick = () => { $('sugPaste').style.display = ''; $('sugText').focus(); };
+$('sugPasteX').onclick = () => { $('sugPaste').style.display = 'none'; };
+$('sugPasteOk').onclick = async () => {
+  const text = $('sugText').value.trim(); if(!text) return;
+  $('sugPasteOk').disabled = true;
+  try{ const r = await api('/api/kpi/complaint-suggest/mail', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text }) });
+    if (r.duplicate) sgMsg('Mail này đã có gợi ý rồi.', 'info');
+    else { const it = r.item; sgMsg('Đã tạo gợi ý từ mail (tháng '+mFmt(it.month)+', loại '+(it.type==='progress'?'Tiến độ':'Lặp lại')+(it.project?', dự án '+esc(pName(it.project)):', chưa xác định dự án')+'). Kiểm tra rồi bấm Tính.', 'ok'); }
+    $('sugText').value=''; $('sugPaste').style.display='none'; sgFilter='pending'; await loadSug(); }
+  catch(e){ sgMsg('Lỗi: '+esc(e.message), 'err'); }
+  finally{ $('sugPasteOk').disabled = false; }
+};
+
 if (MODE === 'result') {
   $('runBtn').onclick = async () => {
     const month = $('month').value; if (!month) return;
@@ -389,7 +492,7 @@ if (MODE === 'result') {
       for (;;) { // server chạy nền → hỏi lại mỗi 4 giây
         await new Promise(ok => setTimeout(ok, 4000));
         setStatus('Đang tính KPI tháng ' + mLabel(month) + '… ' + Math.round((Date.now() - t0) / 1000) + 's');
-        r = await api('/api/kpi/monthly?month=' + encodeURIComponent(month));
+        r = await api('/api/kpi/monthly?month=' + encodeURIComponent(month), { beer: false }); // hỏi lại ngầm, không bật cốc bia mỗi lần
         if (!r.running && r.last && r.last.month === month && r.last.finishedAt) break;
         if (Date.now() - t0 > 15 * 60 * 1000) throw new Error('Quá 15 phút chưa xong — tải lại trang sau ít phút.');
       }

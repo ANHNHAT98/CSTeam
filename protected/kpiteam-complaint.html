@@ -62,11 +62,7 @@
   @media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr);}.two{grid-template-columns:1fr;}}
   .empty{color:var(--muted);padding:18px 4px;text-align:center;}
   .tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--grid-line-strong);white-space:nowrap;}
-  .tag.auto{background:#EAF1F8;color:#1F4E79;} .sg-src{font-size:11.5px;font-weight:700;color:#1F4E79;white-space:nowrap;} .sg-ev{font-size:11.5px;color:var(--muted);max-width:340px;}
-  .sg-mem{display:flex;flex-wrap:wrap;gap:3px 6px;max-width:230px;} .sg-mem label{font-size:11.5px;display:flex;gap:3px;align-items:center;background:#F4F7FB;border-radius:6px;padding:1px 6px;}
-  .sg-st{font-size:11.5px;font-weight:700;border-radius:10px;padding:2px 8px;white-space:nowrap;} .sg-st.pending{background:#FFF3DC;color:#8A5A0B;} .sg-st.accepted{background:#FBE9EB;color:#8B2A36;} .sg-st.rejected{background:#EEF1F5;color:#5B7089;}
   #sugFilter button{padding:4px 10px;font-size:12px;} #sugFilter button.on{background:#1F4E79;color:#fff;}
-  .sg-act button{padding:3px 10px;font-size:12px;margin:2px 0;} .sg-in{font:inherit;font-size:12px;padding:3px 5px;border-radius:6px;border:1px solid var(--grid-line-strong);max-width:150px;}
   .mono{font-family:'IBM Plex Mono',monospace;font-size:12px;}
   .tag.progress{background:#FBE9EB;color:var(--danger);border-color:#E3A7AF;} .tag.repeat{background:#FFF1DC;color:var(--amber-deep);border-color:#EBC890;}
   .formgrid{display:flex;gap:12px 16px;flex-wrap:wrap;align-items:flex-end;}
@@ -109,33 +105,6 @@
     <div class="panel">
       <h2 id="listTitle">Complaint đã ghi nhận</h2>
       <div class="tbl-scroll"><div id="listTbl"></div></div>
-    </div>
-
-    <div class="panel" id="sugPanel">
-      <h2 id="sugTitle">🤖 Gợi ý complaint tự động (ERP &amp; mail)</h2>
-      <div class="hint" style="font-size:12.5px;margin-bottom:10px">Tool tự dò từ ERP (khách <b>nhắc lại</b> trên cùng ticket, ticket <b>mở lại</b>, ticket mới <b>lặp lại</b> ticket cũ — chỉ ticket có <b>Opening Date trong tháng</b> và phát sinh trong tháng, không tính tới ngày chốt) và từ <b>mail</b> (Power Automate đẩy sang hoặc dán tay). Bấm <b>Tính</b> để ghi vào CS03 ngay (đánh dấu "Tự động" trong danh sách), <b>Bỏ qua</b> nếu không phải complaint. <b>Khi chốt KPI tháng (12:00 ngày 5 hoặc bấm Chốt lại)</b>, mọi gợi ý còn <b>Chờ duyệt</b> sẽ <b>tự được Tính</b> — gợi ý nào không phải complaint thì bấm Bỏ qua trước đó. Người bị tính mặc định = owner dự án theo Setup KPI tháng.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button type="button" class="primary" id="sugScan">⟳ Quét ERP tháng này</button>
-        <button type="button" id="sugPasteBtn">✉ Dán mail</button>
-        <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap" id="sugFilter"></span>
-      </div>
-      <div id="sugPaste" style="display:none;margin-top:10px">
-        <textarea id="sugText" style="width:100%;min-height:140px;font:inherit;font-size:13px;padding:8px;border-radius:8px;border:1px solid var(--grid-line-strong)" placeholder="Dán nguyên mail (có thể kèm dòng From: / Subject: / Sent: ở đầu)…"></textarea>
-        <div style="margin-top:6px"><button type="button" class="primary" id="sugPasteOk">Tạo gợi ý từ mail</button> <button type="button" id="sugPasteX">Đóng</button></div>
-      </div>
-      <div id="sugMsg" style="margin-top:10px"></div>
-      <div class="tbl-scroll"><div id="sugTbl"></div></div>
-      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">⚙ Cài tự động: quét ERP hằng ngày + nhận mail qua Power Automate</summary>
-        <div class="hint" style="font-size:12.5px;line-height:1.7;margin-top:8px">
-          <b>1. Quét ERP hằng ngày</b> — cron-job.org: <code>POST https://csteam.onrender.com/api/cron/complaint-scan?async=1</code>, header <code>X-Cron-Key</code> = CRON_SECRET (giống các job khác), mỗi ngày 07:30. 5 ngày đầu tháng quét cả tháng trước để kịp chốt ngày 5.<br>
-          <b>2. Mail → Power Automate</b> (cần connector <b>HTTP</b>):<br>
-          &nbsp;① Trigger <i>When a new email arrives (V3)</i> — Folder Inbox, lọc theo người gửi (Manager / khách) hoặc Subject Filter tuỳ ý.<br>
-          &nbsp;② (tuỳ chọn) <i>Condition</i>: Subject/Body chứa "chậm", "trễ", "tiến độ", "lại bị", "vẫn lỗi"…<br>
-          &nbsp;③ Action <i>HTTP</i>: Method <code>POST</code>, URI <code>https://csteam.onrender.com/api/kpi/complaint-inbox</code>, Headers <code>Content-Type: application/json</code> và <code>X-Cron-Key: &lt;CRON_SECRET&gt;</code>, Body:<br>
-          <code>{"from":"@{triggerOutputs()?['body/from']}","subject":"@{triggerOutputs()?['body/subject']}","body":"@{triggerOutputs()?['body/bodyPreview']}","receivedAt":"@{triggerOutputs()?['body/receivedDateTime']}","messageId":"@{triggerOutputs()?['body/id']}"}</code><br>
-          Mail trùng (cùng messageId) chỉ tạo 1 gợi ý. Không có connector HTTP thì dùng nút <b>✉ Dán mail</b>.
-        </div>
-      </details>
     </div>
 
     <div class="two">
@@ -268,7 +237,7 @@ function render(d){
   // danh sách complaint của thành viên
   $('listTitle').textContent = 'Complaint đã ghi nhận — '+shortName(d.member)+' · tháng '+mFmt(d.month)+' ('+d.entries.length+')';
   $('listTbl').innerHTML = d.entries.length ? '<table><thead><tr><th>Ngày</th><th>Dự án</th><th>Loại</th><th>Ticket / issue</th><th>Kênh</th><th>Ghi chú</th><th></th></tr></thead><tbody>'
-    + d.entries.map(e=>'<tr><td class="mono">'+esc(dmy(e.date))+'</td><td>'+esc(pName(e.project))+'</td><td><span class="tag '+e.type+'">'+(e.type==='progress'?'Tiến độ':'Lặp lại')+'</span>'+(e.auto?' <span class="tag auto" title="Ghi từ gợi ý tự động — bỏ tính ở bảng Gợi ý">Tự động</span>':'')+'</td><td>'+esc(e.issue)+'</td><td>'+esc(e.channel)+'</td><td>'+esc(e.note)+'</td><td style="white-space:nowrap"><button type="button" data-edit="'+esc(e.id)+'" style="padding:3px 10px;font-size:12px">Sửa</button> <button type="button" class="danger" data-del="'+esc(e.id)+'">Xóa</button></td></tr>').join('')+'</tbody></table>'
+    + d.entries.map(e=>'<tr><td class="mono">'+esc(dmy(e.date))+'</td><td>'+esc(pName(e.project))+'</td><td><span class="tag '+e.type+'">'+(e.type==='progress'?'Tiến độ':'Lặp lại')+'</span>'+'</td><td>'+esc(e.issue)+'</td><td>'+esc(e.channel)+'</td><td>'+esc(e.note)+'</td><td style="white-space:nowrap"><button type="button" data-edit="'+esc(e.id)+'" style="padding:3px 10px;font-size:12px">Sửa</button> <button type="button" class="danger" data-del="'+esc(e.id)+'">Xóa</button></td></tr>').join('')+'</tbody></table>'
     : '<div class="empty">Thành viên này chưa có complaint nào trong tháng (trong phạm vi dự án đã chọn) — Actual 100%.</div>';
   $('listTbl').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>delEntry(b.dataset.del, b));
   $('listTbl').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
@@ -291,7 +260,7 @@ async function load(){
     data = d; cfg = d.config; renderRef();
     $('loading').style.display = 'none'; $('content').style.display = ''; $('notice').innerHTML = '';
     $('stamp').textContent = 'Cập nhật '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
-    render(d); resetForm(); loadSug();
+    render(d); resetForm();
   }catch(e){
     if(seq!==reqSeq) return;
     $('loading').style.display = 'none'; $('content').style.display = 'none';
@@ -360,71 +329,6 @@ $('btnNext').onclick = () => go(addMonths(month,1));
 $('btnThis').onclick = () => go(todayVN().slice(0,7));
 $('pickMonth').onchange = e => { if(/^\d{4}-\d{2}$/.test(e.target.value)) go(e.target.value); };
 $('btnReload').onclick = () => load();
-/* ---------- gợi ý complaint tự động (ERP & mail) ---------- */
-let SG = null, sgFilter = 'pending';
-const SG_ST = { pending: 'Chờ duyệt', accepted: 'Đã tính', rejected: 'Bỏ qua' };
-function sgMsg(h, cls){ $('sugMsg').innerHTML = h ? '<div class="msg '+(cls||'info')+'">'+h+'</div>' : ''; }
-async function loadSug(){
-  try{ SG = await api('/api/kpi/complaint-suggest?month='+month); renderSug(); }
-  catch(e){ $('sugTbl').innerHTML = ''; sgMsg('Không tải được gợi ý: '+esc(e.message), 'err'); }
-}
-function renderSug(){
-  const all = SG.items, cnt = k => all.filter(x=>x.status===k).length;
-  $('sugTitle').textContent = '🤖 Gợi ý complaint tự động (ERP & mail) — tháng '+mFmt(month);
-  $('sugFilter').innerHTML = ['pending','accepted','rejected','all'].map(k=>'<button type="button" data-f="'+k+'" class="'+(sgFilter===k?'on':'')+'">'+(k==='all'?'Tất cả':SG_ST[k])+' ('+(k==='all'?all.length:cnt(k))+')</button>').join('');
-  $('sugFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{ sgFilter=b.dataset.f; renderSug(); });
-  const ls = SG.lastScan;
-  if (ls && !$('sugMsg').innerHTML) sgMsg('Lần quét gần nhất '+new Date(ls.at).toLocaleString('vi-VN')+': '+ls.total+' gợi ý (mới '+ls.added+')'+(ls.warnings&&ls.warnings.length?'<br>⚠ '+ls.warnings.map(esc).join('<br>⚠ '):''), ls.warnings&&ls.warnings.length?'err':'info');
-  const rows = all.filter(x=>sgFilter==='all'||x.status===sgFilter);
-  if(!rows.length){ $('sugTbl').innerHTML = '<div class="empty">'+(all.length?'Không có gợi ý ở mục này.':'Chưa có gợi ý nào cho tháng này — bấm <b>⟳ Quét ERP tháng này</b> hoặc <b>✉ Dán mail</b>.')+'</div>'; return; }
-  const projOpts = cur => '<option value="">— chọn dự án —</option>'+SG.projects.map(p=>'<option value="'+esc(p)+'"'+(p===cur?' selected':'')+'>'+esc(pName(p))+'</option>').join('');
-  $('sugTbl').innerHTML = '<table><thead><tr><th>Nguồn</th><th>Ngày</th><th>Dự án · Ticket / issue</th><th>Loại</th><th class="n">Số lần</th><th>Tính cho</th><th>Bằng chứng</th><th>Trạng thái</th><th></th></tr></thead><tbody>'
-    + rows.map(x=>{
-      const pend = x.status==='pending';
-      const mem = pend ? '<div class="sg-mem">'+SG.members.map(m=>'<label><input type="checkbox" class="sm" value="'+esc(m)+'"'+((x.members||[]).includes(m)?' checked':'')+'>'+esc(shortName(m))+'</label>').join('')+'</div>'
-        : esc((x.members||[]).map(shortName).join(', ')||'—');
-      const proj = pend ? '<select class="sg-in sp">'+projOpts(x.project)+'</select><br><input class="sg-in si" value="'+esc(x.issue||'')+'" placeholder="mã ticket / issue">' : esc(pName(x.project)||'—')+'<br><span class="mono">'+esc(x.issue||'')+'</span>';
-      const typ = pend ? '<select class="sg-in st"><option value="repeat"'+(x.type==='repeat'?' selected':'')+'>Lặp lại</option><option value="progress"'+(x.type==='progress'?' selected':'')+'>Tiến độ</option></select>' : '<span class="tag '+x.type+'">'+(x.type==='progress'?'Tiến độ':'Lặp lại')+'</span>';
-      const ev = (x.subject?'<b>'+esc(x.subject)+'</b><br>':'')+(x.mail&&x.mail.from?'Từ: '+esc(x.mail.from)+'<br>':'')+(x.evidence||[]).map(esc).join('<br>')+(x.mail&&x.mail.preview?'<details><summary>Nội dung</summary>'+esc(x.mail.preview)+'</details>':'');
-      const act = pend ? '<button type="button" class="primary" data-d="accept">Tính</button> <button type="button" data-d="reject">Bỏ qua</button>'
-        : x.status==='accepted' ? '<button type="button" data-d="reject" title="Xoá complaint đã ghi từ gợi ý này và đánh dấu Bỏ qua (lần chốt sau không tự tính lại)">Bỏ qua</button>' : '<button type="button" data-d="pending">Khôi phục</button>';
-      return '<tr data-id="'+esc(x.id)+'"><td><span class="sg-src">'+esc(SG.sources[x.source]||x.source)+'</span>'+(x.confidence==='low'?'<br><span class="hint">độ tin cậy thấp</span>':'')+'</td><td class="mono">'+esc(dmy(x.date))+'</td><td>'+proj+'</td><td>'+typ+'</td><td class="n">'+(x.count||1)+'</td><td>'+mem+'</td><td class="sg-ev">'+ev+'</td><td><span class="sg-st '+x.status+'">'+SG_ST[x.status]+'</span>'+(x.decidedBy?'<br><span class="hint">'+esc(x.decidedBy)+'</span>':'')+'</td><td class="sg-act" style="white-space:nowrap">'+act+'</td></tr>';
-    }).join('')+'</tbody></table><div class="hint" style="margin-top:6px">Số lần = số phản hồi lặp lại tính vào CS03 cho mỗi người được tích (1 → −5%, 2 → −10%, từ 3 → −15% cho cùng 1 issue; complaint tiến độ −20%/lần).</div>';
-  $('sugTbl').querySelectorAll('button[data-d]').forEach(b=>b.onclick=()=>decideSug(b.closest('tr'), b.dataset.d, b));
-}
-async function decideSug(tr, decision, btn){
-  const body = { decision };
-  if (decision==='accept'){
-    body.members = [...tr.querySelectorAll('.sm:checked')].map(x=>x.value);
-    body.type = tr.querySelector('.st').value; body.project = tr.querySelector('.sp').value; body.issue = tr.querySelector('.si').value.trim();
-    if(!body.members.length) return sgMsg('Tích ít nhất 1 thành viên bị tính.', 'err');
-    if(!body.project) return sgMsg('Chọn dự án trước khi bấm Tính.', 'err');
-  }
-  btn.disabled = true;
-  try{ await api('/api/kpi/complaint-suggest/'+encodeURIComponent(tr.dataset.id)+'/decide', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-    sgMsg(decision==='accept'?'Đã ghi vào CS03.':decision==='reject'?'Đã bỏ qua gợi ý (complaint đã ghi từ gợi ý này, nếu có, đã được xoá).':'Đã đưa gợi ý về chờ duyệt (complaint đã ghi từ gợi ý này được xoá).', 'ok'); await load(); }
-  catch(e){ btn.disabled = false; sgMsg('Lỗi: '+esc(e.message), 'err'); }
-}
-$('sugScan').onclick = async () => {
-  $('sugScan').disabled = true; sgMsg('Đang quét ERP tháng '+mFmt(month)+' (ticket mở lại, lặp lại, khách nhắc lại)… có thể mất 1–2 phút.');
-  try{ const r = await api('/api/kpi/complaint-suggest/scan', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ month }) });
-    sgMsg('Quét xong: '+r.total+' gợi ý (mới '+r.added+', cập nhật '+r.updated+').'+(r.warnings&&r.warnings.length?'<br>⚠ '+r.warnings.map(esc).join('<br>⚠ '):''), r.warnings&&r.warnings.length?'err':'ok'); sgFilter='pending'; await loadSug(); }
-  catch(e){ sgMsg('Lỗi quét: '+esc(e.message), 'err'); }
-  finally{ $('sugScan').disabled = false; }
-};
-$('sugPasteBtn').onclick = () => { $('sugPaste').style.display = ''; $('sugText').focus(); };
-$('sugPasteX').onclick = () => { $('sugPaste').style.display = 'none'; };
-$('sugPasteOk').onclick = async () => {
-  const text = $('sugText').value.trim(); if(!text) return;
-  $('sugPasteOk').disabled = true;
-  try{ const r = await api('/api/kpi/complaint-suggest/mail', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text }) });
-    if (r.duplicate) sgMsg('Mail này đã có gợi ý rồi.', 'info');
-    else { const it = r.item; sgMsg('Đã tạo gợi ý từ mail (tháng '+mFmt(it.month)+', loại '+(it.type==='progress'?'Tiến độ':'Lặp lại')+(it.project?', dự án '+esc(pName(it.project)):', chưa xác định dự án')+'). Kiểm tra rồi bấm Tính.', 'ok'); }
-    $('sugText').value=''; $('sugPaste').style.display='none'; sgFilter='pending'; await loadSug(); }
-  catch(e){ sgMsg('Lỗi: '+esc(e.message), 'err'); }
-  finally{ $('sugPasteOk').disabled = false; }
-};
-
 $('btnXlsx').onclick = () => exportXlsx();
 $('selLevel').onchange = () => { renderRef(); persist(); load(); };
 $('selMember').onchange = () => { const s = store.get(); $('selLevel').value = (s.levels&&s.levels[$('selMember').value]) || 'Junior'; scope = defaultScopeFor($('selMember').value); persist(); load(); };
