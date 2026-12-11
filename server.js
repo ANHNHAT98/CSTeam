@@ -878,26 +878,28 @@ async function effortDecMembers(warnings) {
   } catch (e) { warnings.push(`Không đọc được User Group "${DEC_USER_GROUP}" (nhóm DEC): ` + e.message); return { group: DEC_USER_GROUP, members: [] }; }
 }
 /* ---------- Ticket → Timesheet tháng: ai đã / chưa log timesheet các ngày T2–T6 trong tháng (ERP, chỉ đọc). Tính ở timesheetWeek.js ----------
-   GET /api/ticket/timesheet?month=YYYY-MM&group=<User Group ERP> */
+   Thành viên = team Support: danh sách "creators" trong ticket-creators.json (giống KPI CS01/CS02).
+   GET /api/ticket/timesheet?month=YYYY-MM&members=email1,email2 (bỏ trống = cả team) */
 const tsWeekCache = new Map();
 app.get('/api/ticket/timesheet', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   const tsw = require('./timesheetWeek');
-  const week = tsw.isMonth(req.query.month) ? String(req.query.month) : tsw.todayVN().slice(0, 7); // tháng
-  const group = String(req.query.group || DEC_USER_GROUP).trim();
-  const key = week + '|' + group; const hit = tsWeekCache.get(key);
+  const month = tsw.isMonth(req.query.month) ? String(req.query.month) : tsw.todayVN().slice(0, 7);
+  const team = loadProjectCreators().creators;
+  if (!team.length) return res.status(400).json({ error: 'Chưa có danh sách thành viên Support (ticket-creators.json → creators).' });
+  const pick = String(req.query.members || '').split(',').map((x) => x.trim().toLowerCase()).filter((x) => team.includes(x));
+  const emails = pick.length ? pick : team;
+  const key = month + '|' + emails.slice().sort().join(','); const hit = tsWeekCache.get(key);
   if (hit && req.query.refresh !== '1' && Date.now() - hit.at < 5 * 60000) return res.json({ ...hit.data, cached: true });
   try {
-    let g;
-    try { g = await erp.getUserGroupMembers(group); }
-    catch (e) { return res.status(e.status === 404 ? 404 : 502).json({ error: e.status === 404 ? `Không tìm thấy User Group "${group}" trên ERP.` : e.message }); }
-    if (!g.members.length) return res.status(400).json({ error: `User Group "${g.group}" không có thành viên.` });
-    const data = { group: g.group, ...(await tsw.fetchMonth(erp, { month: week, members: g.members })) };
+    const names = await erp.getUserNames(team);
+    const members = emails.map((email) => ({ email, name: names[email] || '' }));
+    const data = { group: 'Team Support', allMembers: team.map((email) => ({ email, name: names[email] || '' })), ...(await tsw.fetchMonth(erp, { month, members })) };
     data.erpUrl = erp.getBaseUrl() || '';
     tsWeekCache.set(key, { at: Date.now(), data });
     res.json(data);
   } catch (e) {
-    console.error('[timesheet-tuan] lỗi:', e.message);
+    console.error('[timesheet] lỗi:', e.message);
     res.status(502).json({ error: e.message });
   }
 });

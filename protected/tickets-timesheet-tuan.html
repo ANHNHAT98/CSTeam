@@ -53,7 +53,12 @@
   .tag{font-size:11.5px;font-weight:700;border-radius:12px;padding:2px 10px;white-space:nowrap;display:inline-block;}
   .tag.ok{background:#EAF5EE;color:#2C5E43;} .tag.miss{background:#FBE9EB;color:#8B2A36;} .tag.tdy{background:#FFF3DC;color:#8A5A0B;}
   .legend{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;margin-top:10px;color:var(--muted);align-items:center;}
-  .legend .cell{min-width:0;} table.grid th.c{white-space:nowrap;padding:8px 8px;}
+  .legend .cell{min-width:0;}
+  .chips{display:flex;gap:6px 8px;flex-wrap:wrap;font-size:13px;align-items:center;margin-top:12px;}
+  .chips .t{font-size:12px;color:var(--muted);font-weight:600;margin-right:2px;}
+  .chips label{display:flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--grid-line-strong);border-radius:8px;padding:4px 10px;cursor:pointer;}
+  .chips label.on{border-color:var(--blueprint);background:#EAF1F8;font-weight:600;}
+  .chips a{font-size:12px;color:var(--blueprint);cursor:pointer;text-decoration:underline;} table.grid th.c{white-space:nowrap;padding:8px 8px;}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;} @media(max-width:900px){.two{grid-template-columns:1fr;}}
   ul.lst{margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;} .empty{color:var(--muted);font-size:13px;}
   a.ts{color:inherit;}
@@ -71,11 +76,11 @@
       <button type="button" id="prevW">‹ Tháng trước</button>
       <button type="button" id="thisW">Tháng này</button>
       <button type="button" id="nextW">Tháng sau ›</button>
-      <div class="field"><label for="group">Team (User Group ERP)</label><input id="group" list="groups" autocomplete="off"><datalist id="groups"></datalist></div>
       <button type="button" class="primary" id="loadBtn">⟳ Lấy dữ liệu</button>
       <button type="button" class="export" id="xlsxBtn" disabled>⬇ Excel</button>
       <button type="button" id="copyBtn" disabled>📋 Copy danh sách chưa log</button>
     </div>
+    <div class="chips" id="memChips"><span class="t">Thành viên Support:</span><span class="empty">đang tải…</span></div>
     <div class="status" id="status"></div>
   </div>
 
@@ -113,38 +118,47 @@ const fmtH = h => (Math.round(h * 100) / 100).toString().replace('.', ',');
 const STATUS_TXT = { logged: 'Đã log', missing: 'Chưa log', today: 'Hôm nay', leave: 'Nghỉ phép', holiday: 'Ngày lễ', future: 'Chưa đến' };
 let data = null;
 
-/* tham số trên URL: ?month=YYYY-MM&group=... */
+/* tham số trên URL: ?month=YYYY-MM&members=email1,email2 */
 const qp = new URLSearchParams(location.search);
 $('month').value = /^\d{4}-\d{2}$/.test(qp.get('month') || '') ? qp.get('month') : thisMonth();
-$('group').value = qp.get('group') || localStorage.getItem('tsWeekGroup') || '';
+let chosen = (qp.get('members') || localStorage.getItem('tsMembers') || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean); // trống = cả team
+let allMembers = [];
+const shortName = m => m.name || m.email.split('@')[0];
+function renderChips(){
+  const box = $('memChips'); if (!allMembers.length) return;
+  const on = e => !chosen.length || chosen.includes(e);
+  box.innerHTML = '<span class="t">Thành viên Support:</span>' + allMembers.map(m => '<label class="' + (on(m.email) ? 'on' : '') + '" title="' + esc(m.email) + '"><input type="checkbox" data-e="' + esc(m.email) + '"' + (on(m.email) ? ' checked' : '') + '>' + esc(shortName(m)) + ' <span class="em">' + esc(m.email.split('@')[0]) + '</span></label>').join('')
+    + ' <a id="allM">Chọn tất cả</a>';
+  box.querySelectorAll('input').forEach(i => i.addEventListener('change', () => {
+    const sel = [...box.querySelectorAll('input:checked')].map(x => x.dataset.e);
+    if (!sel.length) { i.checked = true; return; }
+    chosen = sel.length === allMembers.length ? [] : sel; load(false);
+  }));
+  $('allM').onclick = () => { chosen = []; load(false); };
+}
 function shift(n){ $('month').value = addMonths($('month').value || thisMonth(), n); load(false); }
 $('prevW').onclick = () => shift(-1); $('nextW').onclick = () => shift(1);
 $('thisW').onclick = () => { $('month').value = thisMonth(); load(false); };
 $('month').addEventListener('change', () => { if ($('month').value) load(false); });
 $('loadBtn').onclick = () => load(true);
-$('group').addEventListener('change', () => load(false));
-
-fetch('/api/erp/user-groups', { beer: false }).then(r => r.ok ? r.json() : []).then(list => {
-  $('groups').innerHTML = (list || []).map(g => '<option value="' + esc(g) + '">').join('');
-}).catch(() => {});
 
 function setStatus(msg, err){ $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); }
 
 async function load(refresh){
   const month = $('month').value || thisMonth();
-  const group = $('group').value.trim();
-  const qs = new URLSearchParams({ month }); if (group) qs.set('group', group); if (refresh) qs.set('refresh', '1');
-  history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(Object.assign({ month }, group ? { group } : {})).toString());
+  const members = chosen.join(',');
+  const qs = new URLSearchParams({ month }); if (members) qs.set('members', members); if (refresh) qs.set('refresh', '1');
+  history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(Object.assign({ month }, members ? { members } : {})).toString());
+  localStorage.setItem('tsMembers', members);
   $('loadBtn').disabled = true; setStatus('Đang lấy timesheet tháng ' + mLabel(month) + ' từ ERP…');
   try {
     const r = await fetch('/api/ticket/timesheet?' + qs.toString(), { credentials: 'same-origin' });
     const d = await r.json().catch(() => ({}));
     if (r.status === 401) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
     if (!r.ok) throw new Error(d.error || ('Lỗi HTTP ' + r.status));
-    data = d; if (!group) $('group').value = d.group;
-    localStorage.setItem('tsWeekGroup', d.group);
+    data = d; allMembers = d.allMembers || []; renderChips();
     render(d);
-    setStatus('Xong — team "' + d.group + '", ' + d.meta.timesheetLogs + ' dòng log, ' + d.meta.leaves + ' đơn nghỉ phép' + (d.cached ? ' (dữ liệu tạm lưu ≤ 5 phút, bấm ⟳ để lấy mới)' : '') + '.');
+    setStatus('Xong — ' + d.rows.length + ' thành viên Support, ' + d.meta.timesheetLogs + ' dòng log, ' + d.meta.leaves + ' đơn nghỉ phép' + (d.cached ? ' (dữ liệu tạm lưu ≤ 5 phút, bấm ⟳ để lấy mới)' : '') + '.');
   } catch (e) {
     setStatus('Lỗi: ' + e.message, true);
   } finally { $('loadBtn').disabled = false; }
@@ -179,7 +193,7 @@ function render(d){
   const s = d.summary;
   $('warns').innerHTML = (d.warnings || []).map(w => '<div class="warn">⚠ ' + esc(w) + '</div>').join('');
   $('kpis').innerHTML =
-      '<div class="kpi"><div class="l">Thành viên</div><div class="v">' + s.members + '</div><div class="d">' + esc(d.group) + '</div></div>'
+      '<div class="kpi"><div class="l">Thành viên</div><div class="v">' + s.members + '</div><div class="d">Team Support</div></div>'
     + '<div class="kpi ok"><div class="l">Đã log đủ</div><div class="v">' + s.ok + '</div><div class="d">' + (s.today ? s.today + ' người còn hôm nay chưa log' : '&nbsp;') + '</div></div>'
     + '<div class="kpi bad"><div class="l">Chưa log đủ</div><div class="v">' + s.missing + '</div><div class="d">Thiếu tổng ' + s.missingDays + ' ngày</div></div>'
     + '<div class="kpi lv"><div class="l">Ngày nghỉ phép</div><div class="v">' + s.leaveDays + '</div><div class="d">Không cần log</div></div>'
@@ -204,7 +218,7 @@ function tagOf(r){
 $('copyBtn').onclick = async () => {
   if (!data) return;
   const miss = data.rows.filter(r => r.state === 'missing');
-  const head = 'Timesheet tháng ' + mLabel(data.month.key) + ' (' + data.group + ')';
+  const head = 'Timesheet tháng ' + mLabel(data.month.key) + ' (Team Support)';
   const text = miss.length ? head + ' — chưa log đủ:\n' + miss.map((r, i) => (i + 1) + '. ' + r.name + ': thiếu ' + r.missing + ' ngày (' + r.missingDays.join(', ') + ')').join('\n')
     : head + ': tất cả đã log đủ.';
   try { await navigator.clipboard.writeText(text); setStatus('Đã copy danh sách chưa log.'); } catch (e) { prompt('Copy nội dung:', text); }
