@@ -82,7 +82,12 @@
 .evwf{border-top:1px solid var(--grid-line);padding:8px 0;} .evwf summary{cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .evwfb{padding:8px 0 4px 18px;} .pf{display:grid;grid-template-columns:1fr 1fr;gap:10px;} @media(max-width:900px){.pf{grid-template-columns:1fr;}}
 .evwfb pre{white-space:pre-wrap;background:#F5F8FB;border:1px solid var(--grid-line);border-radius:8px;padding:8px 10px;font-size:12.5px;max-height:200px;overflow:auto;margin:4px 0;}
-.refbox summary{cursor:pointer;font-size:14px;} .refbox[open] summary{margin-bottom:4px;}</style>
+.grp{border:1px solid var(--grid-line-strong);border-left:5px solid var(--blueprint);border-radius:10px;margin-top:14px;background:#FBFCFE;}
+.grph{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid var(--grid-line);background:#F2F6FA;border-radius:10px 10px 0 0;}
+.grph h3{margin:0 0 4px;font-family:'Space Grotesk',sans-serif;font-size:15px;} .grph .ln{font-size:12.5px;color:var(--muted);line-height:1.7;} .grph .sc{font-family:'Space Grotesk',sans-serif;font-size:28px;font-weight:700;color:var(--blueprint);white-space:nowrap;} .grph .sc small{font-size:13px;color:var(--muted);font-weight:500;}
+.grpb{padding:12px 14px 4px;} .two2{display:grid;grid-template-columns:1fr 1fr;gap:12px;} @media(max-width:900px){.two2{grid-template-columns:1fr;}}
+.ldrow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:8px 14px 12px;} .ldt{font-size:12.5px;font-weight:600;color:#6C5B9E;align-self:center;}
+.savebar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--grid-line-strong);}</style>
 </head>
 <body>
 <div class="ops-topbar"><a href="/">← HQSoft Ops Console</a><span class="crumb">/ kpi team / cs21 ai workflow cá nhân</span></div>
@@ -102,13 +107,17 @@
     <div class="stamp" id="stamp" style="margin-top:8px"></div>
   </div>
 
+  <div class="two" id="refRow">
+    <div class="panel"><h2>Công thức (KPI Cao tốt)</h2><div id="fmTbl"></div></div>
+    <div class="panel"><h2>Ngưỡng theo level</h2><div id="thTbl"></div></div>
+  </div>
+
   <div id="notice"></div>
   <div id="loading">Đang tải dữ liệu…</div>
 
   <div id="content" style="display:none">
     <div class="tabs" id="tabs">
-      <button type="button" data-tab="kq" class="on">📊 Kết quả &amp; điểm</button>
-      <button type="button" data-tab="nop">📝 Nộp bằng chứng mới</button>
+      <button type="button" data-tab="kq" class="on">📊 Kết quả &amp; nộp bằng chứng</button>
       <button type="button" data-tab="luu">📂 Bằng chứng đã lưu <span class="cnt" id="evCount">0</span></button>
     </div>
 
@@ -117,51 +126,29 @@
       <h2 id="resTitle"></h2>
       <div id="resBody"></div>
     </div>
-    <div class="panel">
-      <h2>Điểm từng tiêu chí</h2>
-      <div class="crit" id="crit"></div>
-      <div class="hint" style="margin-top:8px">Danh sách bằng chứng từng tiêu chí ở tab <a href="#luu" data-go="luu">📂 Bằng chứng đã lưu</a>.</div>
-    </div>
-    <div class="panel">
-      <h2>Điểm điều chỉnh của L&amp;D (tuỳ chọn)</h2>
-      <p class="hint" style="margin:0 0 8px">Rubric chấm điểm do L&amp;D (TDC) cung cấp. Nếu L&amp;D chấm khác điểm tự tính từ bằng chứng thì nhập điểm cho từng tiêu chí; <b>để trống = dùng điểm tự tính</b>.</p>
-      <div class="formgrid">
-        <div class="field"><span id="a1Label">Tiêu chí 1 (tối đa 40)</span><input type="number" id="a1" min="0" step="0.5" style="min-width:110px;width:110px"></div>
-        <div class="field"><span id="a2Label">Tiêu chí 2 (tối đa 40)</span><input type="number" id="a2" min="0" step="0.5" style="min-width:110px;width:110px"></div>
-        <div class="field"><span id="a3Label">Tiêu chí 3 (tối đa 20)</span><input type="number" id="a3" min="0" step="0.5" style="min-width:110px;width:110px"></div>
-        <div class="field">Ghi chú<input type="text" id="aNote" maxlength="500" style="min-width:260px"></div>
-        <div class="field">&nbsp;<span><button id="btnAssess" type="button" class="primary">Lưu điểm L&amp;D</button> <button id="btnAssessClear" type="button">Bỏ điều chỉnh</button></span></div>
-      </div>
-      <div id="assessMsg" style="margin-top:8px"></div>
-    </div>
-    <details class="panel refbox"><summary><b>Công thức &amp; ngưỡng theo level</b></summary>
-      <div class="two" id="refRow" style="margin-top:12px">
-        <div><h2>Công thức (KPI Cao tốt)</h2><div id="fmTbl"></div></div>
-        <div><h2>Ngưỡng theo level</h2><div id="thTbl"></div></div>
-      </div>
-    </details>
-    </section>
 
-    <section class="tabp hide" data-tab="nop">
     <div class="panel" id="newPanel">
-      <h2>Ghi nhận bằng chứng &amp; tự đánh giá</h2>
-      <p class="hint" style="margin:0 0 10px">Nhân viên điền bằng chứng cho từng mục bên dưới, <b>tự tick đánh giá</b>, rồi bấm <b>Lưu</b> một lần. Sau khi lưu, xem lại ở tab <b>📂 Bằng chứng đã lưu</b>. Mục nào không có thì để trống.</p>
+      <h2>Từng tiêu chí: điểm hiện tại · nộp bằng chứng mới · điểm L&amp;D</h2>
+      <p class="hint" style="margin:0 0 10px">Điền bằng chứng mới ở tiêu chí nào có, <b>tự tick đánh giá</b>, rồi bấm <b>💾 Lưu bằng chứng</b> ở cuối một lần. Bằng chứng đã lưu xem ở tab <a href="#luu" data-go="luu">📂 Bằng chứng đã lưu</a>.</p>
       <div class="formgrid">
         <div class="field">Thành viên<select id="nMember"></select></div>
         <div class="field">Ngày ghi nhận<input type="date" id="nDate"></div>
         <div class="field">Link bằng chứng chung<input type="text" id="nEvidence" maxlength="500" style="min-width:320px" placeholder="Link ảnh chụp, email, file…"></div>
         <div class="field">Ghi chú<input type="text" id="nNote" maxlength="1000" style="min-width:220px"></div>
       </div>
-      <div class="crit" style="grid-template-columns:repeat(2,1fr);margin-top:12px">
-        <div class="cbox"><h3>1a) Prompt / flow AI soạn email-ticket <span class="hint">(tiêu chí 1 · 40 điểm)</span></h3>
+
+      <div class="grp">
+        <div class="grph" id="sum1"></div>
+        <div class="grpb two2">
+          <div class="cbox"><h3>1a) Prompt / flow AI soạn email-ticket</h3>
           <div class="field">Tên workflow / việc dùng AI<input type="text" id="nWTitle" maxlength="200" placeholder="VD: Soạn email phản hồi KH về lỗi báo cáo" style="min-width:0;width:100%"></div>
           <div class="field" style="margin-top:6px">Loại<select id="nWKind" style="min-width:0;width:100%"></select></div>
           <div class="field" style="margin-top:6px">Prompt đã dùng <span class="hint">(ẩn danh dữ liệu khách hàng)</span><textarea id="nWPrompt" maxlength="4000" style="width:100%;min-height:90px;font:inherit;font-size:13px;padding:8px 12px;border-radius:8px;border:1px solid var(--grid-line-strong)"></textarea></div>
           <div class="field" style="margin-top:6px">Flow / các bước làm việc với AI<textarea id="nWFlow" maxlength="2000" style="width:100%;min-height:80px;font:inherit;font-size:13px;padding:8px 12px;border-radius:8px;border:1px solid var(--grid-line-strong)"></textarea></div>
           <div style="margin-top:8px"><b style="font-size:12.5px">Tự đánh giá (tick các tiêu chí đạt):</b><div id="nRubric"></div></div>
           <div class="ln" id="prev1a" style="margin-top:6px"></div>
-        </div>
-        <div class="cbox"><h3>1b) Thời gian soạn email/ticket <span class="hint">(tiêu chí 1)</span></h3>
+          </div>
+          <div class="cbox"><h3>1b) Thời gian soạn email/ticket</h3>
           <div class="field">Việc đã làm (email/ticket)<input type="text" id="nTTask" maxlength="200" style="min-width:0;width:100%"></div>
           <div class="formgrid" style="margin-top:6px">
             <div class="field">Loại<select id="nTKind"></select></div>
@@ -169,19 +156,38 @@
             <div class="field">Phút làm có AI<input type="number" id="nTAi" min="0" style="min-width:110px;width:110px"></div>
           </div>
           <div class="ln" id="prev1b" style="margin-top:6px"></div>
-          <h3 style="margin-top:14px">3) Vi phạm AI Data Security <span class="hint">(tiêu chí 3 · 20 điểm)</span></h3>
-          <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="nVHas"> Có vi phạm trong tháng (đưa dữ liệu khách hàng nhạy cảm / bảo mật lên công cụ AI ngoài)</label>
-          <div class="field hide" id="nVWrap" style="margin-top:6px">Mô tả vi phạm<input type="text" id="nVDesc" maxlength="500" style="min-width:0;width:100%" placeholder="Dữ liệu gì, đưa lên công cụ AI nào…"></div>
-          <div class="ln" id="prev3" style="margin-top:6px"></div>
+          </div>
         </div>
+        <div class="ldrow"><span class="ldt">Điểm L&amp;D chấm lại <span class="hint">(để trống = dùng điểm tự tính)</span></span><label class="field"><span id="a1Label">Tiêu chí 1 (tối đa 40)</span><input type="number" id="a1" min="0" step="0.5" style="min-width:110px;width:110px"></label></div>
       </div>
-      <div class="cbox" style="margin-top:12px"><h3>2) Báo cáo tuần / tháng / ERP có AI hỗ trợ <span class="hint">(tiêu chí 2 · 40 điểm)</span></h3>
+
+      <div class="grp">
+        <div class="grph" id="sum2"></div>
+        <div class="grpb"><div class="cbox"><h3>Báo cáo tuần / tháng / ERP có AI hỗ trợ</h3>
         <div id="nReports"></div>
         <div style="margin-top:6px"><button type="button" id="btnAddRep" style="padding:3px 12px;font-size:12px">＋ Thêm báo cáo</button></div>
         <div class="ln" id="prev2" style="margin-top:6px"></div>
+        </div></div>
+        <div class="ldrow"><span class="ldt">Điểm L&amp;D chấm lại <span class="hint">(để trống = dùng điểm tự tính)</span></span><label class="field"><span id="a2Label">Tiêu chí 2 (tối đa 40)</span><input type="number" id="a2" min="0" step="0.5" style="min-width:110px;width:110px"></label></div>
       </div>
-      <div style="margin-top:12px"><button id="btnSubmit" type="button" class="primary">💾 Lưu bằng chứng &amp; tự đánh giá</button> <button id="btnReset" type="button">Làm mới form</button></div>
+
+      <div class="grp">
+        <div class="grph" id="sum3"></div>
+        <div class="grpb"><div class="cbox"><h3>Vi phạm AI Data Security trong tháng</h3>
+          <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="nVHas"> Có vi phạm trong tháng (đưa dữ liệu khách hàng nhạy cảm / bảo mật lên công cụ AI ngoài)</label>
+          <div class="field hide" id="nVWrap" style="margin-top:6px">Mô tả vi phạm<input type="text" id="nVDesc" maxlength="500" style="min-width:0;width:100%" placeholder="Dữ liệu gì, đưa lên công cụ AI nào…"></div>
+          <div class="ln" id="prev3" style="margin-top:6px"></div>
+        </div></div>
+        <div class="ldrow"><span class="ldt">Điểm L&amp;D chấm lại <span class="hint">(để trống = dùng điểm tự tính)</span></span><label class="field"><span id="a3Label">Tiêu chí 3 (tối đa 20)</span><input type="number" id="a3" min="0" step="0.5" style="min-width:110px;width:110px"></label></div>
+      </div>
+
+      <div class="savebar">
+        <div><button id="btnSubmit" type="button" class="primary">💾 Lưu bằng chứng &amp; tự đánh giá</button> <button id="btnReset" type="button">Làm mới form</button></div>
+        <div class="formgrid"><div class="field">Ghi chú L&amp;D<input type="text" id="aNote" maxlength="500" style="min-width:240px"></div>
+          <div class="field">&nbsp;<span><button id="btnAssess" type="button">Lưu điểm L&amp;D</button> <button id="btnAssessClear" type="button">Bỏ điều chỉnh</button></span></div></div>
+      </div>
       <div id="submitMsg" style="margin-top:10px"></div>
+      <div id="assessMsg" style="margin-top:8px"></div>
     </div>
     </section>
 
@@ -289,10 +295,11 @@ function renderCrit(d){
   if(c.time.workflowsGraded) f1.push('Checklist rubric: '+c.time.workflowsGraded+' workflow đã chấm → hệ số trung bình <b>'+fmt(c.time.rubricFactor*100,0)+'%</b>');
   if(c.time.workflowsPending) f1.push('<span style="color:var(--amber-deep)">'+c.time.workflowsPending+' workflow chưa chấm (chưa tính)</span>');
   /* --- tab Kết quả: chỉ điểm + cách tính từng tiêu chí --- */
-  const sumBox = (t, x, ln, n) => '<div class="cbox"><h3>'+t+'</h3><div class="sc">'+fmt(x.score,1)+' <small>/ '+x.max+'</small>'+ovr(x)+'</div><div class="ln">'+ln+'</div><div class="ln" style="margin-top:4px">'+n+' bằng chứng</div></div>';
-  $('crit').innerHTML = sumBox('1) AI soạn email/ticket giảm thời gian ≥ '+c.time.targetPct+'%', c.time, f1.length ? f1.join('<br>')+'<br>Điểm = hệ số × '+c.time.max : 'Chưa có bằng chứng nào → 0 điểm', E.workflow.length+E.time.length)
-    + sumBox('2) AI hỗ trợ báo cáo đúng hạn', c.report, c.report.decided ? c.report.pass+' báo cáo đúng hạn có dùng AI ÷ '+c.report.decided+' báo cáo có kết quả = <b>'+fmt(c.report.ratePct)+'%</b> → điểm = '+fmt(c.report.ratePct)+'% × '+c.report.max+(c.report.pending?'<br>'+c.report.pending+' báo cáo đang thực hiện (chưa tính)':'') : (c.report.total ? 'Chưa có báo cáo nào có kết quả → 0 điểm' : 'Chưa ghi nhận báo cáo nào → 0 điểm'), E.report.length)
-    + sumBox('3) 0 lần vi phạm AI Data Security', c.security, c.security.violations ? '<b>'+c.security.violations+' vi phạm</b> trong tháng → 0 điểm' : 'Không có vi phạm nào được ghi nhận → đủ điểm', E.violation.length);
+  const sumBox = (t, x, ln, n) => '<div class="gt"><h3>'+t+'</h3><div class="ln">'+ln+'</div><div class="ln"><a href="#luu" data-go="luu">'+n+' bằng chứng đã lưu ›</a></div></div><div class="sc">'+fmt(x.score,1)+' <small>/ '+x.max+'</small>'+ovr(x)+'</div>';
+  const S = [sumBox('1) AI soạn email/ticket giảm thời gian ≥ '+c.time.targetPct+'%', c.time, f1.length ? f1.join('<br>')+'<br>Điểm = hệ số × '+c.time.max : 'Chưa có bằng chứng nào → 0 điểm', E.workflow.length+E.time.length)
+    , sumBox('2) AI hỗ trợ báo cáo đúng hạn', c.report, c.report.decided ? c.report.pass+' báo cáo đúng hạn có dùng AI ÷ '+c.report.decided+' báo cáo có kết quả = <b>'+fmt(c.report.ratePct)+'%</b> → điểm = '+fmt(c.report.ratePct)+'% × '+c.report.max+(c.report.pending?'<br>'+c.report.pending+' báo cáo đang thực hiện (chưa tính)':'') : (c.report.total ? 'Chưa có báo cáo nào có kết quả → 0 điểm' : 'Chưa ghi nhận báo cáo nào → 0 điểm'), E.report.length)
+    , sumBox('3) 0 lần vi phạm AI Data Security', c.security, c.security.violations ? '<b>'+c.security.violations+' vi phạm</b> trong tháng → 0 điểm' : 'Không có vi phạm nào được ghi nhận → đủ điểm', E.violation.length)];
+  S.forEach((h,i)=>{ $('sum'+(i+1)).innerHTML = h; });
   /* --- tab Bằng chứng đã lưu: từng nhóm riêng, toàn chiều ngang --- */
   const wfHtml = E.workflow.map(w=>{
     const sens = (w.sensitive||[]).length ? '<div style="margin:4px 0"><span class="tag bad">⚠ Có thể chứa dữ liệu nhạy cảm</span> '+w.sensitive.map(s=>esc(s.type)+' ×'+s.count+' ('+esc(s.example)+')').join(', ')+'</div>' : '';
@@ -321,7 +328,7 @@ function renderCrit(d){
   box.querySelectorAll('[data-ungrade]').forEach(b=>b.onclick=()=>gradeWf(b.dataset.ungrade, true));
 }
 function showTab(t){
-  if(!['kq','nop','luu'].includes(t)) t = 'kq';
+  if(t==='nop') t = 'kq'; if(!['kq','luu'].includes(t)) t = 'kq';
   document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   document.querySelectorAll('section.tabp').forEach(x=>x.classList.toggle('hide', x.dataset.tab!==t));
   if(location.hash !== '#'+t) history.replaceState(null,'',location.pathname+location.search+'#'+t);
@@ -420,8 +427,8 @@ async function submitAll(){
   try{
     const r = await api('/api/kpi/ai-submit', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
     const m = r.entries[0].month; month = m; $('selMember').value = body.member; await load();
-    $('submitMsg').innerHTML = '<div class="msg ok">Đã lưu '+r.entries.length+' bằng chứng cho '+esc(shortName(body.member))+' (tháng '+esc(mFmt(m))+'). Bấm <b>📋 Copy tổng hợp</b> để dán vào KPI ERP.'+(r.commitUrl?' <a href="'+esc(r.commitUrl)+'" target="_blank" rel="noopener">Xem commit ↗</a>':'')+'</div>';
-    resetNew(); showTab('luu'); $('formMsg').innerHTML = $('submitMsg').innerHTML; $('submitMsg').innerHTML = ''; window.scrollTo({top: $('tabs').offsetTop - 10, behavior:'smooth'});
+    $('submitMsg').innerHTML = '<div class="msg ok">Đã lưu '+r.entries.length+' bằng chứng cho '+esc(shortName(body.member))+' (tháng '+esc(mFmt(m))+'). Điểm phía trên đã cập nhật · <a href="#luu" data-go="luu">xem bằng chứng đã lưu ›</a>'+(r.commitUrl?' <a href="'+esc(r.commitUrl)+'" target="_blank" rel="noopener">Xem commit ↗</a>':'')+'</div>';
+    resetNew();
   }catch(e){ $('submitMsg').innerHTML = '<div class="msg err">Không lưu được: '+esc(e.message)+'</div>'; }
   finally{ $('btnSubmit').disabled = false; }
 }
