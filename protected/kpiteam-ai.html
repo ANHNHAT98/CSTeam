@@ -71,7 +71,18 @@
 .cbox .sc{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;color:var(--blueprint);}.cbox .sc small{font-size:13px;color:var(--muted);font-weight:500;}
 .cbox .ln{font-size:12.5px;color:var(--muted);line-height:1.7;}.ovr{display:inline-block;background:#FFF1DC;color:var(--amber-deep);border:1px solid #EBC890;border-radius:999px;padding:0 8px;font-size:11px;font-weight:600;margin-left:6px;}
 .kpis.k7{grid-template-columns:repeat(7,1fr);}@media(max-width:1100px){.kpis.k7{grid-template-columns:repeat(2,1fr);}}
-.hide{display:none !important;}</style>
+.hide{display:none !important;}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px;border-bottom:2px solid var(--grid-line-strong);}
+.tabs button{border:1px solid var(--grid-line-strong);border-bottom:none;border-radius:10px 10px 0 0;background:#F5F8FB;color:var(--muted);padding:9px 16px;margin-bottom:-2px;}
+.tabs button.on{background:#fff;color:var(--blueprint);border-color:var(--grid-line-strong);border-bottom:2px solid #fff;}
+.cnt{display:inline-block;min-width:20px;padding:0 7px;border-radius:999px;background:#EAF1F8;color:var(--blueprint);font-size:11.5px;text-align:center;margin-left:4px;}
+.evsec{border:1px solid var(--grid-line-strong);border-radius:10px;padding:12px 14px;margin-top:12px;background:#fff;}
+.evsec h3{margin:0 0 8px;font-family:'Space Grotesk',sans-serif;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.evsc{margin-left:auto;font-size:12.5px;color:var(--muted);font-weight:600;font-family:'IBM Plex Sans',sans-serif;}
+.evwf{border-top:1px solid var(--grid-line);padding:8px 0;} .evwf summary{cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.evwfb{padding:8px 0 4px 18px;} .pf{display:grid;grid-template-columns:1fr 1fr;gap:10px;} @media(max-width:900px){.pf{grid-template-columns:1fr;}}
+.evwfb pre{white-space:pre-wrap;background:#F5F8FB;border:1px solid var(--grid-line);border-radius:8px;padding:8px 10px;font-size:12.5px;max-height:200px;overflow:auto;margin:4px 0;}
+.refbox summary{cursor:pointer;font-size:14px;} .refbox[open] summary{margin-bottom:4px;}</style>
 </head>
 <body>
 <div class="ops-topbar"><a href="/">← HQSoft Ops Console</a><span class="crumb">/ kpi team / cs21 ai workflow cá nhân</span></div>
@@ -91,23 +102,50 @@
     <div class="stamp" id="stamp" style="margin-top:8px"></div>
   </div>
 
-  <div class="two" id="refRow">
-    <div class="panel"><h2>Công thức (KPI Cao tốt)</h2><div id="fmTbl"></div></div>
-    <div class="panel"><h2>Ngưỡng theo level</h2><div id="thTbl"></div></div>
-  </div>
-
   <div id="notice"></div>
   <div id="loading">Đang tải dữ liệu…</div>
 
   <div id="content" style="display:none">
+    <div class="tabs" id="tabs">
+      <button type="button" data-tab="kq" class="on">📊 Kết quả &amp; điểm</button>
+      <button type="button" data-tab="nop">📝 Nộp bằng chứng mới</button>
+      <button type="button" data-tab="luu">📂 Bằng chứng đã lưu <span class="cnt" id="evCount">0</span></button>
+    </div>
+
+    <section class="tabp" data-tab="kq">
     <div class="panel">
       <h2 id="resTitle"></h2>
       <div id="resBody"></div>
     </div>
+    <div class="panel">
+      <h2>Điểm từng tiêu chí</h2>
+      <div class="crit" id="crit"></div>
+      <div class="hint" style="margin-top:8px">Danh sách bằng chứng từng tiêu chí ở tab <a href="#luu" data-go="luu">📂 Bằng chứng đã lưu</a>.</div>
+    </div>
+    <div class="panel">
+      <h2>Điểm điều chỉnh của L&amp;D (tuỳ chọn)</h2>
+      <p class="hint" style="margin:0 0 8px">Rubric chấm điểm do L&amp;D (TDC) cung cấp. Nếu L&amp;D chấm khác điểm tự tính từ bằng chứng thì nhập điểm cho từng tiêu chí; <b>để trống = dùng điểm tự tính</b>.</p>
+      <div class="formgrid">
+        <div class="field"><span id="a1Label">Tiêu chí 1 (tối đa 40)</span><input type="number" id="a1" min="0" step="0.5" style="min-width:110px;width:110px"></div>
+        <div class="field"><span id="a2Label">Tiêu chí 2 (tối đa 40)</span><input type="number" id="a2" min="0" step="0.5" style="min-width:110px;width:110px"></div>
+        <div class="field"><span id="a3Label">Tiêu chí 3 (tối đa 20)</span><input type="number" id="a3" min="0" step="0.5" style="min-width:110px;width:110px"></div>
+        <div class="field">Ghi chú<input type="text" id="aNote" maxlength="500" style="min-width:260px"></div>
+        <div class="field">&nbsp;<span><button id="btnAssess" type="button" class="primary">Lưu điểm L&amp;D</button> <button id="btnAssessClear" type="button">Bỏ điều chỉnh</button></span></div>
+      </div>
+      <div id="assessMsg" style="margin-top:8px"></div>
+    </div>
+    <details class="panel refbox"><summary><b>Công thức &amp; ngưỡng theo level</b></summary>
+      <div class="two" id="refRow" style="margin-top:12px">
+        <div><h2>Công thức (KPI Cao tốt)</h2><div id="fmTbl"></div></div>
+        <div><h2>Ngưỡng theo level</h2><div id="thTbl"></div></div>
+      </div>
+    </details>
+    </section>
 
+    <section class="tabp hide" data-tab="nop">
     <div class="panel" id="newPanel">
       <h2>Ghi nhận bằng chứng &amp; tự đánh giá</h2>
-      <p class="hint" style="margin:0 0 10px">Nhân viên điền bằng chứng cho từng mục bên dưới, <b>tự tick đánh giá</b>, rồi bấm <b>Lưu</b> một lần. Sau khi lưu, mục <b>"Chi tiết 3 tiêu chí &amp; bằng chứng"</b> được cập nhật để tổng hợp đưa vào KPI ERP. Mục nào không có thì để trống.</p>
+      <p class="hint" style="margin:0 0 10px">Nhân viên điền bằng chứng cho từng mục bên dưới, <b>tự tick đánh giá</b>, rồi bấm <b>Lưu</b> một lần. Sau khi lưu, xem lại ở tab <b>📂 Bằng chứng đã lưu</b>. Mục nào không có thì để trống.</p>
       <div class="formgrid">
         <div class="field">Thành viên<select id="nMember"></select></div>
         <div class="field">Ngày ghi nhận<input type="date" id="nDate"></div>
@@ -145,26 +183,14 @@
       <div style="margin-top:12px"><button id="btnSubmit" type="button" class="primary">💾 Lưu bằng chứng &amp; tự đánh giá</button> <button id="btnReset" type="button">Làm mới form</button></div>
       <div id="submitMsg" style="margin-top:10px"></div>
     </div>
+    </section>
 
+    <section class="tabp hide" data-tab="luu">
     <div class="panel" id="detailPanel">
-      <h2 style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><span>Chi tiết 3 tiêu chí &amp; bằng chứng</span><button type="button" id="btnCopySum" style="padding:4px 12px;font-size:12px">📋 Copy tổng hợp (dán vào KPI ERP)</button></h2>
-      <div id="copyMsg"></div>
-      <div class="crit" id="crit"></div>
+      <h2 style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><span id="evTitle">Bằng chứng đã lưu</span><button type="button" id="btnCopySum" style="padding:4px 12px;font-size:12px">📋 Copy tổng hợp (dán vào KPI ERP)</button></h2>
+      <div id="copyMsg"></div><div id="formMsg"></div>
+      <div id="evList"></div>
     </div>
-
-    <div class="panel">
-      <h2>Điểm điều chỉnh của L&amp;D (tuỳ chọn)</h2>
-      <p class="hint" style="margin:0 0 8px">Rubric chấm điểm do L&amp;D (TDC) cung cấp. Nếu L&amp;D chấm khác điểm tự tính từ bằng chứng thì nhập điểm cho từng tiêu chí; <b>để trống = dùng điểm tự tính</b>.</p>
-      <div class="formgrid">
-        <div class="field"><span id="a1Label">Tiêu chí 1 (tối đa 40)</span><input type="number" id="a1" min="0" step="0.5" style="min-width:110px;width:110px"></div>
-        <div class="field"><span id="a2Label">Tiêu chí 2 (tối đa 40)</span><input type="number" id="a2" min="0" step="0.5" style="min-width:110px;width:110px"></div>
-        <div class="field"><span id="a3Label">Tiêu chí 3 (tối đa 20)</span><input type="number" id="a3" min="0" step="0.5" style="min-width:110px;width:110px"></div>
-        <div class="field">Ghi chú<input type="text" id="aNote" maxlength="500" style="min-width:260px"></div>
-        <div class="field">&nbsp;<span><button id="btnAssess" type="button" class="primary">Lưu điểm L&amp;D</button> <button id="btnAssessClear" type="button">Bỏ điều chỉnh</button></span></div>
-      </div>
-      <div id="assessMsg" style="margin-top:8px"></div>
-    </div>
-
     <div class="panel hide" id="editPanel">
       <h2 id="formTitle">Sửa bằng chứng</h2>
       <div class="formgrid">
@@ -204,10 +230,11 @@
         <div class="field">Ghi chú<input type="text" id="fNote" maxlength="1000" style="min-width:220px"></div>
         <div class="field">&nbsp;<span><button id="btnSave" type="button" class="primary">＋ Lưu bằng chứng</button> <button id="btnCancel" type="button" style="display:none">Hủy sửa</button></span></div>
       </div>
-      <div id="formMsg" style="margin-top:10px"></div>
       <div class="hint" id="storeHint" style="margin-top:6px"></div>
     </div>
+    </section>
   </div>
+</div>
 </div>
 
 <script>
@@ -261,32 +288,43 @@ function renderCrit(d){
   if(c.time.reductionPct!=null) f1.push('Số phút: '+c.time.samples+' mẫu · thông thường '+c.time.sumNormal+' → có AI '+c.time.sumAi+' phút, giảm <b>'+fmt(c.time.reductionPct)+'%</b> → hệ số '+fmt(c.time.timeFactor*100,0)+'%');
   if(c.time.workflowsGraded) f1.push('Checklist rubric: '+c.time.workflowsGraded+' workflow đã chấm → hệ số trung bình <b>'+fmt(c.time.rubricFactor*100,0)+'%</b>');
   if(c.time.workflowsPending) f1.push('<span style="color:var(--amber-deep)">'+c.time.workflowsPending+' workflow chưa chấm (chưa tính)</span>');
+  /* --- tab Kết quả: chỉ điểm + cách tính từng tiêu chí --- */
+  const sumBox = (t, x, ln, n) => '<div class="cbox"><h3>'+t+'</h3><div class="sc">'+fmt(x.score,1)+' <small>/ '+x.max+'</small>'+ovr(x)+'</div><div class="ln">'+ln+'</div><div class="ln" style="margin-top:4px">'+n+' bằng chứng</div></div>';
+  $('crit').innerHTML = sumBox('1) AI soạn email/ticket giảm thời gian ≥ '+c.time.targetPct+'%', c.time, f1.length ? f1.join('<br>')+'<br>Điểm = hệ số × '+c.time.max : 'Chưa có bằng chứng nào → 0 điểm', E.workflow.length+E.time.length)
+    + sumBox('2) AI hỗ trợ báo cáo đúng hạn', c.report, c.report.decided ? c.report.pass+' báo cáo đúng hạn có dùng AI ÷ '+c.report.decided+' báo cáo có kết quả = <b>'+fmt(c.report.ratePct)+'%</b> → điểm = '+fmt(c.report.ratePct)+'% × '+c.report.max+(c.report.pending?'<br>'+c.report.pending+' báo cáo đang thực hiện (chưa tính)':'') : (c.report.total ? 'Chưa có báo cáo nào có kết quả → 0 điểm' : 'Chưa ghi nhận báo cáo nào → 0 điểm'), E.report.length)
+    + sumBox('3) 0 lần vi phạm AI Data Security', c.security, c.security.violations ? '<b>'+c.security.violations+' vi phạm</b> trong tháng → 0 điểm' : 'Không có vi phạm nào được ghi nhận → đủ điểm', E.violation.length);
+  /* --- tab Bằng chứng đã lưu: từng nhóm riêng, toàn chiều ngang --- */
   const wfHtml = E.workflow.map(w=>{
     const sens = (w.sensitive||[]).length ? '<div style="margin:4px 0"><span class="tag bad">⚠ Có thể chứa dữ liệu nhạy cảm</span> '+w.sensitive.map(s=>esc(s.type)+' ×'+s.count+' ('+esc(s.example)+')').join(', ')+'</div>' : '';
     const ticked = w.rubric||[];
     const chk = rub.map(r=>'<label style="display:flex;gap:6px;align-items:flex-start;font-size:12.5px;line-height:1.5;margin:2px 0"><input type="checkbox" data-wf="'+esc(w.id)+'" data-k="'+esc(r.key)+'"'+(ticked.includes(r.key)?' checked':'')+'><span>'+esc(r.label)+' <b style="color:var(--blueprint)">('+r.weight+'%'+(r.gate?' · bắt buộc':'')+')</b></span></label>').join('');
     const stat = w.graded ? '<span class="tag '+(w.gateFail?'bad':'ok')+'">Đã chấm: '+fmt(w.ratio*100,0)+'%'+(w.gateFail?' (vi phạm bảo mật → 0)':'')+'</span>' : '<span class="tag wait">Chưa chấm</span>';
-    return '<details style="border-top:1px solid var(--grid-line);padding:6px 0"><summary style="cursor:pointer;font-size:13px"><b>'+esc(dmy(w.date))+'</b> · '+esc(w.taskKind)+': '+esc(w.title)+' '+stat+'</summary>'
-      +sens+(w.prompt?'<div class="hint" style="margin-top:6px"><b>Prompt:</b></div><pre style="max-height:140px">'+esc(w.prompt)+'</pre>':'')+(w.flow?'<div class="hint"><b>Flow:</b></div><pre style="max-height:110px">'+esc(w.flow)+'</pre>':'')
-      +(w.minutesNormal!=null?'<div class="hint">Số phút: thông thường '+w.minutesNormal+' → có AI '+w.minutesAi+'</div>':'')+(ev(w)?'<div class="hint">'+ev(w)+'</div>':'')
-      +'<div style="margin:6px 0"><b style="font-size:12.5px">Checklist chấm (người chấm tick):</b>'+chk+'</div>'
-      +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="primary" style="padding:3px 12px;font-size:12px" data-grade="'+esc(w.id)+'">Lưu chấm</button>'+(w.graded?' <button type="button" style="padding:3px 12px;font-size:12px" data-ungrade="'+esc(w.id)+'">Bỏ chấm</button>':'')+' '+delBtn(w.id)+'</div></details>';
+    return '<details class="evwf"><summary><span class="mono">'+esc(dmy(w.date))+'</span> <span class="tag">'+esc(w.taskKind)+'</span> <b>'+esc(w.title)+'</b> '+stat+'</summary><div class="evwfb">'
+      +sens+'<div class="pf">'+(w.prompt?'<div><div class="hint"><b>Prompt</b></div><pre>'+esc(w.prompt)+'</pre></div>':'')+(w.flow?'<div><div class="hint"><b>Flow</b></div><pre>'+esc(w.flow)+'</pre></div>':'')+'</div>'
+      +(w.minutesNormal!=null?'<div class="hint">Số phút: thông thường '+w.minutesNormal+' → có AI '+w.minutesAi+'</div>':'')+(ev(w)?'<div class="hint">Bằng chứng: '+ev(w)+'</div>':'')
+      +'<div style="margin:8px 0"><b style="font-size:12.5px">Checklist chấm (người chấm tick):</b>'+chk+'</div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="primary" style="padding:3px 12px;font-size:12px" data-grade="'+esc(w.id)+'">Lưu chấm</button>'+(w.graded?' <button type="button" style="padding:3px 12px;font-size:12px" data-ungrade="'+esc(w.id)+'">Bỏ chấm</button>':'')+' '+delBtn(w.id)+'</div></div></details>';
   }).join('');
-  const b1 = '<div class="cbox"><h3>1) AI soạn email/ticket giảm thời gian ≥ '+c.time.targetPct+'%</h3><div class="sc">'+fmt(c.time.score,1)+' <small>/ '+c.time.max+'</small>'+ovr(c.time)+'</div>'
-    +'<div class="ln">'+(f1.length ? f1.join('<br>')+'<br>Điểm = hệ số × '+c.time.max : 'Chưa có bằng chứng nào → 0 điểm')+'</div>'
-    +(E.workflow.length ? '<div style="margin-top:8px"><b style="font-size:12.5px">Prompt / flow đã nộp ('+E.workflow.length+')</b>'+wfHtml+'</div>' : '')
-    +(E.time.length ? '<table style="margin-top:8px"><thead><tr><th>Ngày</th><th>Việc (chỉ nhập số phút)</th><th class="n">TT</th><th class="n">AI</th><th></th></tr></thead><tbody>'+E.time.map(e=>'<tr><td class="mono">'+esc(dmy(e.date))+'</td><td>'+esc(e.taskKind)+': '+esc(e.task)+'<div class="hint">'+ev(e)+'</div></td><td class="n">'+e.minutesNormal+'</td><td class="n">'+e.minutesAi+'</td><td style="white-space:nowrap">'+delBtn(e.id)+'</td></tr>').join('')+'</tbody></table>' : '')+'</div>';
-  const b2 = '<div class="cbox"><h3>2) AI hỗ trợ báo cáo đúng hạn</h3><div class="sc">'+fmt(c.report.score,1)+' <small>/ '+c.report.max+'</small>'+ovr(c.report)+'</div>'
-    +'<div class="ln">'+(c.report.decided ? c.report.pass+' báo cáo đúng hạn có dùng AI ÷ '+c.report.decided+' báo cáo có kết quả = <b>'+fmt(c.report.ratePct)+'%</b> → điểm = '+fmt(c.report.ratePct)+'% × '+c.report.max+(c.report.pending?'<br>'+c.report.pending+' báo cáo đang thực hiện (chưa tính)':'') : (c.report.total ? 'Chưa có báo cáo nào có kết quả → 0 điểm' : 'Chưa ghi nhận báo cáo nào → 0 điểm'))+'</div>'
-    +(E.report.length ? '<table style="margin-top:8px"><thead><tr><th>Báo cáo</th><th>Hạn</th><th>Xong</th><th>Kết quả</th><th></th></tr></thead><tbody>'+E.report.map(e=>'<tr><td>'+esc(e.reportKind)+': '+esc(e.report)+'<div class="hint">'+(e.usedAi?'Có dùng AI':'Không dùng AI')+(ev(e)?' · '+ev(e):'')+'</div></td><td class="mono">'+esc(dmy(e.dueDate))+'</td><td class="mono">'+esc(dmy(e.doneDate))+'</td><td><span class="tag '+(e.pass?'ok':(e.decided?'bad':'wait'))+'">'+esc(e.status)+'</span></td><td style="white-space:nowrap">'+delBtn(e.id)+'</td></tr>').join('')+'</tbody></table>' : '')+'</div>';
-  const b3 = '<div class="cbox"><h3>3) 0 lần vi phạm AI Data Security</h3><div class="sc">'+fmt(c.security.score,1)+' <small>/ '+c.security.max+'</small>'+ovr(c.security)+'</div>'
-    +'<div class="ln">'+(c.security.violations ? '<b>'+c.security.violations+' vi phạm</b> trong tháng → 0 điểm' : 'Không có vi phạm nào được ghi nhận → đủ điểm')+'</div>'
-    +(E.violation.length ? '<table style="margin-top:8px"><thead><tr><th>Ngày</th><th>Mô tả</th><th></th></tr></thead><tbody>'+E.violation.map(e=>'<tr><td class="mono">'+esc(dmy(e.date))+'</td><td>'+esc(e.description)+'<div class="hint">'+ev(e)+'</div></td><td style="white-space:nowrap">'+delBtn(e.id)+'</td></tr>').join('')+'</tbody></table>' : '')+'</div>';
-  $('crit').innerHTML = b1+b2+b3;
-  $('crit').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>delEntry(b.dataset.del, b));
-  $('crit').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
-  $('crit').querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>gradeWf(b.dataset.grade, false));
-  $('crit').querySelectorAll('[data-ungrade]').forEach(b=>b.onclick=()=>gradeWf(b.dataset.ungrade, true));
+  const sec = (t, n, sc, body) => '<div class="evsec"><h3>'+t+' <span class="cnt">'+n+'</span><span class="evsc">'+sc+'</span></h3>'+(n ? body : '<div class="empty" style="padding:8px 4px;text-align:left">Chưa có.</div>')+'</div>';
+  const scTxt = x => fmt(x.score,1)+' / '+x.max+' điểm';
+  $('evList').innerHTML =
+    sec('1a) Prompt / flow AI soạn email-ticket', E.workflow.length, scTxt(c.time)+' (tiêu chí 1)', wfHtml)
+    + sec('1b) Số phút soạn email/ticket', E.time.length, 'tiêu chí 1', '<div class="tbl-scroll"><table><thead><tr><th>Ngày</th><th>Loại</th><th>Việc</th><th class="n">Thông thường</th><th class="n">Có AI</th><th class="n">Giảm</th><th>Bằng chứng</th><th></th></tr></thead><tbody>'+E.time.map(e=>'<tr><td class="mono">'+esc(dmy(e.date))+'</td><td>'+esc(e.taskKind)+'</td><td>'+esc(e.task)+'</td><td class="n">'+e.minutesNormal+' ph</td><td class="n">'+e.minutesAi+' ph</td><td class="n">'+(e.minutesNormal?fmt((e.minutesNormal-e.minutesAi)/e.minutesNormal*100,0)+'%':'')+'</td><td>'+ev(e)+'</td><td style="white-space:nowrap">'+delBtn(e.id)+'</td></tr>').join('')+'</tbody></table></div>')
+    + sec('2) Báo cáo tuần / tháng / ERP có AI hỗ trợ', E.report.length, scTxt(c.report), '<div class="tbl-scroll"><table><thead><tr><th>Loại</th><th>Báo cáo</th><th>Hạn</th><th>Xong</th><th>Dùng AI</th><th>Kết quả</th><th>Bằng chứng</th><th></th></tr></thead><tbody>'+E.report.map(e=>'<tr><td>'+esc(e.reportKind)+'</td><td>'+esc(e.report)+'</td><td class="mono">'+esc(dmy(e.dueDate))+'</td><td class="mono">'+esc(dmy(e.doneDate))+'</td><td>'+(e.usedAi?'Có':'Không')+'</td><td><span class="tag '+(e.pass?'ok':(e.decided?'bad':'wait'))+'">'+esc(e.status)+'</span></td><td>'+ev(e)+'</td><td style="white-space:nowrap">'+delBtn(e.id)+'</td></tr>').join('')+'</tbody></table></div>')
+    + sec('3) Vi phạm AI Data Security', E.violation.length, scTxt(c.security), '<div class="tbl-scroll"><table><thead><tr><th>Ngày</th><th>Mô tả</th><th>Bằng chứng</th><th></th></tr></thead><tbody>'+E.violation.map(e=>'<tr><td class="mono">'+esc(dmy(e.date))+'</td><td>'+esc(e.description)+'</td><td>'+ev(e)+'</td><td style="white-space:nowrap">'+delBtn(e.id)+'</td></tr>').join('')+'</tbody></table></div>');
+  const n = E.workflow.length+E.time.length+E.report.length+E.violation.length;
+  $('evCount').textContent = n; $('evTitle').textContent = 'Bằng chứng đã lưu — '+shortName(d.member)+' · tháng '+mFmt(d.month)+' ('+n+')';
+  const box = $('evList');
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>delEntry(b.dataset.del, b));
+  box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
+  box.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>gradeWf(b.dataset.grade, false));
+  box.querySelectorAll('[data-ungrade]').forEach(b=>b.onclick=()=>gradeWf(b.dataset.ungrade, true));
+}
+function showTab(t){
+  if(!['kq','nop','luu'].includes(t)) t = 'kq';
+  document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
+  document.querySelectorAll('section.tabp').forEach(x=>x.classList.toggle('hide', x.dataset.tab!==t));
+  if(location.hash !== '#'+t) history.replaceState(null,'',location.pathname+location.search+'#'+t);
 }
 function render(d){
   const r = d.result, k = d.kpi, c = d.criteria;
@@ -313,7 +351,7 @@ function persist(){ const s = store.get(); s.member = $('selMember').value; s.le
 async function load(){
   const member = $('selMember').value, level = $('selLevel').value;
   if(!member){ $('loading').style.display='none'; $('notice').innerHTML='<div class="msg err">Chưa có thành viên nào trong danh sách người tạo ticket (ticket-creators.json).</div>'; return; }
-  const seq = ++reqSeq; history.replaceState(null,'','?month='+month); $('pickMonth').value = month;
+  const seq = ++reqSeq; history.replaceState(null,'','?month='+month+location.hash); $('pickMonth').value = month;
   $('loading').style.display = ''; $('btnXlsx').disabled = true;
   try{
     const d = await api('/api/kpi/ai-score?member='+encodeURIComponent(member)+'&level='+encodeURIComponent(level)+'&month='+month);
@@ -382,8 +420,8 @@ async function submitAll(){
   try{
     const r = await api('/api/kpi/ai-submit', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
     const m = r.entries[0].month; month = m; $('selMember').value = body.member; await load();
-    $('submitMsg').innerHTML = '<div class="msg ok">Đã lưu '+r.entries.length+' bằng chứng cho '+esc(shortName(body.member))+' (tháng '+esc(mFmt(m))+'). Xem bên dưới mục <b>Chi tiết 3 tiêu chí &amp; bằng chứng</b> để tổng hợp đưa vào KPI ERP.'+(r.commitUrl?' <a href="'+esc(r.commitUrl)+'" target="_blank" rel="noopener">Xem commit ↗</a>':'')+'</div>';
-    const dp = $('detailPanel'); dp.scrollIntoView({behavior:'smooth', block:'start'}); dp.style.transition = 'box-shadow .3s'; dp.style.boxShadow = '0 0 0 3px #E8A33D'; setTimeout(()=>{ dp.style.boxShadow = ''; }, 2200);
+    $('submitMsg').innerHTML = '<div class="msg ok">Đã lưu '+r.entries.length+' bằng chứng cho '+esc(shortName(body.member))+' (tháng '+esc(mFmt(m))+'). Bấm <b>📋 Copy tổng hợp</b> để dán vào KPI ERP.'+(r.commitUrl?' <a href="'+esc(r.commitUrl)+'" target="_blank" rel="noopener">Xem commit ↗</a>':'')+'</div>';
+    resetNew(); showTab('luu'); $('formMsg').innerHTML = $('submitMsg').innerHTML; $('submitMsg').innerHTML = ''; window.scrollTo({top: $('tabs').offsetTop - 10, behavior:'smooth'});
   }catch(e){ $('submitMsg').innerHTML = '<div class="msg err">Không lưu được: '+esc(e.message)+'</div>'; }
   finally{ $('btnSubmit').disabled = false; }
 }
@@ -453,10 +491,10 @@ async function delEntry(id, btn){
   catch(e){ btn.disabled = false; $('formMsg').innerHTML = '<div class="msg err">Không xóa được: '+esc(e.message)+'</div>'; }
 }
 async function gradeWf(id, clear){
-  const keys = [...document.querySelectorAll('#crit input[data-wf="'+id+'"]:checked')].map(i=>i.dataset.k);
+  const keys = [...document.querySelectorAll('#evList input[data-wf="'+id+'"]:checked')].map(i=>i.dataset.k);
   try{ await api('/api/kpi/ai-grade', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id, rubric: keys, clear: !!clear }) });
-    const open = new Set([...document.querySelectorAll('#crit details[open]')].map(d=>d.querySelector('[data-grade]').dataset.grade));
-    await load(); document.querySelectorAll('#crit details').forEach(d=>{ if(open.has(d.querySelector('[data-grade]').dataset.grade)) d.open = true; });
+    const open = new Set([...document.querySelectorAll('#evList details[open]')].map(d=>d.querySelector('[data-grade]').dataset.grade));
+    await load(); document.querySelectorAll('#evList details').forEach(d=>{ if(open.has(d.querySelector('[data-grade]').dataset.grade)) d.open = true; });
     $('formMsg').innerHTML = '<div class="msg ok">'+(clear?'Đã bỏ chấm workflow.':'Đã lưu chấm workflow ('+keys.length+' tiêu chí đạt).')+'</div>';
   }catch(e){ $('formMsg').innerHTML = '<div class="msg err">Không lưu được: '+esc(e.message)+'</div>'; }
 }
@@ -495,6 +533,9 @@ $('selMember').onchange = () => { const s = store.get(); $('selLevel').value = (
 $('fKind').onchange = showKind; $('btnSave').onclick = saveEntry; $('btnCancel').onclick = resetForm;
 $('btnCopySum').onclick = copySum; $('btnAssess').onclick = () => saveAssess(false); $('btnAssessClear').onclick = () => saveAssess(true);
 
+document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+document.addEventListener('click', e=>{ const a = e.target.closest('[data-go]'); if(a){ e.preventDefault(); showTab(a.dataset.go); } });
+showTab(location.hash.slice(1));
 (async function init(){
   const s = store.get(); $('selLevel').innerHTML = LEVELS.map(l=>'<option>'+l+'</option>').join('');
   try{ const c = await api('/api/erp/ticket-creators'); creators = c.creators || []; }
