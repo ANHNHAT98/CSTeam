@@ -1220,8 +1220,8 @@ app.get('/api/kpi/complaint-score', requireAuth, async (req, res) => {
     const allProjects = loadInstructionProjects().map((p) => p.code);
     const projects = (requested.length ? requested : allProjects).filter((p) => allProjects.includes(p));
     if (!projects.length) return res.status(400).json({ error: 'Chưa chọn dự án hợp lệ.' });
-    // trang CS03 chỉ hiện / tính complaint nhân viên nhập tay; complaint từ gợi ý tự động (auto) chỉ cộng vào lúc chốt KPI tháng
-    const all = (await kpiComplaint.store.readAll()).filter((e) => !e.auto);
+    // gồm cả complaint nhập tay và complaint hệ thống tự ghi lúc chốt KPI tháng (có trường auto)
+    const all = await kpiComplaint.store.readAll();
     const out = kpiComplaint.scoreMember(all, { month, member, level, projects, config });
     out.overview = kpiComplaint.overview(all, { month, projects, config });
     out.config = { levels: config.levels, projects: allProjects, channels: c.channels, types: kpiComplaint.TYPES, thresholds: c.thresholds, weights: c.weights, progressComplaintPenalty: c.progressComplaintPenalty, repeatPenaltyByCount: c.repeatPenaltyByCount, name: c.matrixName };
@@ -1238,7 +1238,13 @@ app.put('/api/kpi/complaints/:id', requireAuth, async (req, res) => {
   catch (e) { console.error('[kpi/complaints:put] lỗi:', e.message); res.status(400).json({ error: e.message }); }
 });
 app.delete('/api/kpi/complaints/:id', requireAuth, async (req, res) => {
-  try { res.json({ ok: true, ...(await kpiComplaint.remove(req.params.id)) }); }
+  try {
+    const entry = (await kpiComplaint.store.readAll()).find((e) => e.id === req.params.id);
+    const out = await kpiComplaint.remove(req.params.id);
+    // xoá complaint tự động → đánh dấu gợi ý gốc "Bỏ qua" (gỡ cả các dòng cùng gợi ý) để lần chốt sau không ghi lại
+    if (entry && entry.auto) { try { await kpiComplaintAuto.decide(entry.auto, { decision: 'reject', user: 'Xoá ở trang CS03' + (req.session && req.session.username ? ' (' + req.session.username + ')' : '') }, complaintCtx()); } catch (e) { console.warn('[kpi/complaints:delete] không cập nhật được gợi ý:', e.message); } }
+    res.json({ ok: true, ...out });
+  }
   catch (e) { console.error('[kpi/complaints:delete] lỗi:', e.message); res.status(400).json({ error: e.message }); }
 });
 
@@ -1520,6 +1526,21 @@ function crPlanCtx() { return { allowedMembers: loadProjectCreators().creators }
    POST /api/kpi/monthly/run { month }                  → chốt (lại) ngay 1 tháng
    POST /api/cron/kpi-monthly[?async=1&month=]   header X-Cron-Key → 12:00 ngày 5 hằng tháng chốt KPI THÁNG TRƯỚC */
 const kpiMonthly = require('./kpiMonthly');
+/** Chi tiết để hiện khi bấm vào ô KPI ở bảng chốt (giống phần công thức của trang CSxx) — chỉ giữ số liệu + danh sách gọn. */
+const KPI_STAT_LABEL = { total: 'Tổng', pass: 'Đạt', fail: 'Trượt', missingLog: 'Chưa có mốc (tính Trượt)', decided: 'Đã có kết quả', progressCount: 'Complaint tiến độ', progressPenalty: 'Điểm trừ tiến độ (%)',
+  repeatFeedbacks: 'Phản hồi lặp lại', repeatPenalty: 'Điểm trừ lặp lại (%)', penalty: 'Tổng điểm trừ (%)', candidates: 'Ứng viên lỗi', auto: 'Tự tính (độ tin cậy cao)', confirmed: 'Leader xác nhận tính', excluded: 'Leader loại',
+  late: 'Trễ hạn', returned: 'Bị trả lại', pending: 'Chưa có kết quả', maxTotal: 'Điểm tối đa', done: 'Hoàn thành', totalWeight: 'Tổng trọng số (%)' };
+function kpiDetail(code, out) {
+  const k = out.kpi || {}; const r = out.result || {};
+  const stats = Object.entries(r).filter(([key, v]) => KPI_STAT_LABEL[key] && (typeof v === 'number' || typeof v === 'boolean')).map(([key, v]) => [KPI_STAT_LABEL[key], typeof v === 'boolean' ? (v ? 'Có' : 'Không') : v]);
+  const short = (x, n = 120) => String(x == null ? '' : x).slice(0, n);
+  let items = []; let itemsTitle = '';
+  if (Array.isArray(out.tickets)) { itemsTitle = 'Ticket trượt SLA'; items = out.tickets.filter((t) => t.result === 'Trượt').map((t) => [t.name, t.project, short(t.subject), t.priority || '', t.missingLog ? 'chưa có mốc' : 'trễ']); }
+  else if (code === 'CS03' && Array.isArray(out.entries)) { itemsTitle = 'Complaint'; items = out.entries.map((e) => [String(e.date || '').slice(0, 10), e.project, e.type === 'progress' ? 'Tiến độ' : 'Lặp lại', short(e.issue, 60), e.auto ? 'Tự động' : 'Nhập tay']); }
+  else if (Array.isArray(out.candidates)) { itemsTitle = 'Lỗi được tính'; items = out.candidates.filter((c) => c.counted).map((c) => [c.ticket && c.ticket.name, c.ticket && c.ticket.project, short(c.ticket && c.ticket.subject), c.kind === 'reopen' ? 'Mở lại' : 'Lặp lại', c.decision ? 'leader xác nhận' : 'tự động']); }
+  else if (Array.isArray(out.entries)) { itemsTitle = 'Bản ghi'; items = out.entries.map((e) => [e.cr || e.module || e.name || e.title || e.id, short(e.title || e.subject || e.note || ''), e.status || (e.pass === true ? 'Đạt' : e.pass === false ? 'Trượt' : ''), e.completion != null ? e.completion + '%' : '']); }
+  return { thresholds: k.thresholds || null, progressCap: k.progressCap || null, low: code === 'CS05', unit: code === 'CS05' ? 'lỗi' : '%', stats, itemsTitle, items: items.slice(0, 150), itemsTotal: items.length };
+}
 function kpiPack(code, out, err) {
   if (err) return { code, applicable: true, weight: null, actual: null, progress: null, points: 0, band: '', error: String(err.message || err).slice(0, 200) };
   const k = out.kpi || {}; const r = out.result || {};
@@ -1532,7 +1553,8 @@ function kpiPack(code, out, err) {
   const note = !noData ? '' : out.meta && out.by // CS01/CS02: nói rõ đã quét bao nhiêu ticket, lấy theo cách nào
     ? `Không có ticket ${byTxt ? 'theo "' + byTxt + '" ' : ''}trong tháng (đã quét ${out.meta.rows} ticket của ${(out.projects || []).length} dự án${r.total ? `; có ${r.total} ticket nhưng chưa ticket nào đủ mốc tính SLA` : ''})`
     : 'Chưa có dữ liệu nhập cho tháng này';
-  return { code, applicable, weight: applicable ? k.weight : null, actual: r.actual ?? null, progress: r.progress ?? null, points: applicable ? (r.points == null ? 0 : r.points) : null, band: r.band || '', noData, note };
+  let detail = null; try { detail = kpiDetail(code, out); } catch (_) { /* thiếu chi tiết không ảnh hưởng điểm */ }
+  return { code, applicable, weight: applicable ? k.weight : null, actual: r.actual ?? null, progress: r.progress ?? null, points: applicable ? (r.points == null ? 0 : r.points) : null, band: r.band || '', noData, note, detail };
 }
 /** Lúc chốt: quét ERP lần cuối rồi tự "Tính" mọi gợi ý complaint CS03 còn chờ duyệt của tháng (đủ người + dự án + mã issue).
     Gợi ý leader đã Bỏ qua giữ nguyên; gợi ý thiếu thông tin vẫn để chờ và được báo lại trên bảng chốt. */

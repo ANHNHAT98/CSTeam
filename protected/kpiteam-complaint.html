@@ -64,6 +64,7 @@
   .tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--grid-line-strong);white-space:nowrap;}
   #sugFilter button{padding:4px 10px;font-size:12px;} #sugFilter button.on{background:#1F4E79;color:#fff;}
   .mono{font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  .tag.auto{background:#EAF1F8;color:#1F4E79;border-color:#B9CDE2;}
   .tag.progress{background:#FBE9EB;color:var(--danger);border-color:#E3A7AF;} .tag.repeat{background:#FFF1DC;color:var(--amber-deep);border-color:#EBC890;}
   .formgrid{display:flex;gap:12px 16px;flex-wrap:wrap;align-items:flex-end;}
   .hint{font-size:11.5px;color:var(--muted);font-weight:400;}
@@ -237,7 +238,7 @@ function render(d){
   // danh sách complaint của thành viên
   $('listTitle').textContent = 'Complaint đã ghi nhận — '+shortName(d.member)+' · tháng '+mFmt(d.month)+' ('+d.entries.length+')';
   $('listTbl').innerHTML = d.entries.length ? '<table><thead><tr><th>Ngày</th><th>Dự án</th><th>Loại</th><th>Ticket / issue</th><th>Kênh</th><th>Ghi chú</th><th></th></tr></thead><tbody>'
-    + d.entries.map(e=>'<tr><td class="mono">'+esc(dmy(e.date))+'</td><td>'+esc(pName(e.project))+'</td><td><span class="tag '+e.type+'">'+(e.type==='progress'?'Tiến độ':'Lặp lại')+'</span>'+'</td><td>'+esc(e.issue)+'</td><td>'+esc(e.channel)+'</td><td>'+esc(e.note)+'</td><td style="white-space:nowrap"><button type="button" data-edit="'+esc(e.id)+'" style="padding:3px 10px;font-size:12px">Sửa</button> <button type="button" class="danger" data-del="'+esc(e.id)+'">Xóa</button></td></tr>').join('')+'</tbody></table>'
+    + d.entries.map(e=>'<tr><td class="mono">'+esc(dmy(e.date))+'</td><td>'+esc(pName(e.project))+'</td><td><span class="tag '+e.type+'">'+(e.type==='progress'?'Tiến độ':'Lặp lại')+'</span>'+(e.auto?' <span class="tag auto" title="Hệ thống tự ghi khi chốt KPI tháng (dò từ ERP / mail). Xóa nếu không phải complaint — lần chốt sau sẽ không ghi lại.">Tự động</span>':'')+'</td><td>'+esc(e.issue)+'</td><td>'+esc(e.channel)+'</td><td>'+esc(e.note)+'</td><td style="white-space:nowrap"><button type="button" data-edit="'+esc(e.id)+'" style="padding:3px 10px;font-size:12px">Sửa</button> <button type="button" class="danger" data-del="'+esc(e.id)+'">Xóa</button></td></tr>').join('')+'</tbody></table>'
     : '<div class="empty">Thành viên này chưa có complaint nào trong tháng (trong phạm vi dự án đã chọn) — Actual 100%.</div>';
   $('listTbl').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>delEntry(b.dataset.del, b));
   $('listTbl').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>startEdit(b.dataset.edit));
