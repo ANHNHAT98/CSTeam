@@ -100,7 +100,7 @@
 
   <!-- ===== CHỐT ===== -->
   <div class="only-result">
-    <p class="sub">Tự động chốt lúc <b>12:00 ngày 5 hằng tháng</b> cho <b>tháng trước</b>, theo setup của tháng đó: mỗi thành viên được tính điểm từng KPI (CS01, CS02, CS03, CS05, CS07, CS21, CS23, CS25) bằng đúng cách tính của trang KPI tương ứng. Điểm KPI = Progress × trọng số tháng (theo setup tháng, tổng 100%); <b>Tổng KPI</b> = tổng điểm. KPI chưa có dữ liệu tính 0 điểm và được đánh dấu.</p>
+    <p class="sub">Tự động chốt lúc <b>12:00 ngày 5 hằng tháng</b> cho <b>tháng trước</b>, theo setup của tháng đó (trước khi tính, quét ERP lần cuối và <b>tự Tính mọi gợi ý complaint CS03 còn chờ duyệt</b>): mỗi thành viên được tính điểm từng KPI (CS01, CS02, CS03, CS05, CS07, CS21, CS23, CS25) bằng đúng cách tính của trang KPI tương ứng. Điểm KPI = Progress × trọng số tháng (theo setup tháng, tổng 100%); <b>Tổng KPI</b> = tổng điểm. KPI chưa có dữ liệu tính 0 điểm và được đánh dấu.</p>
     <div class="panel">
       <div class="bar">
         <div class="field"><label for="month">Tháng</label><input type="month" id="month"></div>
@@ -342,12 +342,20 @@ function cellKpi(k){
   if (!k.applicable) return '<span class="na" title="Không áp dụng cho level này">N/A</span>';
   if (k.error) return '<span class="pt">0</span><span class="er" title="' + esc(k.error) + '">lỗi</span>';
   const tip = 'Actual ' + fmt(k.actual) + ' · Progress ' + fmt(k.progress) + '% · trọng số ' + fmt(k.weight) + '%' + (k.baseWeight != null && k.baseWeight !== k.weight ? ' (gốc ' + fmt(k.baseWeight) + '%)' : '') + (k.band ? ' · ' + k.band : '');
-  return '<span class="pt" title="' + esc(tip) + '">' + fmt(k.points) + '</span>' + (k.noData ? '<span class="nd" title="' + esc(k.note || '') + '">chưa có dữ liệu</span>' : '<span class="sm">' + fmt(k.progress, 0) + '% × ' + fmt(k.weight, 1) + '</span>');
+  const pend = k.pending ? '<span class="nd" style="display:block" title="Gợi ý complaint còn chờ vì thiếu người / dự án / mã issue — bổ sung ở trang CS03 rồi Chốt lại">⚠ ' + k.pending + ' gợi ý thiếu thông tin</span>' : '';
+  return '<span class="pt" title="' + esc(tip) + '">' + fmt(k.points) + '</span>' + (k.noData ? '<span class="nd" title="' + esc(k.note || '') + '">chưa có dữ liệu</span>' : '<span class="sm">' + fmt(k.progress, 0) + '% × ' + fmt(k.weight, 1) + '</span>') + pend;
 }
 function gradeCls(pct){ return pct == null ? '' : pct >= 100 ? 'g-good' : pct >= 80 ? 'g-mid' : 'g-bad'; }
 function setupNote(su){
   if (!su) return '';
   return su.source === 'saved' ? ' · theo setup tháng ' + mLabel(su.fromMonth) : su.source === 'inherited' ? ' · <b style="color:#8A5A0B">tháng này chưa setup, dùng setup tháng ' + mLabel(su.fromMonth) + '</b>' : ' · <b style="color:#B23A48">chưa có setup, dùng role mặc định</b>';
+}
+function cs03Note(a){
+  if (!a) return '';
+  const sk = a.skipped || [];
+  return '<br>CS03: tự tính <b>' + (a.accepted || 0) + '</b> gợi ý complaint (ERP/mail) khi chốt'
+    + (sk.length ? ' · <b style="color:#8A5A0B" title="' + esc(sk.map(x => (x.subject || x.id) + ' — ' + x.why).join('\n')) + '">' + sk.length + ' gợi ý thiếu thông tin vẫn chờ duyệt</b> (bổ sung ở trang CS03 rồi Chốt lại)' : '')
+    + ((a.warnings || []).length ? ' · <span style="color:#B23A48" title="' + esc(a.warnings.join('\n')) + '">⚠ ' + a.warnings.length + ' cảnh báo khi quét</span>' : '');
 }
 function renderResult(){
   const s = D.snapshot;
@@ -358,7 +366,7 @@ function renderResult(){
     $('xlsxBtn').disabled = true; return;
   }
   const kl = s.kpiList || D.kpiList;
-  $('meta').innerHTML = 'Chốt lúc <b>' + esc(dtVN(s.computedAt)) + '</b> · <span class="badge ' + (s.trigger === 'cron' ? 'cron">Tự động' : 'manual">Thủ công') + '</span> · ' + s.members.length + ' thành viên' + setupNote(s.setup) + '. Rê chuột vào điểm để xem Actual / Progress.';
+  $('meta').innerHTML = 'Chốt lúc <b>' + esc(dtVN(s.computedAt)) + '</b> · <span class="badge ' + (s.trigger === 'cron' ? 'cron">Tự động' : 'manual">Thủ công') + '</span> · ' + s.members.length + ' thành viên' + setupNote(s.setup) + '. Rê chuột vào điểm để xem Actual / Progress.' + cs03Note(s.cs03Auto);
   $('resTbl').innerHTML = '<table><thead><tr><th class="l">Thành viên</th><th>Role</th>' + kl.map(k => '<th>' + k.code + '<small>' + esc(k.name) + '</small></th>').join('') + '<th>Tổng KPI<small>điểm / trọng số</small></th></tr></thead><tbody>'
     + s.members.map(m => {
       if (m.skipped) return '<tr><td class="l"><div class="nm">' + esc(shortName(m)) + '</div><div class="em">' + esc(m.email) + '</div></td><td colspan="' + (kl.length + 2) + '" class="na">Không tính — ' + esc(m.skipped) + ' (vào Setup role &amp; KPI tháng)</td></tr>';

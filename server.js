@@ -1525,7 +1525,26 @@ function kpiPack(code, out, err) {
     : 'Chưa có dữ liệu nhập cho tháng này';
   return { code, applicable, weight: applicable ? k.weight : null, actual: r.actual ?? null, progress: r.progress ?? null, points: applicable ? (r.points == null ? 0 : r.points) : null, band: r.band || '', noData, note };
 }
+/** Lúc chốt: quét ERP lần cuối rồi tự "Tính" mọi gợi ý complaint CS03 còn chờ duyệt của tháng (đủ người + dự án + mã issue).
+    Gợi ý leader đã Bỏ qua giữ nguyên; gợi ý thiếu thông tin vẫn để chờ và được báo lại trên bảng chốt. */
+async function autoAcceptComplaints(month) {
+  const out = { scanned: false, accepted: 0, skipped: [], warnings: [] };
+  if (erp.isConfigured()) {
+    try { const r = await runComplaintScan(month); out.scanned = true; out.warnings.push(...(r.warnings || [])); }
+    catch (e) { out.warnings.push('Không quét được ERP trước khi chốt: ' + e.message); }
+  }
+  const ctx = complaintCtx();
+  for (const sg of (await kpiComplaintAuto.list(month)).filter((x) => x.status === 'pending')) {
+    const why = !(sg.members || []).length ? 'chưa có người bị tính' : !sg.project ? 'chưa xác định dự án' : sg.type === 'repeat' && !sg.issue ? 'chưa có mã ticket/issue' : '';
+    if (why) { out.skipped.push({ id: sg.id, subject: sg.subject || sg.issue || '', why }); continue; }
+    try { await kpiComplaintAuto.decide(sg.id, { decision: 'accept', user: 'Tự động khi chốt KPI' }, ctx); out.accepted++; }
+    catch (e) { out.skipped.push({ id: sg.id, subject: sg.subject || sg.issue || '', why: e.message }); }
+  }
+  return out;
+}
 async function computeKpiMonth(month, trigger) {
+  let cs03Auto = null;
+  try { cs03Auto = await autoAcceptComplaints(month); } catch (e) { cs03Auto = { accepted: 0, skipped: [], warnings: ['Lỗi tự tính gợi ý CS03: ' + e.message] }; }
   const config = kpiSla.loadConfig();
   const creatorsCfg = loadProjectCreators();
   const setup = await kpiMonthly.setupFor(month, creatorsCfg);
@@ -1543,6 +1562,7 @@ async function computeKpiMonth(month, trigger) {
     return ticketCache.get(key);
   };
   const [complaints, crs, ais, certs, crplans, decisions] = await Promise.all([kpiComplaint.store.readAll(), kpiCr.store.readAll(), kpiAi.store.readAll(), kpiCert.store.readAll(), kpiCrPlan.store.readAll(), kpiDefect.store.readAll()]);
+  let cs03Pending = {}; try { cs03Pending = await require('./kpiComplaintAuto').pendingByMember(month); } catch (_) { /* bỏ qua */ }
   const members = [];
   for (const m of profiles) {
     const row = { email: m.email, level: m.level, projects: m.projects, by: 'projectOwner', kpis: {} };
@@ -1559,6 +1579,7 @@ async function computeKpiMonth(month, trigger) {
     await sla('cs01', 'CS01', 'firstResponse');
     await sla('cs02', 'CS02', 'resolution');
     await run('cs03', 'CS03', async () => kpiComplaint.scoreMember(complaints, { month, member, level, projects: pick(m.projects, allProjects), config }));
+    if (row.kpis.cs03 && cs03Pending[member]) row.kpis.cs03.pending = cs03Pending[member]; // gợi ý complaint chưa duyệt — chưa trừ điểm
     await run('cs05', 'CS05', async () => { const built = await loadDefectData(pick(m.projects, allProjects), month, config, false); return kpiDefect.scoreMember(built.candidates, decisions, { member, level, config }); });
     await run('cs07', 'CS07', async () => kpiCr.scoreMember(crs, { month, member, level, projects: pick(m.projects, config.cr.defaultProjects || allProjects), config }));
     await run('cs21', 'CS21', async () => kpiAi.scoreMember(ais, { month, member, level, config }));
@@ -1571,7 +1592,7 @@ async function computeKpiMonth(month, trigger) {
   let names = {}; try { names = await erp.getUserNames(members.map((x) => x.email)); } catch (e) { /* không đọc được họ tên thì hiện email */ }
   members.forEach((x) => { x.name = names[x.email] || ''; });
   members.sort((a, b) => ((b.total && b.total.points) || -1) - ((a.total && a.total.points) || -1));
-  return kpiMonthly.saveSnapshot({ month, computedAt: new Date().toISOString(), trigger, kpiList: kpiMonthly.KPI_LIST, setup: { source: setup.source, fromMonth: setup.fromMonth, savedAt: setup.savedAt, savedBy: setup.savedBy }, members });
+  return kpiMonthly.saveSnapshot({ month, computedAt: new Date().toISOString(), trigger, kpiList: kpiMonthly.KPI_LIST, setup: { source: setup.source, fromMonth: setup.fromMonth, savedAt: setup.savedAt, savedBy: setup.savedBy }, cs03Auto, members });
 }
 let kpiMonthlyRunning = null;
 async function runKpiMonth(month, trigger) {
@@ -1644,6 +1665,134 @@ app.post('/api/cron/kpi-monthly', async (req, res) => {
   }
   try { const s = await job; res.json({ ok: true, month: s.month, members: s.members.length }); }
   catch (e) { res.status(e.status || 502).json({ error: e.message }); }
+});
+
+/* ---------- KPI Team → CS03: GỢI Ý complaint tự động từ ERP + mail (kpiComplaintAuto.js) — leader bấm Tính mới ghi vào CS03 ----------
+   GET  /api/kpi/complaint-suggest?month=YYYY-MM          → gợi ý của tháng + thành viên/dự án để chọn
+   POST /api/kpi/complaint-suggest/scan { month }          → quét ERP (khách nhắc lại, ticket mở lại, ticket lặp lại ticket cũ)
+   POST /api/kpi/complaint-suggest/mail { text }           → dán 1 mail để tạo gợi ý
+   POST /api/kpi/complaint-suggest/:id/decide { decision: accept|reject|pending, members, type, project, issue }
+   POST /api/kpi/complaint-inbox   header X-Cron-Key       → Power Automate đẩy mail mới { from, subject, body, receivedAt, messageId }
+   POST /api/cron/complaint-scan[?async=1&month=]          → cron hằng ngày quét ERP tháng này (5 ngày đầu tháng quét cả tháng trước) */
+const kpiComplaintAuto = require('./kpiComplaintAuto');
+/** owner dự án theo Setup KPI tháng: project → [email] */
+async function projectOwnersFor(month) {
+  const setup = await kpiMonthly.setupFor(month, loadProjectCreators());
+  const map = {};
+  setup.members.filter((m) => m.active).forEach((m) => (m.projects || []).forEach((p) => { (map[p] = map[p] || []).push(m.email); }));
+  return map;
+}
+async function scanComplaintErp(month) {
+  const config = kpiSla.loadConfig();
+  const owners = await projectOwnersFor(month);
+  const valid = new Set(loadInstructionProjects().map((p) => p.code));
+  const projects = Object.keys(owners).filter((p) => valid.has(p));
+  const warnings = []; const found = [];
+  if (!projects.length) return { found: 0, warnings: ['Setup KPI tháng chưa tích dự án phụ trách cho ai — không có dự án để quét.'] };
+  const day = (s) => String(s || '').slice(0, 10) || `${month}-01`;
+  // Chỉ xét ticket có Opening Date trong tháng (01 → cuối tháng), sự kiện cũng phải nằm trong tháng — không lấy phát sinh sau tháng (vd tới ngày chốt).
+  const inMonth = (s) => String(s || '').slice(0, 7) === month;
+  // 1+2) mở lại / lặp lại ticket cũ — cùng dữ liệu CS05
+  try {
+    const built = await loadDefectData(projects, month, config, true);
+    for (const c of built.candidates) {
+      if (!inMonth(c.ticket.opening) || (c.at && !inMonth(c.at))) continue;
+      const issue = c.kind === 'reopen' ? c.ticket.name : (c.olds[0] && c.olds[0].name) || c.ticket.name;
+      const project = c.ticket.project;
+      found.push({ key: `erp-${c.kind}|${c.ticket.name}|${month}`, source: c.kind === 'reopen' ? 'erp-reopen' : 'erp-related', month, date: day(c.at), project, issue, ticket: c.ticket.name,
+        subject: c.ticket.subject || '', type: 'repeat', count: 1, members: owners[project] || [], confidence: c.confidence, evidence: (c.evidence || []).slice(0, 4).concat(c.olds.length ? [`Ticket cũ: ${c.olds.map((o) => o.name).join(', ')}`] : []) });
+    }
+  } catch (e) { warnings.push('Không dò được ticket mở lại / lặp lại: ' + e.message); }
+  // 3) khách nhắc lại trên cùng ticket (ticket mở trong tháng; chỉ đếm email nhận trong tháng)
+  try {
+    const r = await erp.fetchTickets({ projects, openingFrom: monthStartOf(month), openingTo: monthEndOf(month), limit: 5000 });
+    const rows = (r.data || r).filter((t) => valid.has(t.project) && inMonth(t.opening_date));
+    const tickets = new Map(rows.map((t) => [t.name, t]));
+    const names = [...tickets.keys()]; const comms = [];
+    for (let i = 0; i < names.length; i += 80) {
+      comms.push(...await erp.listDocs('Communication', { filters: [['reference_doctype', '=', 'Ticket'], ['reference_name', 'in', names.slice(i, i + 80)], ['communication_type', '=', 'Communication']],
+        fields: ['name', 'reference_name', 'sent_or_received', 'communication_date', 'creation', 'sender', 'subject'], limit: 5000, orderBy: 'communication_date asc' }));
+    }
+    if (names.length && !comms.length) warnings.push(`Không đọc được email nào trên ${names.length} ticket — có thể tài khoản API chưa được xem Communication; phần "khách nhắc lại" bỏ qua.`);
+    for (const f of kpiComplaintAuto.followUps(comms, tickets, month)) {
+      found.push({ key: `erp-followup|${f.ticket.name}|${month}`, source: 'erp-followup', month, date: day(f.last), project: f.ticket.project, issue: f.ticket.name, ticket: f.ticket.name,
+        subject: f.ticket.subject || '', type: 'repeat', count: f.count, members: owners[f.ticket.project] || [], confidence: 'medium', evidence: f.evidence });
+    }
+  } catch (e) { warnings.push('Không đọc được email trên ticket (khách nhắc lại): ' + e.message); }
+  const r = await kpiComplaintAuto.saveScan(month, found);
+  return { ...r, warnings, at: new Date().toISOString() };
+}
+const complaintScanInfo = new Map(); // month → kết quả lần quét gần nhất (hiện trên trang)
+let complaintScanRunning = false;
+async function runComplaintScan(month) {
+  if (complaintScanRunning) throw Object.assign(new Error('Đang có 1 lượt quét, thử lại sau.'), { status: 409 });
+  complaintScanRunning = true;
+  try { const r = await scanComplaintErp(month); complaintScanInfo.set(month, r); return r; } finally { complaintScanRunning = false; }
+}
+/** Mail → gợi ý: dò mã ticket có thật trên ERP để biết dự án, đoán loại theo từ khoá. */
+async function mailToSuggestion({ from, subject, body, receivedAt, messageId, via }) {
+  const text = `${subject || ''}\n${kpiComplaintAuto.stripHtml(body || '')}`;
+  const date = kpiComplaintAuto.toDay(receivedAt, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10));
+  const month = date.slice(0, 7);
+  const cls = kpiComplaintAuto.classifyMail({ subject, body });
+  let ticket = null;
+  const tokens = kpiComplaintAuto.ticketTokens(text);
+  if (tokens.length && erp.isConfigured()) { try { const found = await erp.fetchTicketsByNames(tokens); ticket = found[0] || null; } catch (_) { /* không tra được thì để leader chọn */ } }
+  const owners = await projectOwnersFor(month);
+  const project = ticket ? ticket.project : '';
+  return {
+    key: messageId ? `mail|${String(messageId).slice(0, 200)}` : `mail|${lc0(from)}|${date}|${String(subject || '').slice(0, 120)}`,
+    source: 'mail', month, date, project, issue: ticket ? ticket.name : '', ticket: ticket ? ticket.name : '', subject: String(subject || '').slice(0, 300),
+    type: cls.type, count: 1, members: project ? owners[project] || [] : [], confidence: ticket ? 'medium' : 'low',
+    mail: { from: String(from || '').slice(0, 200), preview: kpiComplaintAuto.stripHtml(body || '').slice(0, 600), via: via || 'power-automate' },
+    evidence: [`Từ khoá: tiến độ ${cls.progressHits} · lặp lại ${cls.repeatHits}`, ticket ? `Mã ticket trong mail: ${ticket.name} (${ticket.project})` : (tokens.length ? `Mã trong mail không khớp ticket ERP: ${tokens.slice(0, 5).join(', ')}` : 'Không thấy mã ticket trong mail — chọn dự án/ticket khi bấm Tính')],
+  };
+}
+const lc0 = (s) => String(s || '').trim().toLowerCase();
+app.get('/api/kpi/complaint-suggest', requireAuth, async (req, res) => {
+  try {
+    const month = kpiComplaintAuto.isMonth(req.query.month) ? String(req.query.month) : kpiMonthly.currentMonth();
+    res.json({ month, items: await kpiComplaintAuto.list(month), sources: kpiComplaintAuto.SOURCES, owners: await projectOwnersFor(month), members: loadProjectCreators().creators.filter((e) => !kpiMonthly.EXCLUDE.has(lc0(e))), projects: loadInstructionProjects().map((p) => p.code), lastScan: complaintScanInfo.get(month) || null, running: complaintScanRunning });
+  } catch (e) { console.error('[complaint-suggest] lỗi:', e.message); res.status(502).json({ error: e.message }); }
+});
+app.post('/api/kpi/complaint-suggest/scan', requireAuth, async (req, res) => {
+  const month = String((req.body || {}).month || '');
+  if (!kpiComplaintAuto.isMonth(month)) return res.status(400).json({ error: 'Tháng không hợp lệ (YYYY-MM).' });
+  if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
+  try { res.json(await runComplaintScan(month)); } catch (e) { console.error('[complaint-suggest/scan] lỗi:', e.message); res.status(e.status || 502).json({ error: e.message }); }
+});
+app.post('/api/kpi/complaint-suggest/mail', requireAuth, async (req, res) => {
+  try {
+    const p = kpiComplaintAuto.parsePasted((req.body || {}).text);
+    if (!p.body && !p.subject) return res.status(400).json({ error: 'Chưa dán nội dung mail.' });
+    const r = await kpiComplaintAuto.addMail(await mailToSuggestion({ ...p, receivedAt: p.date, via: 'paste' }));
+    res.json(r);
+  } catch (e) { console.error('[complaint-suggest/mail] lỗi:', e.message); res.status(400).json({ error: e.message }); }
+});
+app.post('/api/kpi/complaint-suggest/:id/decide', requireAuth, async (req, res) => {
+  try { res.json({ ok: true, item: await kpiComplaintAuto.decide(String(req.params.id), { ...(req.body || {}), user: req.session && req.session.username }, complaintCtx()) }); }
+  catch (e) { console.error('[complaint-suggest/decide] lỗi:', e.message); res.status(e.status || 400).json({ error: e.message }); }
+});
+app.post('/api/kpi/complaint-inbox', async (req, res) => {
+  if (!cronKeyOk(req)) return res.status(process.env.CRON_SECRET ? 403 : 501).json({ error: process.env.CRON_SECRET ? 'Sai X-Cron-Key.' : 'Server chưa cấu hình CRON_SECRET (tối thiểu 16 ký tự).' });
+  try {
+    const b = req.body || {};
+    const from = typeof b.from === 'object' && b.from ? b.from.emailAddress ? b.from.emailAddress.address : JSON.stringify(b.from) : b.from;
+    if (!b.subject && !b.body && !b.bodyPreview) return res.status(400).json({ error: 'Thiếu subject/body.' });
+    const r = await kpiComplaintAuto.addMail(await mailToSuggestion({ from, subject: b.subject, body: b.body || b.bodyPreview, receivedAt: b.receivedAt || b.receivedDateTime || b.date, messageId: b.messageId || b.id || b.internetMessageId }));
+    res.json({ ok: true, duplicate: Boolean(r.duplicate), id: r.item ? r.item.id : null, type: r.item ? r.item.type : null, project: r.item ? r.item.project : null });
+  } catch (e) { console.error('[complaint-inbox] lỗi:', e.message); res.status(400).json({ error: e.message }); }
+});
+app.post('/api/cron/complaint-scan', async (req, res) => {
+  if (!cronKeyOk(req)) return res.status(process.env.CRON_SECRET ? 403 : 501).json({ error: process.env.CRON_SECRET ? 'Sai X-Cron-Key.' : 'Server chưa cấu hình CRON_SECRET (tối thiểu 16 ký tự).' });
+  const months = kpiComplaintAuto.isMonth(req.query.month) ? [String(req.query.month)]
+    : Number(new Date(Date.now() + 7 * 3600000).toISOString().slice(8, 10)) <= 5 ? [kpiMonthly.previousMonth(), kpiMonthly.currentMonth()] : [kpiMonthly.currentMonth()];
+  const job = (async () => { const out = []; for (const m of months) out.push({ month: m, ...(await runComplaintScan(m)) }); return out; })();
+  if (req.query.async === '1') {
+    job.then((r) => console.log('[cron/complaint-scan]', r.map((x) => `${x.month}: ${x.total} gợi ý (+${x.added})`).join(' · '))).catch((e) => console.error('[cron/complaint-scan] lỗi:', e.message));
+    return res.status(202).json({ accepted: true, months });
+  }
+  try { res.json({ ok: true, results: await job }); } catch (e) { res.status(e.status || 502).json({ error: e.message }); }
 });
 
 app.get('/api/kpi/crplan-score', requireAuth, async (req, res) => {
