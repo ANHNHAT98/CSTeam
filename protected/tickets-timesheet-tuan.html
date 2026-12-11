@@ -16,7 +16,7 @@
   .ops-topbar{background:#12233D;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;}
   .ops-topbar a{color:#fff;text-decoration:none;font-size:13px;font-weight:700;opacity:.9;} .ops-topbar a:hover{opacity:1;text-decoration:underline;}
   .ops-topbar .crumb{font-size:12px;color:#B9C6D6;font-family:monospace;}
-  .wrap{max-width:1400px;margin:0 auto;padding:28px 28px 90px;}
+  .wrap{max-width:none;margin:0 auto;padding:24px 20px 90px;}
   h1{font-family:'Space Grotesk',sans-serif;font-size:24px;margin:0 0 4px;}
   .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px;line-height:1.6;}
   .panel{background:var(--panel);border:1px solid var(--grid-line-strong);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;}
@@ -43,11 +43,20 @@
   .nm{font-weight:600;} .em{font-size:11.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
   .cell{display:inline-block;min-width:74px;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;line-height:1.3;}
   .cell small{display:block;font-weight:500;font-size:10.5px;}
-  table.grid th.d,table.grid td.d{padding:4px 2px;text-align:center;min-width:34px;}
-  table.grid th.d{font-size:11px;line-height:1.2;} table.grid th.d small{display:block;font-weight:500;opacity:.8;}
+  /* bảng tháng: co theo chiều ngang màn hình, không cần cuộn ngang */
+  table.grid{table-layout:fixed;width:100%;}
+  table.grid th,table.grid td{padding:4px 2px;}
+  table.grid th.d,table.grid td.d{text-align:center;}
+  table.grid th.d{font-size:10.5px;line-height:1.15;} table.grid th.d small{display:block;font-weight:500;opacity:.8;}
   table.grid th.wk,table.grid td.wk{border-left:2px solid #C9D5E3;}
-  .mc{display:inline-block;width:32px;border-radius:6px;padding:4px 0;font-size:11px;font-weight:700;cursor:default;}
-  table.grid td.sticky,table.grid th.sticky{position:sticky;left:0;background:#fff;z-index:1;min-width:190px;} table.grid th.sticky{background:var(--blueprint);}
+  table.grid col.nm{width:150px;} table.grid col.sm{width:44px;} table.grid col.rs{width:80px;}
+  table.grid td.nmc{padding-left:8px;overflow:hidden;} table.grid td.nmc .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  table.grid td.nmc .em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  table.grid th.c{white-space:normal;font-size:11px;line-height:1.15;text-align:center;}
+  table.grid td.c{font-size:12.5px;}
+  .mc{display:block;margin:0 auto;max-width:34px;border-radius:5px;padding:4px 0;font-size:10.5px;font-weight:700;cursor:default;text-align:center;}
+  .mc.on-line{box-shadow:inset 0 -3px 0 #2E86C1;}
+  .s-short{background:#FDEBD8;color:#9A4A0C;}
   .s-logged{background:#EAF5EE;color:#2C5E43;} .s-missing{background:#FBE9EB;color:#8B2A36;} .s-leave{background:#F1ECF8;color:#5A3F86;}
   .s-holiday{background:#EAF1F8;color:var(--blueprint);} .s-future{background:#F2F4F7;color:#8EA3BA;} .s-today{background:#FFF3DC;color:#8A5A0B;}
   .tag{font-size:11.5px;font-weight:700;border-radius:12px;padding:2px 10px;white-space:nowrap;display:inline-block;}
@@ -58,7 +67,7 @@
   .chips .t{font-size:12px;color:var(--muted);font-weight:600;margin-right:2px;}
   .chips label{display:flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--grid-line-strong);border-radius:8px;padding:4px 10px;cursor:pointer;}
   .chips label.on{border-color:var(--blueprint);background:#EAF1F8;font-weight:600;}
-  .chips a{font-size:12px;color:var(--blueprint);cursor:pointer;text-decoration:underline;} table.grid th.c{white-space:nowrap;padding:8px 8px;}
+  .chips a{font-size:12px;color:var(--blueprint);cursor:pointer;text-decoration:underline;}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;} @media(max-width:900px){.two{grid-template-columns:1fr;}}
   ul.lst{margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;} .empty{color:var(--muted);font-size:13px;}
   a.ts{color:inherit;}
@@ -68,7 +77,7 @@
 <div class="ops-topbar"><a href="/">← Quay về</a><span class="crumb">Ticket dự án / Timesheet tháng</span></div>
 <div class="wrap">
   <h1>Timesheet tháng (các ngày Thứ 2 → Thứ 6)</h1>
-  <p class="sub">Lấy Timesheet trực tiếp từ ERP cho từng thành viên trong team theo tháng: ai đã log, ai chưa log ngày nào. Ngày <b>nghỉ phép cả ngày</b> (đơn Leave Application đã duyệt hoặc chờ duyệt) và <b>ngày lễ</b> không cần log; nghỉ <b>nửa ngày</b> vẫn phải log.</p>
+  <p class="sub">Lấy Timesheet trực tiếp từ ERP cho từng thành viên trong team theo tháng: ai đã log, ai chưa log ngày nào. Ngày <b>nghỉ phép cả ngày</b> (đơn Leave Application đã duyệt hoặc chờ duyệt) và <b>ngày lễ</b> không cần log. Mỗi ngày phải log đủ <b>8 giờ</b> (nghỉ nửa ngày: 4 giờ), log ít hơn là <b>thiếu giờ</b>. Đơn <b>làm việc online</b> không phải nghỉ, vẫn phải log đủ.</p>
 
   <div class="panel">
     <div class="bar">
@@ -91,9 +100,9 @@
       <h2 id="tblTitle"></h2>
       <div style="overflow-x:auto" id="tbl"></div>
       <div class="legend">
-        <span class="cell s-logged">Đã log</span><span class="cell s-missing">Chưa log</span><span class="cell s-today">Hôm nay chưa log</span>
+        <span class="cell s-logged">Đủ giờ</span><span class="cell s-short">Thiếu giờ</span><span class="cell s-missing">Chưa log</span><span class="cell s-today">Hôm nay chưa log</span>
         <span class="cell s-leave">Nghỉ phép</span><span class="cell s-holiday">Ngày lễ</span><span class="cell s-future">Chưa đến</span>
-        <span>· Ô "Đã log" ghi số giờ; nghỉ ½ ngày vẫn phải log (ô có dấu ½). Rê chuột vào ô để xem chi tiết.</span>
+        <span>· Số trong ô = giờ đã log (cần 8h/ngày, ½ phép cần 4h, ô có dấu ½) · gạch xanh dưới ô = ngày làm online (vẫn phải log đủ) · rê chuột vào ô để xem chi tiết.</span>
       </div>
     </div>
     <div class="two">
@@ -115,7 +124,7 @@ const thisMonth = () => todayIso().slice(0, 7);
 const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return iso(d).slice(0, 7); };
 const mLabel = ym => ym.slice(5, 7) + '/' + ym.slice(0, 4);
 const fmtH = h => (Math.round(h * 100) / 100).toString().replace('.', ',');
-const STATUS_TXT = { logged: 'Đã log', missing: 'Chưa log', today: 'Hôm nay', leave: 'Nghỉ phép', holiday: 'Ngày lễ', future: 'Chưa đến' };
+const STATUS_TXT = { short: 'Thiếu giờ', logged: 'Đủ giờ', missing: 'Chưa log', today: 'Hôm nay', leave: 'Nghỉ phép', holiday: 'Ngày lễ', future: 'Chưa đến' };
 let data = null;
 
 /* tham số trên URL: ?month=YYYY-MM&members=email1,email2 */
@@ -172,6 +181,8 @@ async function load(refresh){
 const SHORT = { missing: '✕', today: '·', leave: 'P', holiday: 'L', future: '' };
 function cellTip(c, day){
   let t = day.label + ' ' + day.dm + ': ' + STATUS_TXT[c.status];
+  if (c.status === 'short' || (c.hours > 0 && c.status !== 'logged')) t += ' ' + fmtH(c.hours) + 'h / cần ' + fmtH(c.need) + 'h';
+  if (c.online) t += ' · làm online (' + c.online + ') — vẫn phải log đủ';
   if (c.status === 'logged') t += ' ' + fmtH(c.hours) + 'h';
   if (c.leave) t += ' · ' + (c.leave.half ? 'nghỉ ½ ngày' : 'nghỉ phép') + (c.leave.type ? ' (' + c.leave.type + ')' : '') + (c.leave.approved ? '' : ' · chờ duyệt');
   if (c.holiday) t += ' · ' + c.holiday;
@@ -179,8 +190,8 @@ function cellTip(c, day){
   return t;
 }
 function miniCell(c, day){
-  const txt = c.status === 'logged' ? fmtH(c.hours) : SHORT[c.status];
-  return '<span class="mc s-' + c.status + '" title="' + esc(cellTip(c, day)) + '">' + txt + (c.leave && c.leave.half ? '½' : '') + '</span>';
+  const txt = c.status === 'logged' || c.status === 'short' || (c.hours > 0 && c.status !== 'leave') ? fmtH(c.hours) : SHORT[c.status];
+  return '<span class="mc s-' + c.status + (c.online ? ' on-line' : '') + '" title="' + esc(cellTip(c, day)) + '">' + txt + (c.leave && c.leave.half ? '½' : '') + '</span>';
 }
 function cellHtml(c, d){
   let sub = '';
@@ -205,18 +216,18 @@ function render(d){
     + '<div class="kpi"><div class="l">Tổng giờ log</div><div class="v">' + fmtH(s.hours) + 'h</div><div class="d">' + s.workDays + ' ngày T2–T6 trong tháng ' + mLabel(d.month.key) + '</div></div>';
   $('tblTitle').textContent = 'Chi tiết theo ngày — tháng ' + mLabel(d.month.key) + ' (' + s.workDays + ' ngày Thứ 2 → Thứ 6)';
   const wk = x => x.label === 'T2' ? ' wk' : '';
-  $('tbl').innerHTML = '<table class="grid"><thead><tr><th class="sticky">Thành viên</th>' + d.days.map(x => '<th class="d' + wk(x) + '">' + x.label + '<small>' + x.key.slice(8, 10) + '</small></th>').join('') + '<th class="c">Đã log</th><th class="c">Nghỉ phép</th><th class="c">Thiếu</th><th class="c">Tổng giờ</th><th>Kết quả</th></tr></thead><tbody>'
-    + d.rows.map(r => '<tr class="' + (r.state === 'missing' ? 'miss' : r.state === 'today' ? 'tdy' : 'ok') + '"><td class="sticky"><div class="nm">' + esc(r.name) + '</div><div class="em">' + esc(r.email) + (r.employee ? ' · ' + esc(r.employee) : '') + '</div></td>'
+  $('tbl').innerHTML = '<table class="grid"><colgroup><col class="nm">' + d.days.map(() => '<col>').join('') + '<col class="sm"><col class="sm"><col class="sm"><col class="sm"><col class="rs"></colgroup><thead><tr><th style="padding-left:8px">Thành viên</th>' + d.days.map(x => '<th class="d' + wk(x) + '">' + x.label + '<small>' + x.key.slice(8, 10) + '</small></th>').join('') + '<th class="c">Ngày đủ</th><th class="c">Nghỉ phép</th><th class="c">Thiếu</th><th class="c">Tổng giờ</th><th class="c">Kết quả</th></tr></thead><tbody>'
+    + d.rows.map(r => '<tr class="' + (r.state === 'missing' ? 'miss' : r.state === 'today' ? 'tdy' : 'ok') + '"><td class="nmc" title="' + esc(r.name + ' · ' + r.email + (r.employee ? ' · ' + r.employee : '')) + '"><div class="nm">' + esc(r.name) + '</div><div class="em">' + esc(r.email.split('@')[0]) + '</div></td>'
       + d.days.map(x => '<td class="d' + wk(x) + '">' + miniCell(r.days[x.key], x) + '</td>').join('')
-      + '<td class="c">' + r.logged + '</td><td class="c">' + r.leave + '</td><td class="c">' + (r.missing ? '<b style="color:var(--danger)">' + r.missing + '</b>' : '0') + '</td><td class="c"><b>' + fmtH(r.totalHours) + 'h</b></td><td>' + tagOf(r) + '</td></tr>').join('') + '</tbody></table>';
+      + '<td class="c">' + r.logged + '</td><td class="c">' + r.leave + '</td><td class="c">' + (r.missing ? '<b style="color:var(--danger)">' + r.missing + '</b>' : '0') + '</td><td class="c"><b>' + fmtH(r.totalHours) + '</b></td><td class="c">' + tagOf(r) + '</td></tr>').join('') + '</tbody></table>';
   const miss = d.rows.filter(r => r.state === 'missing'); const ok = d.rows.filter(r => r.state !== 'missing');
   $('missList').innerHTML = miss.length ? '<ul class="lst">' + miss.map(r => '<li><b>' + esc(r.name) + '</b> — thiếu ' + r.missing + ' ngày: ' + r.missingDays.join(', ') + '</li>').join('') + '</ul>' : '<div class="empty">Không có ai thiếu timesheet 🎉</div>';
   $('okList').innerHTML = ok.length ? '<ul class="lst">' + ok.map(r => '<li><b>' + esc(r.name) + '</b> — ' + fmtH(r.totalHours) + 'h' + (r.leave ? ' · nghỉ phép ' + r.leave + ' ngày' : '') + (r.state === 'today' ? ' · <span class="tag tdy">hôm nay chưa log</span>' : '') + '</li>').join('') + '</ul>' : '<div class="empty">Chưa có ai log đủ.</div>';
   $('xlsxBtn').disabled = false; $('copyBtn').disabled = false;
 }
 function tagOf(r){
-  if (r.state === 'missing') return '<span class="tag miss">Thiếu ' + r.missing + ' ngày</span>';
-  if (r.state === 'today') return '<span class="tag tdy">Hôm nay chưa log</span>';
+  if (r.state === 'missing') return '<span class="tag miss">Thiếu ' + r.missing + '</span>';
+  if (r.state === 'today') return '<span class="tag tdy">Hôm nay</span>';
   return '<span class="tag ok">Đủ</span>';
 }
 
@@ -232,7 +243,7 @@ $('copyBtn').onclick = async () => {
 $('xlsxBtn').onclick = () => {
   if (!data) return;
   const head = ['Thành viên', 'Email', 'Mã NV'].concat(data.days.map(x => x.label + ' ' + x.dm), ['Ngày đã log', 'Ngày nghỉ phép', 'Ngày thiếu', 'Tổng giờ', 'Kết quả']);
-  const rows = data.rows.map(r => [r.name, r.email, r.employee].concat(data.days.map(x => { const c = r.days[x.key]; return c.status === 'logged' ? c.hours : STATUS_TXT[c.status] + (c.leave && c.leave.half ? ' (½ phép)' : ''); }),
+  const rows = data.rows.map(r => [r.name, r.email, r.employee].concat(data.days.map(x => { const c = r.days[x.key]; return (c.status === 'logged' || c.status === 'short') ? (c.status === 'short' ? c.hours + 'h (thiếu, cần ' + c.need + 'h)' : c.hours) : STATUS_TXT[c.status] + (c.leave && c.leave.half ? ' (½ phép)' : ''); }),
     [r.logged, r.leave, r.missing, r.totalHours, r.state === 'missing' ? 'Thiếu ' + r.missing + ' ngày (' + r.missingDays.join(', ') + ')' : r.state === 'today' ? 'Hôm nay chưa log' : 'Đủ']));
   const ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
   ws['!cols'] = [{ wch: 26 }, { wch: 30 }, { wch: 12 }].concat(data.days.map(() => ({ wch: 10 })), [{ wch: 11 }, { wch: 13 }, { wch: 10 }, { wch: 10 }, { wch: 40 }]);
