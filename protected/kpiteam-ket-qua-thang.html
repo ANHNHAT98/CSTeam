@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<script src="/beer-loader.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KPI tháng — Setup &amp; Chốt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{--ink:#12233D;--blueprint:#1F4E79;--paper:#EEF2F6;--panel:#FFFFFF;--grid-line:rgba(31,78,121,.14);--grid-line-strong:rgba(31,78,121,.28);--success:#3F7D58;--danger:#B23A48;--muted:#5B7089;--radius:10px;}
+  *{box-sizing:border-box;} html,body{margin:0;padding:0;}
+  body{background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;
+    background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:32px 32px;}
+  .ops-topbar{background:#12233D;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;}
+  .ops-topbar a{color:#fff;text-decoration:none;font-size:13px;font-weight:700;opacity:.9;} .ops-topbar a:hover{opacity:1;text-decoration:underline;}
+  .ops-topbar .crumb{font-size:12px;color:#B9C6D6;font-family:monospace;}
+  .wrap{max-width:none;margin:0 auto;padding:24px 20px 90px;}
+  h1{font-family:'Space Grotesk',sans-serif;font-size:24px;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px;line-height:1.6;}
+  .panel{background:var(--panel);border:1px solid var(--grid-line-strong);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;}
+  .panel h2{font-family:'Space Grotesk',sans-serif;font-size:15.5px;margin:0 0 10px;}
+  .bar{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:flex-end;}
+  .field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600;}
+  .field input,.field select{font:inherit;font-size:13.5px;font-weight:500;color:var(--ink);padding:8px 12px;border-radius:8px;border:1px solid var(--grid-line-strong);background:#fff;min-width:160px;}
+  button{font:inherit;font-size:13.5px;padding:8px 14px;border-radius:8px;border:1px solid var(--blueprint);background:#fff;color:var(--blueprint);cursor:pointer;font-weight:600;}
+  button.primary{background:var(--blueprint);color:#fff;} button.export{border-color:var(--success);color:var(--success);}
+  button:disabled{opacity:.5;cursor:default;}
+  .status{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5;} .status.err{color:var(--danger);font-weight:600;} .status.ok{color:var(--success);font-weight:600;}
+  .meta{font-size:12.5px;color:var(--muted);margin-bottom:10px;}
+  .badge{font-size:11.5px;font-weight:700;border-radius:12px;padding:2px 10px;display:inline-block;}
+  .badge.cron{background:#EAF1F8;color:var(--blueprint);} .badge.manual{background:#FFF3DC;color:#8A5A0B;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{background:var(--blueprint);color:#fff;font-weight:600;padding:8px 8px;text-align:center;font-size:12px;line-height:1.25;}
+  th.l,td.l{text-align:left;} td{padding:7px 8px;border-bottom:1px solid #E3E9F0;text-align:center;vertical-align:middle;}
+  th small{display:block;font-weight:500;opacity:.85;font-size:10.5px;}
+  .nm{font-weight:600;} .em{font-size:11.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+  .pt{font-weight:700;font-size:13.5px;} .sm{display:block;font-size:10.5px;color:var(--muted);}
+  .na{color:#A7B5C6;font-size:12px;} .er{color:var(--danger);font-size:11px;font-weight:600;} .nd{color:#8A5A0B;font-size:11px;}
+  td.tot{background:#F4F7FB;} .tot .v{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;}
+  .g-good{color:var(--success);} .g-mid{color:#8A5A0B;} .g-bad{color:var(--danger);}
+  .cfg td{padding:6px 8px;} .cfg select{font:inherit;font-size:13px;padding:5px 8px;border-radius:6px;border:1px solid var(--grid-line-strong);}
+  .pj{display:flex;flex-wrap:wrap;gap:4px 6px;} .pj label{font-size:12px;display:flex;align-items:center;gap:3px;background:#F4F7FB;border-radius:6px;padding:2px 6px;cursor:pointer;}
+  .how{font-size:13px;line-height:1.7;} .how code{background:#F1F4F8;border-radius:5px;padding:1px 6px;font-size:12.5px;}
+  details summary{cursor:pointer;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;}
+  body.embed{background:#EEF2F6;background-image:none;} body.embed .ops-topbar,body.embed .wrap>h1{display:none;} body.embed .wrap{padding:14px 16px 30px;}
+  .mode-setup .only-result,.mode-result .only-setup{display:none;}
+  .banner{border-radius:8px;padding:9px 12px;font-size:13px;margin:10px 0 0;line-height:1.5;}
+  .banner.saved{background:#E8F3EC;color:#245C3A;} .banner.inherited{background:#FFF3DC;color:#7A4F08;} .banner.default{background:#FBEAEC;color:#8C2633;}
+  .kc{display:flex;flex-wrap:wrap;gap:3px 4px;} .kc label{font-size:11.5px;display:flex;align-items:center;gap:2px;background:#EAF1F8;border-radius:6px;padding:2px 5px;cursor:pointer;font-family:'IBM Plex Mono',monospace;}
+  .kc label.na{background:#F1F3F6;color:#A7B5C6;cursor:default;text-decoration:line-through;} .kc label.offk{background:#F4F7FB;color:var(--muted);}
+  .wsum{font-weight:700;} .wsum.bad{color:var(--danger);}
+  .empty{color:var(--muted);font-size:13.5px;padding:10px 0;}
+</style>
+</head>
+<body>
+<div class="ops-topbar"><a href="/cai-dat">← Cài đặt</a><span class="crumb">Cài đặt / KPI tháng</span></div>
+<div class="wrap">
+  <h1>KPI tháng</h1>
+
+  <!-- ===== SETUP ===== -->
+  <div class="only-setup">
+    <p class="sub"><b>Đầu tháng</b> setup cho từng thành viên: <b>Role (level)</b> — quyết định ngưỡng + trọng số theo Master KPI, <b>KPI áp dụng</b> trong tháng, dự án phụ trách. Ngày <b>5 tháng sau</b> hệ thống chốt KPI tháng đó <b>theo đúng setup này</b>. Tháng chưa lưu setup sẽ dùng lại setup của tháng gần nhất trước đó.</p>
+    <div class="panel">
+      <div class="bar">
+        <div class="field"><label for="sMonth">Setup cho tháng</label><input type="month" id="sMonth"></div>
+        <button type="button" class="primary" id="saveSetup">💾 Lưu setup tháng này</button>
+        <span class="status" id="sStatus" style="margin:0"></span>
+      </div>
+      <div id="sBanner"></div>
+    </div>
+    <div class="panel">
+      <div style="overflow-x:auto" id="setupTbl"></div>
+      <p class="meta" style="margin:10px 0 0">KPI gạch ngang = không áp dụng cho level đó (Master KPI). Bỏ tick 1 KPI = không tính KPI đó trong tháng (tổng trọng số giảm tương ứng). Dự án dùng cho CS01/CS02/CS03/CS05/CS07 — để trống thì mỗi KPI dùng dự án mặc định của trang đó.</p>
+    </div>
+  </div>
+
+  <!-- ===== CHỐT ===== -->
+  <div class="only-result">
+    <p class="sub">Tự động chốt lúc <b>12:00 ngày 5 hằng tháng</b> cho <b>tháng trước</b>, theo setup của tháng đó: mỗi thành viên được tính điểm từng KPI (CS01, CS02, CS03, CS05, CS07, CS21, CS23, CS25) bằng đúng cách tính của trang KPI tương ứng. Điểm KPI = Progress × trọng số; <b>Tổng KPI</b> = tổng điểm các KPI áp dụng. KPI chưa có dữ liệu tính 0 điểm và được đánh dấu.</p>
+    <div class="panel">
+      <div class="bar">
+        <div class="field"><label for="month">Tháng</label><input type="month" id="month"></div>
+        <div class="field"><label for="saved">Tháng đã chốt</label><select id="saved"><option value="">—</option></select></div>
+        <button type="button" class="primary" id="runBtn">⟳ Chốt / chốt lại tháng này</button>
+        <button type="button" class="export" id="xlsxBtn" disabled>⬇ Excel</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+    <div class="panel">
+      <h2 id="resTitle">Kết quả</h2>
+      <div class="meta" id="meta"></div>
+      <div style="overflow-x:auto" id="resTbl"></div>
+    </div>
+    <div class="panel how">
+      <details>
+        <summary>⏰ Cài lịch tự chạy (cron-job.org)</summary>
+        <p>Tạo 2 job trên cron-job.org (giờ đặt theo <b>Asia/Ho_Chi_Minh</b>):</p>
+        <ol>
+          <li><b>Đánh thức Render</b>: <code>GET https://csteam.onrender.com/</code> — ngày <b>5</b> hằng tháng lúc <b>11:55</b>.</li>
+          <li><b>Chốt KPI tháng</b>: <code>POST https://csteam.onrender.com/api/cron/kpi-monthly?async=1</code> — ngày <b>5</b> hằng tháng lúc <b>12:00</b>, thêm header <code>X-Cron-Key</code> = giá trị CRON_SECRET trên Render (giống job "Báo cáo tuần ERP").</li>
+        </ol>
+        <p>Mặc định chốt <b>tháng trước</b> so với ngày chạy. Kết quả có nhãn <span class="badge cron">Tự động</span>; bấm chốt lại thủ công sẽ ghi đè và có nhãn <span class="badge manual">Thủ công</span>.</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (x, d = 2) => x == null ? '—' : (Math.round(x * 10 ** d) / 10 ** d).toString().replace('.', ',');
+const mLabel = ym => ym ? ym.slice(5, 7) + '/' + ym.slice(0, 4) : '';
+const dtVN = s => { try { return new Date(s).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }); } catch (e) { return s; } };
+const shortName = m => m.name || m.email.split('@')[0];
+const QS = new URLSearchParams(location.search);
+const MODE = QS.get('cfg') === 'setup' ? 'setup' : 'result';
+document.body.classList.add('mode-' + MODE);
+if (window !== window.top || QS.get('cfg')) document.body.classList.add('embed');
+
+async function api(url, opts){
+  const r = await fetch(url, Object.assign({ credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } }, opts));
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { (window.top || window).location.href = '/?next=' + encodeURIComponent('/cai-dat#kpi-' + (MODE === 'setup' ? 'setup' : 'chot')); throw new Error('Hết phiên đăng nhập'); }
+  if (!r.ok) throw new Error(d.error || ('Lỗi HTTP ' + r.status));
+  return d;
+}
+
+/* ===================== SETUP ===================== */
+let S = null;
+async function loadSetup(month){
+  $('sStatus').textContent = 'Đang tải…'; $('sStatus').className = 'status';
+  try {
+    S = await api('/api/kpi/monthly/setup' + (month ? '?month=' + month : ''));
+    $('sMonth').value = S.month;
+    const b = S.source === 'saved' ? ['saved', '✔ Đã lưu setup tháng ' + mLabel(S.month) + ' lúc ' + esc(dtVN(S.savedAt)) + (S.savedBy ? ' bởi <b>' + esc(S.savedBy) + '</b>' : '') + '.']
+      : S.source === 'inherited' ? ['inherited', '⚠ Tháng ' + mLabel(S.month) + ' <b>chưa lưu setup</b> — đang hiện setup của tháng <b>' + mLabel(S.fromMonth) + '</b>. Kiểm tra rồi bấm <b>Lưu setup tháng này</b> (nếu không lưu, ngày chốt vẫn dùng setup tháng ' + mLabel(S.fromMonth) + ').']
+      : ['default', '⚠ Chưa có setup nào — đang hiện role mặc định. Chọn role cho các thành viên còn trống rồi bấm <b>Lưu setup tháng này</b>.'];
+    $('sBanner').innerHTML = '<div class="banner ' + b[0] + '">' + b[1] + '</div>';
+    renderSetup();
+    $('sStatus').textContent = '';
+  } catch (e) { $('sStatus').textContent = 'Lỗi: ' + e.message; $('sStatus').className = 'status err'; }
+}
+function rowWeight(tr){
+  const lv = tr.querySelector('.lv').value; const w = (S.weights[lv] || {});
+  let sum = 0; tr.querySelectorAll('.k').forEach(cb => { const ok = w[cb.value] != null; cb.disabled = !ok; cb.parentElement.classList.toggle('na', !ok); cb.parentElement.classList.toggle('offk', ok && !cb.checked); cb.parentElement.title = ok ? 'Trọng số ' + w[cb.value] + '% (level ' + lv + ')' : (lv ? 'Không áp dụng cho ' + lv : 'Chọn role trước'); if (ok && cb.checked) sum += w[cb.value]; });
+  const el = tr.querySelector('.wsum'); el.textContent = lv ? sum + '%' : '—'; el.classList.toggle('bad', Boolean(lv) && sum !== 100);
+}
+function renderSetup(){
+  $('setupTbl').innerHTML = '<table class="cfg"><thead><tr><th class="l">Thành viên</th><th>Tính KPI</th><th>Role (level)</th><th class="l">KPI áp dụng trong tháng</th><th>Tổng trọng số</th><th>Ticket CS01/CS02 theo</th><th class="l">Dự án phụ trách</th></tr></thead><tbody>'
+    + S.members.map((m, i) => '<tr data-i="' + i + '"><td class="l"><div class="nm">' + esc(shortName(m)) + '</div><div class="em">' + esc(m.email) + '</div></td>'
+      + '<td><input type="checkbox" class="act"' + (m.active ? ' checked' : '') + '></td>'
+      + '<td><select class="lv"><option value="">— chọn —</option>' + S.levels.map(l => '<option' + (l === m.level ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td>'
+      + '<td class="l"><div class="kc">' + S.kpiList.map(k => '<label><input type="checkbox" class="k" value="' + k.key + '"' + (m.off.includes(k.key) ? '' : ' checked') + '>' + k.code + '</label>').join('') + '</div></td>'
+      + '<td><span class="wsum"></span></td>'
+      + '<td><select class="by">' + [['assign', 'Được giao'], ['owner', 'Người tạo'], ['projectOwner', 'Owner dự án']].map(([v, t]) => '<option value="' + v + '"' + (v === m.by ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td>'
+      + '<td class="l"><div class="pj">' + S.projects.map(p => '<label><input type="checkbox" class="p" value="' + esc(p.code) + '"' + (m.projects.includes(p.code) ? ' checked' : '') + '>' + esc(p.name) + '</label>').join('') + '</div></td></tr>').join('') + '</tbody></table>';
+  $('setupTbl').querySelectorAll('tbody tr').forEach(tr => { rowWeight(tr); tr.addEventListener('change', () => rowWeight(tr)); });
+}
+function collectSetup(){
+  return [...$('setupTbl').querySelectorAll('tbody tr')].map(tr => {
+    const m = S.members[Number(tr.dataset.i)];
+    return { email: m.email, active: tr.querySelector('.act').checked, level: tr.querySelector('.lv').value, by: tr.querySelector('.by').value,
+      off: [...tr.querySelectorAll('.k')].filter(x => !x.checked).map(x => x.value), projects: [...tr.querySelectorAll('.p:checked')].map(x => x.value) };
+  });
+}
+if (MODE === 'setup') {
+  $('saveSetup').onclick = async () => {
+    const members = collectSetup(); const month = $('sMonth').value;
+    const miss = members.filter(m => m.active && !m.level).map(m => m.email.split('@')[0]);
+    if (miss.length && !confirm('Chưa chọn role cho: ' + miss.join(', ') + ' — những người này sẽ không được tính KPI. Vẫn lưu?')) return;
+    $('saveSetup').disabled = true; $('sStatus').textContent = 'Đang lưu…'; $('sStatus').className = 'status';
+    try { await api('/api/kpi/monthly/setup', { method: 'PUT', body: JSON.stringify({ month, members }) }); await loadSetup(month); $('sStatus').textContent = 'Đã lưu setup tháng ' + mLabel(month) + '.'; $('sStatus').className = 'status ok'; }
+    catch (e) { $('sStatus').textContent = 'Lỗi: ' + e.message; $('sStatus').className = 'status err'; }
+    finally { $('saveSetup').disabled = false; }
+  };
+  $('sMonth').addEventListener('change', () => { if ($('sMonth').value) loadSetup($('sMonth').value); });
+  const qm = QS.get('month'); loadSetup(/^\d{4}-\d{2}$/.test(qm || '') ? qm : '');
+}
+
+/* ===================== CHỐT ===================== */
+let D = null;
+function setStatus(msg, cls){ $('status').textContent = msg; $('status').className = 'status' + (cls ? ' ' + cls : ''); }
+async function load(month){
+  setStatus('Đang tải…');
+  try {
+    D = await api('/api/kpi/monthly' + (month ? '?month=' + month : ''));
+    $('month').value = D.month;
+    $('saved').innerHTML = '<option value="">— chọn —</option>' + D.snapshots.map(s => '<option value="' + s.month + '"' + (s.month === D.month ? ' selected' : '') + '>' + mLabel(s.month) + ' · ' + (s.trigger === 'cron' ? 'tự động' : 'thủ công') + '</option>').join('');
+    renderResult();
+    setStatus(D.running ? 'Đang chốt KPI tháng ' + mLabel(D.running) + '…' : '');
+  } catch (e) { setStatus('Lỗi: ' + e.message, 'err'); }
+}
+function cellKpi(k){
+  if (!k) return '<span class="na">—</span>';
+  if (k.off) return '<span class="na" title="Tắt trong setup tháng">Tắt</span>';
+  if (!k.applicable) return '<span class="na" title="Không áp dụng cho level này">N/A</span>';
+  if (k.error) return '<span class="pt">0</span><span class="er" title="' + esc(k.error) + '">lỗi</span>';
+  const tip = 'Actual ' + fmt(k.actual) + ' · Progress ' + fmt(k.progress) + '% · trọng số ' + fmt(k.weight, 0) + '%' + (k.band ? ' · ' + k.band : '');
+  return '<span class="pt" title="' + esc(tip) + '">' + fmt(k.points) + '</span>' + (k.noData ? '<span class="nd">chưa có dữ liệu</span>' : '<span class="sm">' + fmt(k.progress, 0) + '% × ' + fmt(k.weight, 0) + '</span>');
+}
+function gradeCls(pct){ return pct == null ? '' : pct >= 100 ? 'g-good' : pct >= 80 ? 'g-mid' : 'g-bad'; }
+function setupNote(su){
+  if (!su) return '';
+  return su.source === 'saved' ? ' · theo setup tháng ' + mLabel(su.fromMonth) : su.source === 'inherited' ? ' · <b style="color:#8A5A0B">tháng này chưa setup, dùng setup tháng ' + mLabel(su.fromMonth) + '</b>' : ' · <b style="color:#B23A48">chưa có setup, dùng role mặc định</b>';
+}
+function renderResult(){
+  const s = D.snapshot;
+  $('resTitle').textContent = 'Kết quả KPI tháng ' + mLabel(D.month);
+  if (!s) {
+    $('meta').innerHTML = '';
+    $('resTbl').innerHTML = '<div class="empty">Tháng ' + mLabel(D.month) + ' chưa được chốt. ' + (D.month === D.previousMonth ? 'Lịch tự động sẽ chốt lúc 12:00 ngày 5; ' : '') + 'bấm <b>⟳ Chốt / chốt lại tháng này</b> để tính ngay.</div>';
+    $('xlsxBtn').disabled = true; return;
+  }
+  const kl = s.kpiList || D.kpiList;
+  $('meta').innerHTML = 'Chốt lúc <b>' + esc(dtVN(s.computedAt)) + '</b> · <span class="badge ' + (s.trigger === 'cron' ? 'cron">Tự động' : 'manual">Thủ công') + '</span> · ' + s.members.length + ' thành viên' + setupNote(s.setup) + '. Rê chuột vào điểm để xem Actual / Progress.';
+  $('resTbl').innerHTML = '<table><thead><tr><th class="l">Thành viên</th><th>Role</th>' + kl.map(k => '<th>' + k.code + '<small>' + esc(k.name) + '</small></th>').join('') + '<th>Tổng KPI<small>điểm / trọng số</small></th></tr></thead><tbody>'
+    + s.members.map(m => {
+      if (m.skipped) return '<tr><td class="l"><div class="nm">' + esc(shortName(m)) + '</div><div class="em">' + esc(m.email) + '</div></td><td colspan="' + (kl.length + 2) + '" class="na">Không tính — ' + esc(m.skipped) + ' (vào Setup role &amp; KPI tháng)</td></tr>';
+      const t = m.total || {};
+      return '<tr><td class="l"><div class="nm">' + esc(shortName(m)) + '</div><div class="em">' + esc(m.email) + '</div></td><td>' + esc(m.level) + '</td>'
+        + kl.map(k => '<td>' + cellKpi(m.kpis[k.key]) + '</td>').join('')
+        + '<td class="tot"><div class="v ' + gradeCls(t.pct) + '">' + fmt(t.points) + '%</div><span class="sm">trên ' + fmt(t.weight, 0) + '%' + (t.missing && t.missing.length ? ' · thiếu dữ liệu: ' + esc(t.missing.join(', ')) : '') + '</span></td></tr>';
+    }).join('') + '</tbody></table>';
+  $('xlsxBtn').disabled = false;
+}
+if (MODE === 'result') {
+  $('runBtn').onclick = async () => {
+    const month = $('month').value; if (!month) return;
+    if (D.snapshot && D.snapshot.month === month && !confirm('Tháng ' + mLabel(month) + ' đã chốt lúc ' + dtVN(D.snapshot.computedAt) + '. Chốt lại sẽ ghi đè kết quả cũ. Tiếp tục?')) return;
+    $('runBtn').disabled = true; setStatus('Đang tính KPI tháng ' + mLabel(month) + ' cho từng thành viên (lấy ticket ERP, có thể mất 1–2 phút)…');
+    try { await api('/api/kpi/monthly/run', { method: 'POST', body: JSON.stringify({ month }) }); await load(month); setStatus('Đã chốt KPI tháng ' + mLabel(month) + '.', 'ok'); }
+    catch (e) { setStatus('Lỗi: ' + e.message, 'err'); }
+    finally { $('runBtn').disabled = false; }
+  };
+  $('month').addEventListener('change', () => { if ($('month').value) load($('month').value); });
+  $('saved').addEventListener('change', () => { if ($('saved').value) load($('saved').value); });
+  $('xlsxBtn').onclick = () => {
+    const s = D.snapshot; if (!s) return; const kl = s.kpiList || D.kpiList;
+    const head = ['Thành viên', 'Email', 'Role'].concat(kl.map(k => k.code + ' ' + k.name), ['Tổng KPI (%)', 'Tổng trọng số (%)', 'Thiếu dữ liệu', 'Ghi chú']);
+    const rows = s.members.map(m => {
+      if (m.skipped) return [shortName(m), m.email, m.level || ''].concat(kl.map(() => ''), ['', '', '', m.skipped]);
+      const t = m.total || {};
+      return [shortName(m), m.email, m.level].concat(kl.map(k => { const x = m.kpis[k.key]; return !x ? '' : x.off ? 'Tắt' : !x.applicable ? 'N/A' : x.error ? 'lỗi' : x.points; }), [t.points, t.weight, (t.missing || []).join(', '), '']);
+    });
+    const ws = XLSX.utils.aoa_to_sheet([['Kết quả KPI tháng ' + mLabel(s.month) + ' — chốt lúc ' + dtVN(s.computedAt)], head].concat(rows));
+    ws['!cols'] = [{ wch: 24 }, { wch: 28 }, { wch: 9 }].concat(kl.map(() => ({ wch: 14 })), [{ wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 22 }]);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'KPI ' + s.month);
+    XLSX.writeFile(wb, 'KPI_thang_' + s.month + '.xlsx');
+  };
+  const qm = QS.get('month'); load(/^\d{4}-\d{2}$/.test(qm || '') ? qm : '');
+}
+</script>
+</body>
+</html>
