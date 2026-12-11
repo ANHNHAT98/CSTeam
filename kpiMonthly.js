@@ -31,6 +31,9 @@ function previousMonth(now = vnNow()) { const d = new Date(Date.UTC(now.getUTCFu
 /** Role (level) mặc định khi chưa có setup tháng nào — theo chỉ định của trưởng nhóm (2026-12). */
 const DEFAULT_LEVELS = { viltt: 'Fresher', kietlt: 'Fresher', nhuttm: 'Fresher', thaontt: 'Junior' };
 const KPI_KEYS = KPI_LIST.map((k) => k.key);
+/** Không xét KPI (leader…): env KPI_EXCLUDE = danh sách email cách nhau dấu phẩy. */
+const EXCLUDE = new Set(String(process.env.KPI_EXCLUDE || 'nhatha@hqsoft.com.vn').split(',').map(lc).filter(Boolean));
+const kpiMembersOf = (creatorsCfg) => creatorsCfg.creators.map(lc).filter((e) => !EXCLUDE.has(e));
 const BY_MODES = ['assign', 'owner', 'projectOwner'];
 const currentMonth = (now = vnNow()) => now.toISOString().slice(0, 7);
 
@@ -43,7 +46,7 @@ async function setupFor(month, creatorsCfg) {
   const src = exact || prev;
   const by = new Map((src ? src.members : []).map((m) => [lc(m.email), m]));
   const defaultsOf = (email) => Object.entries(creatorsCfg.defaults || {}).filter(([, v]) => (Array.isArray(v) ? v : [v]).map(lc).includes(email)).map(([p]) => p);
-  const members = creatorsCfg.creators.map((email) => {
+  const members = kpiMembersOf(creatorsCfg).map((email) => {
     const s = by.get(email);
     return {
       email,
@@ -64,7 +67,7 @@ async function setupFor(month, creatorsCfg) {
 
 async function saveSetup(month, list, levels, user) {
   if (!isMonth(month)) throw new Error('Tháng setup không hợp lệ (YYYY-MM).');
-  const members = (Array.isArray(list) ? list : []).filter((m) => m && m.email).map((m) => ({
+  const members = (Array.isArray(list) ? list : []).filter((m) => m && m.email && !EXCLUDE.has(lc(m.email))).map((m) => ({
     email: lc(m.email),
     level: levels.includes(m.level) ? m.level : '',
     projects: Array.isArray(m.projects) ? [...new Set(m.projects.map(String))] : [],
@@ -78,6 +81,20 @@ async function saveSetup(month, list, levels, user) {
     return { list: [...rest, rec].sort((a, b) => a.month.localeCompare(b.month)), result: { month } };
   }, `Setup KPI tháng ${month}`);
   return rec;
+}
+
+/** Tháng nào bật bao nhiêu KPI thì trọng số các KPI đang áp dụng được chia lại theo tỉ lệ cho đủ 100%
+    (vd Junior tắt CS07 15% → còn 85% → CS01 20% thành 23,53%…). Giữ trọng số gốc ở baseWeight. */
+function normalizeWeights(kpis) {
+  const used = Object.values(kpis).filter((k) => k.applicable && Number(k.weight) > 0);
+  const sum = used.reduce((s, k) => s + Number(k.weight), 0);
+  if (!sum) return kpis;
+  used.forEach((k) => {
+    k.baseWeight = Number(k.weight);
+    k.weight = round((k.baseWeight * 100) / sum, 4);
+    k.points = k.progress == null ? 0 : round((k.progress * k.weight) / 100);
+  });
+  return kpis;
 }
 
 /** Gộp kết quả 1 thành viên: kpis = { cs01: { code, applicable, weight, actual, progress, points, band, error, noData } } */
@@ -104,4 +121,4 @@ async function saveSnapshot(snap) {
   return snap;
 }
 
-module.exports = { KPI_LIST, DEFAULT_LEVELS, previousMonth, currentMonth, isMonth, setupFor, saveSetup, totalOf, listSnapshots, getSnapshot, saveSnapshot, round };
+module.exports = { KPI_LIST, DEFAULT_LEVELS, EXCLUDE, normalizeWeights, previousMonth, currentMonth, isMonth, setupFor, saveSetup, totalOf, listSnapshots, getSnapshot, saveSnapshot, round };
