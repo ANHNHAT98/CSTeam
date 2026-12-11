@@ -382,7 +382,20 @@ if (MODE === 'result') {
     const month = $('month').value; if (!month) return;
     if (D.snapshot && D.snapshot.month === month && !confirm('Tháng ' + mLabel(month) + ' đã chốt lúc ' + dtVN(D.snapshot.computedAt) + '. Chốt lại sẽ ghi đè kết quả cũ. Tiếp tục?')) return;
     $('runBtn').disabled = true; setStatus('Đang tính KPI tháng ' + mLabel(month) + ' cho từng thành viên (lấy ticket ERP, có thể mất 1–2 phút)…');
-    try { await api('/api/kpi/monthly/run', { method: 'POST', body: JSON.stringify({ month }) }); await load(month); setStatus('Đã chốt KPI tháng ' + mLabel(month) + '.', 'ok'); }
+    try {
+      const t0 = Date.now();
+      await api('/api/kpi/monthly/run', { method: 'POST', body: JSON.stringify({ month, async: true }) });
+      let r = null;
+      for (;;) { // server chạy nền → hỏi lại mỗi 4 giây
+        await new Promise(ok => setTimeout(ok, 4000));
+        setStatus('Đang tính KPI tháng ' + mLabel(month) + '… ' + Math.round((Date.now() - t0) / 1000) + 's');
+        r = await api('/api/kpi/monthly?month=' + encodeURIComponent(month));
+        if (!r.running && r.last && r.last.month === month && r.last.finishedAt) break;
+        if (Date.now() - t0 > 15 * 60 * 1000) throw new Error('Quá 15 phút chưa xong — tải lại trang sau ít phút.');
+      }
+      if (r.last.error) throw new Error(r.last.error);
+      await load(month); setStatus('Đã chốt KPI tháng ' + mLabel(month) + ' (' + Math.round((Date.now() - t0) / 1000) + 's).', 'ok');
+    }
     catch (e) { setStatus('Lỗi: ' + e.message, 'err'); }
     finally { $('runBtn').disabled = false; }
   };

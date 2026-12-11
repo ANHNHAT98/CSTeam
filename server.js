@@ -1245,10 +1245,18 @@ app.delete('/api/kpi/complaints/:id', requireAuth, async (req, res) => {
    GET  /api/kpi/defect-escape?member=<email>&level=&month=<YYYY-MM>&projects=[...]   → ứng viên lỗi lọt của thành viên + Actual/Progress/KPI Completion (kpiDefect.js)
    POST /api/kpi/defect-decision {id, decision: include|exclude|clear, note}           → QA xác nhận tính / không tính 1 ứng viên (lưu qua listStore) */
 const defectCache = new Map();
+const defectInflight = new Map(); // key → Promise: nhiều thành viên cùng bộ dự án chỉ gọi ERP 1 lần
 async function loadDefectData(projects, month, config, refresh) {
   const key = `${[...projects].sort().join(',')}|${month}`;
   const hit = defectCache.get(key);
   if (hit && !refresh && Date.now() - hit.at < 3 * 60 * 1000) return hit.data;
+  if (defectInflight.has(key)) return defectInflight.get(key);
+  const p = loadDefectDataRaw(projects, month, config);
+  defectInflight.set(key, p);
+  try { return await p; } finally { defectInflight.delete(key); }
+}
+async function loadDefectDataRaw(projects, month, config) {
+  const key = `${[...projects].sort().join(',')}|${month}`;
   const dc = config.defect;
   const from = monthStartOf(addMonths(month, -dc.lookbackMonths)); const to = monthEndOf(month);
   const limit = 5000;
@@ -1544,7 +1552,8 @@ async function autoAcceptComplaints(month) {
 }
 async function computeKpiMonth(month, trigger) {
   let cs03Auto = null;
-  try { cs03Auto = await autoAcceptComplaints(month); } catch (e) { cs03Auto = { accepted: 0, skipped: [], warnings: ['Lỗi tự tính gợi ý CS03: ' + e.message] }; }
+  // quét ERP + tự Tính gợi ý CS03 chạy song song với CS01/02/05…; riêng CS03 chờ bước này xong mới chấm
+  const cs03Ready = autoAcceptComplaints(month).then((r) => { cs03Auto = r; }, (e) => { cs03Auto = { accepted: 0, skipped: [], warnings: ['Lỗi tự tính gợi ý CS03: ' + e.message] }; });
   const config = kpiSla.loadConfig();
   const creatorsCfg = loadProjectCreators();
   const setup = await kpiMonthly.setupFor(month, creatorsCfg);
@@ -1561,12 +1570,15 @@ async function computeKpiMonth(month, trigger) {
     }));
     return ticketCache.get(key);
   };
-  const [complaints, crs, ais, certs, crplans, decisions] = await Promise.all([kpiComplaint.store.readAll(), kpiCr.store.readAll(), kpiAi.store.readAll(), kpiCert.store.readAll(), kpiCrPlan.store.readAll(), kpiDefect.store.readAll()]);
-  let cs03Pending = {}; try { cs03Pending = await require('./kpiComplaintAuto').pendingByMember(month); } catch (_) { /* bỏ qua */ }
+  const [crs, ais, certs, crplans, decisions] = await Promise.all([kpiCr.store.readAll(), kpiAi.store.readAll(), kpiCert.store.readAll(), kpiCrPlan.store.readAll(), kpiDefect.store.readAll()]);
+  const cs03Data = cs03Ready.then(async () => {
+    let pending = {}; try { pending = await require('./kpiComplaintAuto').pendingByMember(month); } catch (_) { /* bỏ qua */ }
+    return { complaints: await kpiComplaint.store.readAll(), pending };
+  });
   const members = [];
-  for (const m of profiles) {
+  await Promise.all(profiles.map(async (m) => {
     const row = { email: m.email, level: m.level, projects: m.projects, by: 'projectOwner', kpis: {} };
-    if (!config.levels.includes(m.level)) { row.skipped = 'Chưa chọn level'; members.push(row); continue; }
+    if (!config.levels.includes(m.level)) { row.skipped = 'Chưa chọn level'; members.push(row); return; }
     const level = m.level; const member = m.email;
     const run = async (key, code, fn) => {
       if (m.off.includes(key)) { row.kpis[key] = { code, applicable: false, off: true, weight: null, actual: null, progress: null, points: null, band: 'Tắt trong setup tháng' }; return; }
@@ -1576,36 +1588,46 @@ async function computeKpiMonth(month, trigger) {
     const slaProjects = (m.projects || []).filter((p) => allProjects.includes(p));
     // chưa tích dự án → không lấy ticket nào (tuyệt đối không gọi ERP không lọc dự án), ô hiện "chưa có dữ liệu" kèm lý do
     const sla = (key, code, kpiKey) => run(key, code, async () => kpiSla.evaluateMember(slaProjects.length ? await ticketsOf(slaProjects) : [], { month, projects: slaProjects, member, by: 'projectOwner', level, kpiKey, config }));
-    await sla('cs01', 'CS01', 'firstResponse');
-    await sla('cs02', 'CS02', 'resolution');
-    await run('cs03', 'CS03', async () => kpiComplaint.scoreMember(complaints, { month, member, level, projects: pick(m.projects, allProjects), config }));
+    let cs03Pending = {};
+    await Promise.all([
+      sla('cs01', 'CS01', 'firstResponse'),
+      sla('cs02', 'CS02', 'resolution'),
+      run('cs03', 'CS03', async () => { const d = await cs03Data; cs03Pending = d.pending; return kpiComplaint.scoreMember(d.complaints, { month, member, level, projects: pick(m.projects, allProjects), config }); }),
+      run('cs05', 'CS05', async () => { const built = await loadDefectData(pick(m.projects, allProjects), month, config, false); return kpiDefect.scoreMember(built.candidates, decisions, { member, level, config }); }),
+      run('cs07', 'CS07', async () => kpiCr.scoreMember(crs, { month, member, level, projects: pick(m.projects, config.cr.defaultProjects || allProjects), config })),
+      run('cs21', 'CS21', async () => kpiAi.scoreMember(ais, { month, member, level, config })),
+      run('cs23', 'CS23', async () => kpiCert.scoreMember(certs, { month, member, level, config })),
+      run('cs25', 'CS25', async () => kpiCrPlan.scoreMember(crplans, { month, member, level, config })),
+    ]);
     if (row.kpis.cs03 && cs03Pending[member]) row.kpis.cs03.pending = cs03Pending[member]; // gợi ý complaint chưa duyệt — chưa trừ điểm
-    await run('cs05', 'CS05', async () => { const built = await loadDefectData(pick(m.projects, allProjects), month, config, false); return kpiDefect.scoreMember(built.candidates, decisions, { member, level, config }); });
-    await run('cs07', 'CS07', async () => kpiCr.scoreMember(crs, { month, member, level, projects: pick(m.projects, config.cr.defaultProjects || allProjects), config }));
-    await run('cs21', 'CS21', async () => kpiAi.scoreMember(ais, { month, member, level, config }));
-    await run('cs23', 'CS23', async () => kpiCert.scoreMember(certs, { month, member, level, config }));
-    await run('cs25', 'CS25', async () => kpiCrPlan.scoreMember(crplans, { month, member, level, config }));
+    const ordered = {}; for (const k of kpiMonthly.KPI_LIST.map((x) => x.key)) if (row.kpis[k]) ordered[k] = row.kpis[k];
+    row.kpis = Object.assign(ordered, row.kpis);
     kpiMonthly.normalizeWeights(row.kpis, m.weights);
     row.total = kpiMonthly.totalOf(row.kpis);
     members.push(row);
-  }
+  }));
+  await cs03Ready;
   let names = {}; try { names = await erp.getUserNames(members.map((x) => x.email)); } catch (e) { /* không đọc được họ tên thì hiện email */ }
   members.forEach((x) => { x.name = names[x.email] || ''; });
   members.sort((a, b) => ((b.total && b.total.points) || -1) - ((a.total && a.total.points) || -1));
   return kpiMonthly.saveSnapshot({ month, computedAt: new Date().toISOString(), trigger, kpiList: kpiMonthly.KPI_LIST, setup: { source: setup.source, fromMonth: setup.fromMonth, savedAt: setup.savedAt, savedBy: setup.savedBy }, cs03Auto, members });
 }
 let kpiMonthlyRunning = null;
+let kpiMonthlyLast = null; // { month, startedAt, finishedAt, error } — lượt chốt gần nhất (trang dùng để hỏi lại khi chạy nền)
 async function runKpiMonth(month, trigger) {
   if (kpiMonthlyRunning) throw Object.assign(new Error(`Đang chốt KPI tháng ${kpiMonthlyRunning}, thử lại sau.`), { status: 409 });
   kpiMonthlyRunning = month;
-  try { return await computeKpiMonth(month, trigger); } finally { kpiMonthlyRunning = null; }
+  const t0 = Date.now(); kpiMonthlyLast = { month, startedAt: new Date(t0).toISOString(), finishedAt: null, error: null };
+  try { const r = await computeKpiMonth(month, trigger); kpiMonthlyLast.finishedAt = new Date().toISOString(); console.log(`[kpi-monthly] chốt ${month} xong sau ${Math.round((Date.now() - t0) / 1000)}s`); return r; }
+  catch (e) { kpiMonthlyLast.finishedAt = new Date().toISOString(); kpiMonthlyLast.error = e.message; throw e; }
+  finally { kpiMonthlyRunning = null; }
 }
 app.get('/api/kpi/monthly', requireAuth, async (req, res) => {
   try {
     const config = kpiSla.loadConfig();
     const snapshots = await kpiMonthly.listSnapshots();
     const month = kpiMonthly.isMonth(req.query.month) ? String(req.query.month) : (snapshots[0] ? snapshots[0].month : kpiMonthly.previousMonth());
-    res.json({ month, snapshot: await kpiMonthly.getSnapshot(month), snapshots, levels: config.levels, kpiList: kpiMonthly.KPI_LIST, running: kpiMonthlyRunning, previousMonth: kpiMonthly.previousMonth(), currentMonth: kpiMonthly.currentMonth() });
+    res.json({ month, snapshot: await kpiMonthly.getSnapshot(month), snapshots, levels: config.levels, kpiList: kpiMonthly.KPI_LIST, running: kpiMonthlyRunning, last: kpiMonthlyLast, previousMonth: kpiMonthly.previousMonth(), currentMonth: kpiMonthly.currentMonth() });
   } catch (e) { console.error('[kpi/monthly] lỗi:', e.message); res.status(502).json({ error: e.message }); }
 });
 app.get('/api/kpi/monthly/setup', requireAuth, async (req, res) => {
@@ -1652,6 +1674,11 @@ app.post('/api/kpi/monthly/run', requireAuth, async (req, res) => {
   const month = String((req.body || {}).month || '');
   if (!kpiMonthly.isMonth(month)) return res.status(400).json({ error: 'Tháng không hợp lệ (YYYY-MM).' });
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
+  if ((req.body || {}).async) { // chạy nền, trả về ngay — trang tự hỏi lại tới khi xong (tránh chờ 1 request quá lâu)
+    if (kpiMonthlyRunning) return res.status(409).json({ error: `Đang chốt KPI tháng ${kpiMonthlyRunning}, thử lại sau.` });
+    runKpiMonth(month, 'manual').catch((e) => console.error('[kpi/monthly/run] lỗi:', e.message));
+    return res.status(202).json({ started: true, month });
+  }
   try { res.json(await runKpiMonth(month, 'manual')); }
   catch (e) { console.error('[kpi/monthly/run] lỗi:', e.message); res.status(e.status || 502).json({ error: e.message }); }
 });
@@ -1709,9 +1736,11 @@ async function scanComplaintErp(month) {
     const rows = (r.data || r).filter((t) => valid.has(t.project) && inMonth(t.opening_date));
     const tickets = new Map(rows.map((t) => [t.name, t]));
     const names = [...tickets.keys()]; const comms = [];
-    for (let i = 0; i < names.length; i += 80) {
-      comms.push(...await erp.listDocs('Communication', { filters: [['reference_doctype', '=', 'Ticket'], ['reference_name', 'in', names.slice(i, i + 80)], ['communication_type', '=', 'Communication']],
-        fields: ['name', 'reference_name', 'sent_or_received', 'communication_date', 'creation', 'sender', 'subject'], limit: 5000, orderBy: 'communication_date asc' }));
+    const chunks = []; for (let i = 0; i < names.length; i += 80) chunks.push(names.slice(i, i + 80));
+    for (let i = 0; i < chunks.length; i += 4) { // 4 lô song song
+      const parts = await Promise.all(chunks.slice(i, i + 4).map((c) => erp.listDocs('Communication', { filters: [['reference_doctype', '=', 'Ticket'], ['reference_name', 'in', c], ['communication_type', '=', 'Communication']],
+        fields: ['name', 'reference_name', 'sent_or_received', 'communication_date', 'creation', 'sender', 'subject'], limit: 5000, orderBy: 'communication_date asc' })));
+      parts.forEach((x) => comms.push(...x));
     }
     if (names.length && !comms.length) warnings.push(`Không đọc được email nào trên ${names.length} ticket — có thể tài khoản API chưa được xem Communication; phần "khách nhắc lại" bỏ qua.`);
     for (const f of kpiComplaintAuto.followUps(comms, tickets, month)) {
