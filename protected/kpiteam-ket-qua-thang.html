@@ -93,7 +93,7 @@
     </div>
     <div class="panel">
       <div style="overflow-x:auto" id="setupTbl"></div>
-      <p class="meta" style="margin:10px 0 0">KPI gạch ngang = không áp dụng cho level đó (Master KPI). Bỏ tick 1 KPI = tháng này không xét KPI đó. <b>Trọng số tháng nhập tuỳ ý</b> trong ô cạnh mỗi KPI, miễn tổng đúng <b>100%</b> mới lưu được; bấm <b>↺ Tự chia</b> để điền lại theo trọng số Master KPI chia theo tỉ lệ. Leader không xét KPI nên không có trong danh sách. Dự án dùng cho CS01/CS02/CS03/CS05/CS07 — để trống thì mỗi KPI dùng dự án mặc định của trang đó.</p>
+      <p class="meta" style="margin:10px 0 0">KPI gạch ngang = không áp dụng cho level đó (Master KPI). Bỏ tick 1 KPI = tháng này không xét KPI đó. <b>Trọng số tháng nhập tuỳ ý</b> trong ô cạnh mỗi KPI, miễn tổng đúng <b>100%</b> mới lưu được; bấm <b>↺ Tự chia</b> để điền lại theo trọng số Master KPI chia theo tỉ lệ. Leader không xét KPI nên không có trong danh sách. <b>Dự án phụ trách</b>: CS01/CS02 tính theo <b>Owner dự án</b> = toàn bộ ticket của các dự án đã tích (không xét ai tạo / ai xử lý); CS03/CS05/CS07 cũng lọc theo các dự án này (để trống thì dùng dự án mặc định của trang KPI đó).</p>
     </div>
     </div>
   </div>
@@ -245,13 +245,12 @@ function rowWeight(tr){
   tr.querySelector('.wsum').innerHTML = !lv ? '—' : !n ? '<span class="bad">0 KPI</span>' : '<span class="' + (ok100 ? 'okw' : 'bad') + '">' + fmt(sum) + '%</span><span class="sm">' + n + ' KPI' + (ok100 ? '' : ' · cần đủ 100%') + '</span><button type="button" class="mini rs" title="Điền lại theo trọng số Master KPI, chia theo tỉ lệ cho đủ 100%">↺ Tự chia</button>';
 }
 function renderSetup(){
-  $('setupTbl').innerHTML = '<table class="cfg"><thead><tr><th class="l">Thành viên</th><th>Tính KPI</th><th>Role (level)</th><th class="l">KPI áp dụng &amp; trọng số tháng (%)<small>nhập tuỳ ý, tổng đúng 100%</small></th><th>Tổng trọng số</th><th>Ticket CS01/CS02 theo</th><th class="l">Dự án phụ trách</th></tr></thead><tbody>'
+  $('setupTbl').innerHTML = '<table class="cfg"><thead><tr><th class="l">Thành viên</th><th>Tính KPI</th><th>Role (level)</th><th class="l">KPI áp dụng &amp; trọng số tháng (%)<small>nhập tuỳ ý, tổng đúng 100%</small></th><th>Tổng trọng số</th><th class="l">Dự án phụ trách<small>CS01/CS02 = Owner dự án: toàn bộ ticket các dự án đã tích</small></th></tr></thead><tbody>'
     + S.members.map((m, i) => '<tr data-i="' + i + '"><td class="l"><div class="nm">' + esc(shortName(m)) + '</div><div class="em">' + esc(m.email) + '</div></td>'
       + '<td><input type="checkbox" class="act"' + (m.active ? ' checked' : '') + '></td>'
       + '<td><select class="lv"><option value="">— chọn —</option>' + S.levels.map(l => '<option' + (l === m.level ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td>'
       + '<td class="l"><div class="kc">' + S.kpiList.map(k => '<label><input type="checkbox" class="k" value="' + k.key + '"' + (m.off.includes(k.key) ? '' : ' checked') + '>' + k.code + '<input type="number" class="wi" data-k="' + k.key + '" min="0" max="100" step="0.01"></label>').join('') + '</div></td>'
       + '<td><span class="wsum"></span></td>'
-      + '<td><select class="by">' + [['assign', 'Được giao'], ['owner', 'Người tạo'], ['projectOwner', 'Owner dự án']].map(([v, t]) => '<option value="' + v + '"' + (v === m.by ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td>'
       + '<td class="l"><div class="pj">' + S.projects.map(p => '<label><input type="checkbox" class="p" value="' + esc(p.code) + '"' + (m.projects.includes(p.code) ? ' checked' : '') + '>' + esc(p.name) + '</label>').join('') + '</div></td></tr>').join('') + '</tbody></table>';
   $('setupTbl').querySelectorAll('tbody tr').forEach(tr => {
     const m = S.members[Number(tr.dataset.i)];
@@ -272,7 +271,7 @@ function renderSetup(){
 function collectSetup(){
   return [...$('setupTbl').querySelectorAll('tbody tr')].map(tr => {
     const m = S.members[Number(tr.dataset.i)];
-    return { email: m.email, active: tr.querySelector('.act').checked, level: tr.querySelector('.lv').value, by: tr.querySelector('.by').value,
+    return { email: m.email, active: tr.querySelector('.act').checked, level: tr.querySelector('.lv').value, by: 'projectOwner',
       off: [...tr.querySelectorAll('.k')].filter(x => !x.checked).map(x => x.value),
       weights: Object.fromEntries([...tr.querySelectorAll('.wi')].filter(x => !x.disabled && x.value !== '').map(x => [x.dataset.k, Number(String(x.value).replace(',', '.'))])), projects: [...tr.querySelectorAll('.p:checked')].map(x => x.value) };
   });
@@ -308,6 +307,8 @@ if (MODE === 'setup') {
     if (off100.length) { $('sStatus').textContent = 'Tổng trọng số phải đúng 100%: ' + off100.join(', '); $('sStatus').className = 'status err'; return; }
     const miss = members.filter(m => m.active && !m.level).map(m => m.email.split('@')[0]);
     if (miss.length && !confirm('Chưa chọn role cho: ' + miss.join(', ') + ' — những người này sẽ không được tính KPI. Vẫn lưu?')) return;
+    const noProj = members.filter(m => m.active && m.level && !m.projects.length && !(m.off.includes('cs01') && m.off.includes('cs02'))).map(m => m.email.split('@')[0]);
+    if (noProj.length && !confirm('Chưa tích dự án phụ trách cho: ' + noProj.join(', ') + ' — CS01/CS02 (Owner dự án) của những người này sẽ là 0. Vẫn lưu?')) return;
     $('saveSetup').disabled = true; $('sStatus').textContent = 'Đang lưu…'; $('sStatus').className = 'status';
     try {
       await api('/api/kpi/monthly/setup', { method: 'PUT', body: JSON.stringify({ month, members, mode: EDIT.mode }) });
@@ -341,7 +342,7 @@ function cellKpi(k){
   if (!k.applicable) return '<span class="na" title="Không áp dụng cho level này">N/A</span>';
   if (k.error) return '<span class="pt">0</span><span class="er" title="' + esc(k.error) + '">lỗi</span>';
   const tip = 'Actual ' + fmt(k.actual) + ' · Progress ' + fmt(k.progress) + '% · trọng số ' + fmt(k.weight) + '%' + (k.baseWeight != null && k.baseWeight !== k.weight ? ' (gốc ' + fmt(k.baseWeight) + '%)' : '') + (k.band ? ' · ' + k.band : '');
-  return '<span class="pt" title="' + esc(tip) + '">' + fmt(k.points) + '</span>' + (k.noData ? '<span class="nd">chưa có dữ liệu</span>' : '<span class="sm">' + fmt(k.progress, 0) + '% × ' + fmt(k.weight, 1) + '</span>');
+  return '<span class="pt" title="' + esc(tip) + '">' + fmt(k.points) + '</span>' + (k.noData ? '<span class="nd" title="' + esc(k.note || '') + '">chưa có dữ liệu</span>' : '<span class="sm">' + fmt(k.progress, 0) + '% × ' + fmt(k.weight, 1) + '</span>');
 }
 function gradeCls(pct){ return pct == null ? '' : pct >= 100 ? 'g-good' : pct >= 80 ? 'g-mid' : 'g-bad'; }
 function setupNote(su){

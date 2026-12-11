@@ -1100,6 +1100,16 @@ app.get('/api/projects/customer-report-monthly', requireAuth, async (req, res) =
    (projectOwner = owner dự án: lấy hết ticket của các dự án đã chọn, không lọc theo người tạo/xử lý)
    Thành viên phải nằm trong danh sách người tạo ticket (ticket-creators.json). Tính ở kpiSla.js, ngưỡng/trọng số ở kpi-sla-config.json. */
 const kpiSlaCache = new Map(); // dữ liệu ERP thô theo dự án+tháng, để đổi thành viên/level không phải gọi ERP lại
+/** Danh sách Ticket qua API thường trả _assign rỗng (nhất là ticket đã đóng) → CS01/CS02 "Được giao" ra 0 ticket.
+    Bổ sung người xử lý từ lịch sử giao việc (ToDo, bỏ ToDo đã huỷ) — giống cách CS05 tra người xử lý. */
+async function fillAssignFromTodo(rows) {
+  const curOf = (t) => { try { const a = JSON.parse(t._assign || '[]'); return Array.isArray(a) ? a.filter(Boolean) : []; } catch (_) { return []; } };
+  const need = rows.filter((t) => t && t.name && !curOf(t).length).map((t) => t.name);
+  if (!need.length) return { asked: 0, found: 0 };
+  const todo = await erp.fetchTodoAssignees(need);
+  rows.forEach((t) => { const a = todo[t.name]; if (a && a.length && !curOf(t).length) t._assign = JSON.stringify(a); });
+  return { asked: need.length, found: Object.keys(todo).length };
+}
 app.get('/api/kpi/sla-member', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   let config;
@@ -1123,11 +1133,14 @@ app.get('/api/kpi/sla-member', requireAuth, async (req, res) => {
       const limit = 5000;
       const r = await erp.fetchTickets({ projects, openingFrom: monthStartOf(month), openingTo: monthEndOf(month), limit });
       const rows = r.data || r;
-      hit = { at: Date.now(), rows, truncated: rows.length >= limit, limit };
+      let todoErr = '';
+      try { await fillAssignFromTodo(rows); } catch (e) { todoErr = e.message; }
+      hit = { at: Date.now(), rows, truncated: rows.length >= limit, limit, todoErr };
       kpiSlaCache.set(key, hit);
     }
     const data = kpiSla.evaluateMember(hit.rows, { month, projects, member, by, level, kpiKey, config });
     data.warnings = hit.truncated ? [`Truy vấn chạm giới hạn ${hit.limit} ticket — số liệu có thể thiếu.`] : [];
+    if (hit.todoErr) data.warnings.push('Không tra được người xử lý từ ToDo: ' + hit.todoErr);
     const abiNote = kpiSla.abiNote(projects, config, kpiKey); // dự án ABI: ngưỡng theo bảng SLA Jira (P1–S3)
     if (abiNote) data.warnings.push(abiNote);
     const prioNote = kpiSla.priorityNote(projects, config, kpiKey); // ngưỡng theo Priority của các dự án khác ABI
@@ -1503,7 +1516,14 @@ function kpiPack(code, out, err) {
   const k = out.kpi || {}; const r = out.result || {};
   const applicable = Boolean(k.applicable);
   const noData = applicable && (r.actual == null || r.progress == null);
-  return { code, applicable, weight: applicable ? k.weight : null, actual: r.actual ?? null, progress: r.progress ?? null, points: applicable ? (r.points == null ? 0 : r.points) : null, band: r.band || '', noData };
+  const byTxt = { assign: 'được giao', owner: 'người tạo', projectOwner: 'owner dự án' }[out.by] || '';
+  if (noData && out.by === 'projectOwner') return { code, applicable, weight: k.weight, actual: null, progress: null, points: 0, band: '', noData,
+    note: !(out.projects || []).length ? 'Chưa tích dự án phụ trách trong setup tháng (CS01/CS02 tính theo Owner dự án)'
+      : `Dự án phụ trách (${out.projects.join(', ')}) không có ticket mở trong tháng${r.total ? ` đủ mốc tính SLA (có ${r.total} ticket)` : ''}` };
+  const note = !noData ? '' : out.meta && out.by // CS01/CS02: nói rõ đã quét bao nhiêu ticket, lấy theo cách nào
+    ? `Không có ticket ${byTxt ? 'theo "' + byTxt + '" ' : ''}trong tháng (đã quét ${out.meta.rows} ticket của ${(out.projects || []).length} dự án${r.total ? `; có ${r.total} ticket nhưng chưa ticket nào đủ mốc tính SLA` : ''})`
+    : 'Chưa có dữ liệu nhập cho tháng này';
+  return { code, applicable, weight: applicable ? k.weight : null, actual: r.actual ?? null, progress: r.progress ?? null, points: applicable ? (r.points == null ? 0 : r.points) : null, band: r.band || '', noData, note };
 }
 async function computeKpiMonth(month, trigger) {
   const config = kpiSla.loadConfig();
@@ -1515,22 +1535,29 @@ async function computeKpiMonth(month, trigger) {
   const ticketCache = new Map();
   const ticketsOf = async (projects) => {
     const key = [...projects].sort().join(',');
-    if (!ticketCache.has(key)) ticketCache.set(key, erp.fetchTickets({ projects, openingFrom: monthStartOf(month), openingTo: monthEndOf(month), limit: 5000 }).then((r) => r.data || r));
+    if (!ticketCache.has(key)) ticketCache.set(key, erp.fetchTickets({ projects, openingFrom: monthStartOf(month), openingTo: monthEndOf(month), limit: 5000 }).then(async (r) => {
+      const rows = r.data || r;
+      try { await fillAssignFromTodo(rows); } catch (e) { console.warn('[kpi-monthly] không tra được ToDo:', e.message); }
+      return rows;
+    }));
     return ticketCache.get(key);
   };
   const [complaints, crs, ais, certs, crplans, decisions] = await Promise.all([kpiComplaint.store.readAll(), kpiCr.store.readAll(), kpiAi.store.readAll(), kpiCert.store.readAll(), kpiCrPlan.store.readAll(), kpiDefect.store.readAll()]);
   const members = [];
   for (const m of profiles) {
-    const row = { email: m.email, level: m.level, projects: m.projects, by: m.by, kpis: {} };
+    const row = { email: m.email, level: m.level, projects: m.projects, by: 'projectOwner', kpis: {} };
     if (!config.levels.includes(m.level)) { row.skipped = 'Chưa chọn level'; members.push(row); continue; }
     const level = m.level; const member = m.email;
     const run = async (key, code, fn) => {
       if (m.off.includes(key)) { row.kpis[key] = { code, applicable: false, off: true, weight: null, actual: null, progress: null, points: null, band: 'Tắt trong setup tháng' }; return; }
       try { row.kpis[key] = kpiPack(code, await fn()); } catch (e) { row.kpis[key] = kpiPack(code, null, e); }
     };
-    const slaProjects = pick(m.projects, config.defaultProjects);
-    await run('cs01', 'CS01', async () => kpiSla.evaluateMember(await ticketsOf(slaProjects), { month, projects: slaProjects, member, by: m.by, level, kpiKey: 'firstResponse', config }));
-    await run('cs02', 'CS02', async () => kpiSla.evaluateMember(await ticketsOf(slaProjects), { month, projects: slaProjects, member, by: m.by, level, kpiKey: 'resolution', config }));
+    // CS01/CS02 theo "Owner dự án": toàn bộ ticket của các dự án thành viên phụ trách (tích ở setup tháng), không xét ai tạo / ai xử lý.
+    const slaProjects = (m.projects || []).filter((p) => allProjects.includes(p));
+    // chưa tích dự án → không lấy ticket nào (tuyệt đối không gọi ERP không lọc dự án), ô hiện "chưa có dữ liệu" kèm lý do
+    const sla = (key, code, kpiKey) => run(key, code, async () => kpiSla.evaluateMember(slaProjects.length ? await ticketsOf(slaProjects) : [], { month, projects: slaProjects, member, by: 'projectOwner', level, kpiKey, config }));
+    await sla('cs01', 'CS01', 'firstResponse');
+    await sla('cs02', 'CS02', 'resolution');
     await run('cs03', 'CS03', async () => kpiComplaint.scoreMember(complaints, { month, member, level, projects: pick(m.projects, allProjects), config }));
     await run('cs05', 'CS05', async () => { const built = await loadDefectData(pick(m.projects, allProjects), month, config, false); return kpiDefect.scoreMember(built.candidates, decisions, { member, level, config }); });
     await run('cs07', 'CS07', async () => kpiCr.scoreMember(crs, { month, member, level, projects: pick(m.projects, config.cr.defaultProjects || allProjects), config }));
