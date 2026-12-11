@@ -161,6 +161,11 @@ async function load(refresh){
     setStatus('Xong — ' + d.rows.length + ' thành viên Support, ' + d.meta.timesheetLogs + ' dòng log, ' + d.meta.leaves + ' đơn nghỉ phép' + (d.cached ? ' (dữ liệu tạm lưu ≤ 5 phút, bấm ⟳ để lấy mới)' : '') + '.');
   } catch (e) {
     setStatus('Lỗi: ' + e.message, true);
+    if (!allMembers.length) { // lỗi lấy timesheet vẫn hiện danh sách thành viên Support để chọn
+      fetch('/api/erp/ticket-creators', { credentials: 'same-origin', beer: false }).then(r => r.ok ? r.json() : null).then(j => {
+        if (j && Array.isArray(j.creators) && !allMembers.length) { allMembers = j.creators.map(email => ({ email, name: '' })); renderChips(); }
+      }).catch(() => {});
+    }
   } finally { $('loadBtn').disabled = false; }
 }
 

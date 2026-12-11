@@ -556,6 +556,13 @@ async function getAssignments(doctype, name) {
   return [...out];
 }
 
+/** Danh sách bản ghi 1 DocType bất kỳ (GET /api/resource/<doctype>), chỉ đọc. Trả mảng data. */
+async function listDocs(doctype, { filters = [], fields = ['name'], limit = 2000, orderBy } = {}) {
+  const qs = new URLSearchParams({ filters: JSON.stringify(filters), fields: JSON.stringify(fields), limit_page_length: String(limit) });
+  if (orderBy) qs.set('order_by', orderBy);
+  const r = await erpFetch(`/api/resource/${encodeURIComponent(doctype)}?${qs.toString()}`);
+  return Array.isArray(r.data) ? r.data : [];
+}
 async function getDoc(doctype, name) {
   const r = await erpFetch(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`);
   return r.data || r;
@@ -845,6 +852,7 @@ module.exports = {
   uploadFileTo,
   getDoctypeMeta,
   getDoc,
+  listDocs,
   getAssignments,
   addChildRow,
   getLoggedUser,
