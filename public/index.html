@@ -259,6 +259,10 @@
   @media not all and (min-width:1080px) and (min-height:600px){ .topbar{flex-wrap:wrap;} .topbar .status{flex-basis:100%;order:9;white-space:normal;} .card .plot{flex:none;height:220px;} .prows{flex:none;} .prow{flex:none;height:36px;} }
   @media (max-width:900px){ .c4{grid-column:span 12;} .c3{grid-column:span 6;} .dt-2{grid-template-columns:1fr;} .topbar h1{display:none;} }
   @media (max-width:520px){ .tile .sp{display:none;} }
+  /* Quay về từ trang khác: trang chủ để trống, chỉ còn nút Menu / Cài đặt / Đăng xuất — bấm "Dashboard" trên menu mới hiện + gọi API */
+  body.dash-idle .topbar h1, body.dash-idle .dash-period, body.dash-idle #loadDashBtn, body.dash-idle #dashStatus,
+  body.dash-idle #dashAlert, body.dash-idle main.ov{display:none !important;}
+  body.dash-idle .topbar{justify-content:flex-start;} body.dash-idle #settingsBtn{margin-left:auto;}
 </style>
 
 </head>
@@ -560,7 +564,7 @@ function showApp(username){
   if (typeof loadDashboard !== 'function') return;
   // Đi từ trang chức năng khác về (bấm "← Quay về" để chọn menu) → KHÔNG tự tải dashboard cho nhanh,
   // chỉ mở sẵn menu. Dashboard tải khi bấm mục "Dashboard" / "⟳ Tải dữ liệu" / đổi kỳ xem, hoặc mở thẳng / F5 trang chủ.
-  if (cameFromOtherPage()) { openSideMenu(); setDashStatus('Chưa tải — bấm "Dashboard" trên menu hoặc ⟳ Tải dữ liệu để xem.', ''); return; }
+  if (cameFromOtherPage()) { setDashIdle(true); openSideMenu(); return; }
   loadDashboard();
 }
 function cameFromOtherPage(){
@@ -571,6 +575,11 @@ function cameFromOtherPage(){
     const r = new URL(document.referrer);
     return r.origin === location.origin && r.pathname !== '/';
   }catch(e){ return false; }
+}
+function setDashIdle(on){
+  document.body.classList.toggle('dash-idle', on);
+  document.querySelectorAll('.side-leaf[data-path="/"]').forEach(a => a.classList.toggle('active', !on)); // đang để trống thì không tô "Dashboard"
+  if (!on) setTimeout(() => window.dispatchEvent(new Event('resize')), 50); // biểu đồ vẽ lại theo khung vừa hiện
 }
 function openSideMenu(){
   const sh = document.getElementById('appShell'); if (!sh) return;
@@ -1072,7 +1081,7 @@ loadDashBtn.addEventListener('click', loadDashboard);
 // Mục "Dashboard" trên menu khi đang ở trang chủ: tải ngay tại chỗ, không reload cả trang
 document.querySelectorAll('.side-leaf[data-path="/"]').forEach(a => a.addEventListener('click', (e) => {
   if (location.pathname !== '/') return;
-  e.preventDefault(); loadDashboard();
+  e.preventDefault(); setDashIdle(false); loadDashboard();
 }));
 
 /* ---------- Menu: mặc định thu gọn để dashboard dùng hết chiều ngang; bấm ☰ Menu để mở ---------- */
