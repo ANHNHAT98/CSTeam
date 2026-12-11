@@ -24,9 +24,13 @@ const CONFIG_FILE = path.join(__dirname, 'kpi-sla-config.json');
 function loadConfig() { return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); }
 
 /** % hoàn thành (Progress) của KPI "Cao tốt" theo 4 mức của file Master KPI. actual/min/target/max cùng đơn vị (%). */
-function progressOf(actual, { min, target, max }) {
+function progressOf(actual, { min, target, max }, cap) {
   if (actual == null || Number.isNaN(actual)) return null;
   if (actual < min) return { progress: 0, tier: 0, band: 'Chưa đạt Min' };
+  // cap = 100 (vd CS01, kpi-sla-config.json → progressCap): từ Target trở lên đều 100%, không cộng thêm khi vượt
+  if (cap === 100 && actual >= target) return max > target && actual > max
+    ? { progress: 100, tier: 3, band: 'Vượt Max' }
+    : { progress: 100, tier: 2, band: max > target ? 'Từ Target đến Max' : 'Đạt Target' };
   if (max > target && actual >= max) return { progress: 150, tier: 3, band: 'Vượt Max' };
   if (actual >= target) return max > target
     ? { progress: 100 + (50 * (actual - target)) / (max - target), tier: 2, band: 'Từ Target đến Max' }
@@ -116,7 +120,7 @@ function evaluateMember(rows, { month, projects, member, by = 'assign', level, k
   const th = kpi.thresholds[level]; const weight = kpi.weights[level];
   const applicable = Boolean(th) && weight != null;
   const actual = decided ? round((pass / decided) * 100, 4) : null;
-  const p = applicable ? progressOf(actual, th) : null;
+  const p = applicable ? progressOf(actual, th, kpi.progressCap) : null;
 
   const byProject = {};
   for (const t of tickets) {
@@ -126,7 +130,7 @@ function evaluateMember(rows, { month, projects, member, by = 'assign', level, k
   return {
     month: { key: month, start: ms, end: me },
     member, by, level, projects,
-    kpi: { key: kpiKey, code: kpi.code, weight: applicable ? weight : null, thresholds: th || null, applicable },
+    kpi: { key: kpiKey, code: kpi.code, weight: applicable ? weight : null, thresholds: th || null, applicable, progressCap: kpi.progressCap || null },
     result: {
       total: tickets.length, pass, fail, missingLog, decided,
       actual, progress: p ? round(p.progress, 4) : null, tier: p ? p.tier : null, band: p ? p.band : '',

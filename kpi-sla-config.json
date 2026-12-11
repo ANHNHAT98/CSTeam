@@ -12,6 +12,7 @@
   ],
   "kpis": {
     "firstResponse": {
+      "progressCap": 100,
       "code": "CS01",
       "name": "Response time < 4h",
       "matrixName": "Đáp ứng SLA về phản hồi đầu tiên",

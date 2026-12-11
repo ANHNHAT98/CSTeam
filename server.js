@@ -1094,7 +1094,7 @@ app.get('/api/kpi/sla-member', requireAuth, async (req, res) => {
     if (abiNote) data.warnings.push(abiNote);
     const prioNote = kpiSla.priorityNote(projects, config, kpiKey); // ngưỡng theo Priority của các dự án khác ABI
     if (prioNote) data.warnings.push(prioNote);
-    data.config = { levels: config.levels, defaultProjects: config.defaultProjects, thresholds: config.kpis[kpiKey].thresholds, weights: config.kpis[kpiKey].weights, name: config.kpis[kpiKey].matrixName };
+    data.config = { levels: config.levels, defaultProjects: config.defaultProjects, thresholds: config.kpis[kpiKey].thresholds, weights: config.kpis[kpiKey].weights, name: config.kpis[kpiKey].matrixName, progressCap: config.kpis[kpiKey].progressCap || null };
     res.json(data);
   } catch (e) {
     console.error('[kpi/sla-member] lỗi:', e.message);

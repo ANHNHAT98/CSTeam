@@ -163,11 +163,12 @@ function renderScope(){
   });
 }
 
-function howText(r, th, weight){
+function howText(r, th, weight, cap100){
   const a = r.actual; if(a==null) return '';
   const base = 'Actual = '+r.pass+' ÷ '+r.decided+' × 100% = <b>'+fmt(a)+'%</b>';
   let prog;
   if(r.tier===0) prog = 'Actual '+fmt(a)+'% &lt; Min '+fmt(th.min,0)+'% → Progress = <b>0%</b>';
+  else if(cap100 && r.tier>=2) prog = 'Actual '+fmt(a)+'% ≥ Target '+fmt(th.target,0)+'% → Progress = <b>100%</b> (trần)';
   else if(r.tier===3) prog = 'Actual '+fmt(a)+'% ≥ Max '+fmt(th.max,0)+'% → Progress = <b>150%</b> (trần)';
   else if(r.tier===2) prog = th.max>th.target ? 'Progress = 100% + 50% × ('+fmt(a)+' − '+fmt(th.target,0)+') ÷ ('+fmt(th.max,0)+' − '+fmt(th.target,0)+') = <b>'+fmt(r.progress)+'%</b>' : 'Đạt Target → Progress = <b>100%</b>';
   else prog = 'Progress = 50% + 50% × ('+fmt(a)+' − '+fmt(th.min,0)+') ÷ ('+fmt(th.target,0)+' − '+fmt(th.min,0)+') = <b>'+fmt(r.progress)+'%</b>';
@@ -190,7 +191,7 @@ function render(d){
       +'<div class="kpi score"><div class="l">Progress</div><div class="v '+tone+'">'+(r.progress==null?'—':fmt(r.progress)+'%')+'</div><div class="d">'+esc(r.band||'Chưa có ticket để tính')+'</div></div>'
       +'<div class="kpi score"><div class="l">KPI Completion</div><div class="v '+tone+'">'+(r.points==null?'—':fmt(r.points,2)+'%')+'</div><div class="d">trên trọng số '+fmt(k.weight,0)+'%</div></div>'
       +'</div>'
-      + (r.actual==null ? '<div class="how">Chưa có ticket nào có kết quả SLA (đúng hoặc trượt) trong phạm vi đã chọn nên chưa tính được Actual.</div>' : '<div class="how">'+howText(r, k.thresholds, k.weight)+'</div>');
+      + (r.actual==null ? '<div class="how">Chưa có ticket nào có kết quả SLA (đúng hoặc trượt) trong phạm vi đã chọn nên chưa tính được Actual.</div>' : '<div class="how">'+howText(r, k.thresholds, k.weight, k.progressCap===100)+'</div>');
   }
   // theo dự án
   const pr = Object.entries(d.byProject);
@@ -222,6 +223,10 @@ function renderRef(){
     ['Từ Target đến Max','100% → 150%','100% + 50% × (Thực tế − Target) ÷ (Max − Target)'],
     ['Vượt Max','150% (trần)','Không ghi nhận thêm']
   ];
+  if(lastCfg && lastCfg.progressCap===100){ // vd CS01: từ Target trở lên = 100% (trần)
+    rows[2] = ['Từ Target đến Max','100%','100%'];
+    rows[3] = ['Vượt Max','100% (trần)','Không ghi nhận thêm'];
+  }
   $('fmTbl').innerHTML = '<table><thead><tr><th>Kết quả thực tế</th><th>Actual (level '+esc(level)+')</th><th>% hoàn thành</th><th>Công thức (KPI Cao tốt)</th></tr></thead><tbody>'
     + rows.map((r,i)=>'<tr><td><b>'+r[0]+'</b></td><td class="mono">'+(th?rng[i]:'—')+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>').join('')+'</tbody></table>';
   if(lastCfg){
