@@ -1276,7 +1276,19 @@ async function loadDefectDataRaw(projects, month, config) {
     linkFields = meta.fields.filter((f) => f.fieldtype === 'Link' && f.options === 'Ticket' && f.fieldname !== 'name').map((f) => f.fieldname);
   } catch (e) { metaError = e.message; }
   let versions = null; let versionsError = '';
-  try { versions = await erp.fetchVersions({ from: monthStartOf(month), to }); } catch (e) { versionsError = e.message; }
+  try { versions = await erp.fetchVersions({ from: monthStartOf(month), to }); }
+  catch (e) {
+    versionsError = e.status === 403 ? 'Tài khoản API chưa có quyền đọc log Version của ERP' : String(e.message || e).replace(/:\s*\{[\s\S]*$/, '').slice(0, 160);
+    // dự phòng: đọc lịch sử từng ticket có cập nhật trong tháng qua form Ticket (chỉ cần quyền đọc Ticket)
+    try {
+      const ms = monthStartOf(month);
+      const touched = rows.filter((x) => String(x.modified || '') >= `${ms} 00:00:00`);
+      const r = await erp.fetchVersionsViaDocinfo(touched, { from: ms });
+      versions = r.versions.filter((v) => String(v.creation || '') <= `${to} 23:59:59`);
+      if (r.failed) warnings.push(`Không đọc được lịch sử ${r.failed}/${r.checked} ticket — có thể thiếu vài ticket mở lại.`);
+      versionsError = '';
+    } catch (e2) { versionsError += ' (thử đọc lịch sử từng ticket cũng không được: ' + String(e2.message || e2).replace(/:\s*\{[\s\S]*$/, '').slice(0, 120) + ')'; }
+  }
   if (versions) { // ticket mở lại có thể mở từ trước khoảng lookback → lấy bổ sung theo mã
     const have = new Set(rows.map((x) => x.name));
     const need = kpiDefect.reopenEventsFromVersions(versions, dc.closedStatuses).map((e) => e.ticket).filter((n) => !have.has(n));

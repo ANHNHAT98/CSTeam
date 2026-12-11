@@ -227,6 +227,7 @@ async function load(refresh, quiet){
     $('stamp').textContent = 'Cập nhật '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+' · '+d.diagnostics.ticketsScanned+' ticket đã đối chiếu (từ '+d.diagnostics.lookbackFrom+')';
     const w = [...(d.warnings||[])];
     if(!d.diagnostics.versions.ok) w.push('Không đọc được log thay đổi trạng thái (Version) của ERP: '+(d.diagnostics.versions.error||'')+' — chỉ dò được ticket đang ở Re-open, có thể thiếu ticket đã mở lại rồi đóng lại.');
+    if(d.diagnostics.supportSkipped) w.push('Đã bỏ qua '+d.diagnostics.supportSkipped+' ticket hỗ trợ người dùng (hủy/xóa/kiểm tra dữ liệu, cấp quyền, hướng dẫn…) — không phải lỗi lọt review. Xem danh sách ở phần chẩn đoán.');
     if(!d.diagnostics.linkFields.length) w.push('DocType Ticket không có trường liên kết tới Ticket khác — chỉ dò được qua nội dung nhắc mã ticket cũ và tiêu đề giống nhau.');
     $('notice').innerHTML = w.map(x=>'<div class="msg info">'+esc(x)+'</div>').join('');
     render(d);

@@ -18,6 +18,21 @@ const round = (x, d = 4) => { const f = 10 ** d; return Math.round(x * f) / f; }
 const stripHtml = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&[a-z]+;/g, ' ');
 const fold = (s) => stripHtml(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const words = (s) => fold(s).replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w.length >= 2);
+/* Ticket HỖ TRỢ người dùng (hủy/xóa/kiểm tra dữ liệu, cấp quyền, hướng dẫn…) không phải lỗi lọt review → không đưa vào CS05.
+   Lỗi lọt review = lỗi chức năng: sửa màn hình A nhưng A còn lỗi khác, hoặc fix A làm hỏng màn hình C. */
+const SUPPORT_RE = /\b(ho tro|support|kiem tra|kiem ton|huy|xoa|cap nhat du lieu|update du lieu|import|export du lieu|cap quyen|phan quyen|tao (user|tai khoan|ma)|reset|mo khoa|unlock|huong dan|tu van|cau hinh|setup|yeu cau|request|dong bo lai|chay lai|rerun|batch|bao cao so lieu|xuat bao cao|doi soat)\b/;
+const BUG_RE = /\b(loi|bug|error|exception|crash|treo|bi sai|sai (so|du lieu|gia|tinh|ket qua)|khong (hien thi|hien|load|luu|tinh|chay|dung|in|xuat|dong bo|duoc|cap nhat)|ko (hien|load|luu|duoc)|fail|failed|mat du lieu|bi mat|khong khop|lech)\b/;
+function supportInfo(t, dc = {}) {
+  const rt = fold((t.raw && t.raw.request_type) || t.requestType || '');
+  if (rt && /bug|loi|defect|incident|su co/.test(rt)) return null; // loại yêu cầu là lỗi → luôn xét
+  if (rt && /support|ho tro|request|yeu cau|service|tu van|change|cr\b/.test(rt)) return `Loại yêu cầu "${(t.raw && t.raw.request_type) || t.requestType}"`;
+  const s = fold(t.subject || '');
+  const extra = (dc.supportKeywords || []).map(fold).find((k) => k && s.includes(k));
+  if (extra) return `Tiêu đề có "${extra}"`;
+  const m = s.match(SUPPORT_RE);
+  if (m && !BUG_RE.test(s)) return `Tiêu đề là yêu cầu hỗ trợ ("${m[0]}")`;
+  return null;
+}
 const ID_TOKEN = /[A-Za-z][A-Za-z0-9_]*[-_/]?\d{3,}[A-Za-z0-9_-]*|\b\d{4,}\b/g;
 
 function jaccard(a, b) {
@@ -55,17 +70,21 @@ function buildCandidates({ rows, versions, versionsError, linkFields = [], todoA
   const handlersOf = (name) => { const t = T.get(name); const h = t && t.handlers.length ? t.handlers : (todoAssignees[name] || []).map(lc); return [...new Set(h)]; };
   const brief = (t) => (t ? { name: t.name, subject: t.subject, status: t.status, opening: t.opening, project: t.project } : null);
   const candidates = [];
+  const supportSkipped = []; // ticket hỗ trợ người dùng bị loại khỏi CS05
+  const isSupport = (t, kind) => { const why = supportInfo(t, dc); if (why) supportSkipped.push({ ticket: t.name, subject: t.subject, kind, why }); return Boolean(why); };
 
   // 1) mở lại
   const events = versions ? reopenEventsFromVersions(versions, dc.closedStatuses) : [];
   const reopenSeen = new Set();
   for (const e of events) {
     const t = T.get(e.ticket); if (!t || !inScope(t) || reopenSeen.has(e.ticket)) continue; reopenSeen.add(e.ticket);
+    if (isSupport(t, 'reopen')) continue;
     candidates.push({ id: `reopen|${e.ticket}|${month}`, kind: 'reopen', month, ticket: brief(t), olds: [], handlers: handlersOf(t.name), at: e.at, confidence: 'high', evidence: [`Chuyển trạng thái ${e.from} → ${e.to} lúc ${e.at}${e.by ? ' (bởi ' + e.by + ')' : ''}`] });
   }
   for (const t of T.values()) { // dự phòng khi không đọc được log, hoặc log không ghi: đang ở Re-open và cập nhật trong tháng
     if (!inScope(t) || reopenSeen.has(t.name)) continue;
     if (/^re-?open$/i.test(t.status) && t.modified.slice(0, 10) >= ms && t.modified.slice(0, 10) <= me) {
+      reopenSeen.add(t.name); if (isSupport(t, 'reopen')) continue;
       candidates.push({ id: `reopen|${t.name}|${month}`, kind: 'reopen', month, ticket: brief(t), olds: [], handlers: handlersOf(t.name), at: t.modified.slice(0, 19), confidence: 'high', evidence: ['Trạng thái hiện tại là Re-open (không có log chuyển từ Closed trong tháng)'] });
     }
   }
@@ -95,6 +114,7 @@ function buildCandidates({ rows, versions, versionsError, linkFields = [], todoA
       if (best) { note(best.o.name, best.o); reasons.similar.set(best.o.name, best.sc); }
     }
     if (!olds.size) continue;
+    if (isSupport(n, 'related')) continue; // ticket mới là yêu cầu hỗ trợ người dùng → không phải lỗi lọt review
     const evidence = [];
     for (const [f, set] of reasons.link) evidence.push(`Trường liên kết "${f}" trỏ tới: ${[...set].join(', ')}`);
     if (reasons.mention.size) evidence.push(`Nội dung nhắc tới mã ticket: ${[...reasons.mention].join(', ')}`);
@@ -111,7 +131,7 @@ function buildCandidates({ rows, versions, versionsError, linkFields = [], todoA
     candidates: list, needHandlers,
     diagnostics: {
       ticketsScanned: T.size, linkFields, versions: versions ? { ok: true, count: versions.length, reopenEvents: events.length } : { ok: false, error: versionsError || 'không đọc được' },
-      kindCounts, unattributed: list.filter((c) => !c.handlers.length).length, lookbackFrom: monthStartOf(addMonths(month, -dc.lookbackMonths)),
+      kindCounts, supportSkipped: supportSkipped.length, supportSkippedList: supportSkipped.slice(0, 50), unattributed: list.filter((c) => !c.handlers.length).length, lookbackFrom: monthStartOf(addMonths(month, -dc.lookbackMonths)),
     },
   };
 }

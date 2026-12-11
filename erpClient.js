@@ -216,6 +216,33 @@ async function fetchVersions({ from, to, docnames, maxRows = 20000 } = {}) {
   return all;
 }
 
+/** Dự phòng khi tài khoản API không được đọc DocType Version (HTTP 403): lấy log thay đổi qua form của từng ticket
+    (frappe.desk.form.load.getdoc → docinfo.versions, chỉ cần quyền đọc Ticket). Chạy song song có giới hạn; cache theo ticket + modified. */
+const docinfoVersionCache = new Map();
+async function fetchVersionsViaDocinfo(tickets, { from, concurrency = 8 } = {}) {
+  const list = (tickets || []).filter((t) => t && t.name);
+  const out = []; let failed = 0; let firstErr = '';
+  let i = 0;
+  const worker = async () => {
+    while (i < list.length) {
+      const t = list[i++]; const key = `${t.name}|${t.modified || ''}`;
+      try {
+        let vs = docinfoVersionCache.get(key);
+        if (!vs) {
+          const r = await erpFetch(`/api/method/frappe.desk.form.load.getdoc?doctype=Ticket&name=${encodeURIComponent(t.name)}`);
+          vs = ((r.docinfo || {}).versions || []).map((v) => ({ docname: t.name, data: v.data, creation: v.creation, owner: v.owner }));
+          docinfoVersionCache.set(key, vs);
+          if (docinfoVersionCache.size > 20000) docinfoVersionCache.delete(docinfoVersionCache.keys().next().value);
+        }
+        out.push(...vs.filter((v) => !from || String(v.creation || '') >= `${from} 00:00:00`));
+      } catch (e) { failed++; if (!firstErr) firstErr = e.message; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, list.length) }, worker));
+  if (failed && failed === list.length) throw new Error(`Không đọc được lịch sử ticket qua form (${failed} ticket): ${firstErr}`);
+  return { versions: out, failed, checked: list.length };
+}
+
 /** Lịch sử giao việc của ticket (DocType ToDo, bỏ ToDo đã huỷ): { tênTicket: [email người được giao] }. Dùng khi ticket đã đóng nên _assign đã bị xoá. */
 async function fetchTodoAssignees(names, { activeOnly = false, lastOnly = false } = {}) { // activeOnly: chỉ ToDo đang mở (người đang được giao) · lastOnly: chỉ người được giao GẦN NHẤT (ToDo chưa huỷ mới nhất)
   const out = {}; const list = [...new Set(names)].filter(Boolean);
@@ -827,6 +854,7 @@ async function refreshCache() {
 })();
 
 module.exports = {
+  fetchVersionsViaDocinfo,
   fetchTickets,
   fetchProjects,
   fetchTimesheetReport,
