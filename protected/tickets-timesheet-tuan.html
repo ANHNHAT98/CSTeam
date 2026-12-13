@@ -56,6 +56,7 @@
   table.grid td.c{font-size:12.5px;}
   .mc{display:block;margin:0 auto;max-width:34px;border-radius:5px;padding:4px 0;font-size:10.5px;font-weight:700;cursor:default;text-align:center;}
   .mc.on-line{box-shadow:inset 0 -3px 0 #2E86C1;}
+  .mc.sh{border-top:3px solid #7A5BA6;padding-top:1px;}
   .s-short{background:#FDEBD8;color:#9A4A0C;}
   .s-logged{background:#EAF5EE;color:#2C5E43;} .s-missing{background:#FBE9EB;color:#8B2A36;} .s-leave{background:#F1ECF8;color:#5A3F86;}
   .s-holiday{background:#EAF1F8;color:var(--blueprint);} .s-future{background:#F2F4F7;color:#8EA3BA;} .s-today{background:#FFF3DC;color:#8A5A0B;}
@@ -77,7 +78,7 @@
 <div class="ops-topbar"><a href="/">← Quay về</a><span class="crumb">Ticket dự án / Timesheet tháng</span></div>
 <div class="wrap">
   <h1>Timesheet tháng (các ngày Thứ 2 → Thứ 6)</h1>
-  <p class="sub">Lấy Timesheet trực tiếp từ ERP cho từng thành viên trong team theo tháng: ai đã log, ai chưa log ngày nào. Ngày <b>nghỉ phép cả ngày</b> (đơn Leave Application đã duyệt hoặc chờ duyệt) và <b>ngày lễ</b> không cần log. Mỗi ngày phải log đủ <b>8 giờ</b> (nghỉ nửa ngày: 4 giờ), log ít hơn là <b>thiếu giờ</b>. Đơn <b>làm việc online</b> không phải nghỉ, vẫn phải log đủ.</p>
+  <p class="sub">Giờ log mỗi ngày = <b>Timesheet ERP + time log SynergyHub</b> (tính cả log chờ duyệt, không tính log bị từ chối): ai đã log, ai chưa log ngày nào. Ngày <b>nghỉ phép cả ngày</b> (đơn Leave Application đã duyệt hoặc chờ duyệt) và <b>ngày lễ</b> không cần log. Mỗi ngày phải log đủ <b>8 giờ</b> (nghỉ nửa ngày: 4 giờ), log ít hơn là <b>thiếu giờ</b>. Đơn <b>làm việc online</b> không phải nghỉ, vẫn phải log đủ.</p>
 
   <div class="panel">
     <div class="bar">
@@ -102,7 +103,7 @@
       <div class="legend">
         <span class="cell s-logged">Đủ giờ</span><span class="cell s-short">Thiếu giờ</span><span class="cell s-missing">Chưa log</span><span class="cell s-today">Hôm nay chưa log</span>
         <span class="cell s-leave">Nghỉ phép</span><span class="cell s-holiday">Ngày lễ</span><span class="cell s-future">Chưa đến</span>
-        <span>· Số trong ô = giờ đã log (cần 8h/ngày, ½ phép cần 4h, ô có dấu ½) · gạch xanh dưới ô = ngày làm online (vẫn phải log đủ) · rê chuột vào ô để xem chi tiết.</span>
+        <span>· Số trong ô = giờ đã log (cần 8h/ngày, ½ phép cần 4h, ô có dấu ½) · gạch xanh dưới ô = ngày làm online (vẫn phải log đủ) · viền tím trên ô = có giờ log ở SynergyHub · rê chuột vào ô để xem chi tiết.</span>
       </div>
     </div>
     <div class="two">
@@ -159,7 +160,7 @@ async function load(refresh){
   const qs = new URLSearchParams({ month }); if (members) qs.set('members', members); if (refresh) qs.set('refresh', '1');
   history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(Object.assign({ month }, members ? { members } : {})).toString());
   localStorage.setItem('tsMembers', members);
-  $('loadBtn').disabled = true; setStatus('Đang lấy timesheet tháng ' + mLabel(month) + ' từ ERP…');
+  $('loadBtn').disabled = true; setStatus('Đang lấy timesheet tháng ' + mLabel(month) + ' từ ERP và SynergyHub…');
   try {
     const r = await fetch('/api/ticket/timesheet?' + qs.toString(), { credentials: 'same-origin' });
     const d = await r.json().catch(() => ({}));
@@ -167,7 +168,7 @@ async function load(refresh){
     if (!r.ok) throw new Error(d.error || ('Lỗi HTTP ' + r.status));
     data = d; allMembers = d.allMembers || []; renderChips();
     render(d);
-    setStatus('Xong — ' + d.rows.length + ' thành viên Support, ' + d.meta.timesheetLogs + ' dòng log, ' + d.meta.leaves + ' đơn nghỉ phép' + (d.cached ? ' (dữ liệu tạm lưu ≤ 5 phút, bấm ⟳ để lấy mới)' : '') + '.');
+    setStatus('Xong — ' + d.rows.length + ' thành viên Support, ' + d.meta.timesheetLogs + ' dòng log ERP, ' + (d.meta.synergyOk ? d.meta.synergyLogs + ' dòng log SynergyHub (cả công ty), ' : 'SynergyHub lỗi, ') + d.meta.leaves + ' đơn nghỉ phép' + (d.cached ? ' (dữ liệu tạm lưu ≤ 5 phút, bấm ⟳ để lấy mới)' : '') + '.');
   } catch (e) {
     setStatus('Lỗi: ' + e.message, true);
     if (!allMembers.length) { // lỗi lấy timesheet vẫn hiện danh sách thành viên Support để chọn
@@ -186,12 +187,13 @@ function cellTip(c, day){
   if (c.status === 'logged') t += ' ' + fmtH(c.hours) + 'h';
   if (c.leave) t += ' · ' + (c.leave.half ? 'nghỉ ½ ngày' : 'nghỉ phép') + (c.leave.type ? ' (' + c.leave.type + ')' : '') + (c.leave.approved ? '' : ' · chờ duyệt');
   if (c.holiday) t += ' · ' + c.holiday;
+  if (c.shHours > 0) t += ' · ERP ' + fmtH(c.erpHours) + 'h + SynergyHub ' + fmtH(c.shHours) + 'h' + (c.shPending > 0 ? ' (' + fmtH(c.shPending) + 'h chưa duyệt)' : '');
   if (c.timesheets && c.timesheets.length) t += ' · Timesheet: ' + c.timesheets.join(', ');
   return t;
 }
 function miniCell(c, day){
   const txt = c.status === 'logged' || c.status === 'short' || (c.hours > 0 && c.status !== 'leave') ? fmtH(c.hours) : SHORT[c.status];
-  return '<span class="mc s-' + c.status + (c.online ? ' on-line' : '') + '" title="' + esc(cellTip(c, day)) + '">' + txt + (c.leave && c.leave.half ? '½' : '') + '</span>';
+  return '<span class="mc s-' + c.status + (c.online ? ' on-line' : '') + (c.shHours > 0 ? ' sh' : '') + '" title="' + esc(cellTip(c, day)) + '">' + txt + (c.leave && c.leave.half ? '½' : '') + '</span>';
 }
 function cellHtml(c, d){
   let sub = '';
@@ -213,7 +215,7 @@ function render(d){
     + '<div class="kpi ok"><div class="l">Đã log đủ</div><div class="v">' + s.ok + '</div><div class="d">' + (s.today ? s.today + ' người còn hôm nay chưa log' : '&nbsp;') + '</div></div>'
     + '<div class="kpi bad"><div class="l">Chưa log đủ</div><div class="v">' + s.missing + '</div><div class="d">Thiếu tổng ' + s.missingDays + ' ngày</div></div>'
     + '<div class="kpi lv"><div class="l">Ngày nghỉ phép</div><div class="v">' + s.leaveDays + '</div><div class="d">Không cần log</div></div>'
-    + '<div class="kpi"><div class="l">Tổng giờ log</div><div class="v">' + fmtH(s.hours) + 'h</div><div class="d">' + s.workDays + ' ngày T2–T6 trong tháng ' + mLabel(d.month.key) + '</div></div>';
+    + '<div class="kpi"><div class="l">Tổng giờ log</div><div class="v">' + fmtH(s.hours) + 'h</div><div class="d">ERP + SynergyHub · ' + s.workDays + ' ngày T2–T6 trong tháng ' + mLabel(d.month.key) + '</div></div>';
   $('tblTitle').textContent = 'Chi tiết theo ngày — tháng ' + mLabel(d.month.key) + ' (' + s.workDays + ' ngày Thứ 2 → Thứ 6)';
   const wk = x => x.label === 'T2' ? ' wk' : '';
   $('tbl').innerHTML = '<table class="grid"><colgroup><col class="nm">' + d.days.map(() => '<col>').join('') + '<col class="sm"><col class="sm"><col class="sm"><col class="sm"><col class="rs"></colgroup><thead><tr><th style="padding-left:8px">Thành viên</th>' + d.days.map(x => '<th class="d' + wk(x) + '">' + x.label + '<small>' + x.key.slice(8, 10) + '</small></th>').join('') + '<th class="c">Ngày đủ</th><th class="c">Nghỉ phép</th><th class="c">Thiếu</th><th class="c">Tổng giờ</th><th class="c">Kết quả</th></tr></thead><tbody>'

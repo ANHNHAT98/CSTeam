@@ -253,4 +253,53 @@ function normalizeTasks(msg) {
   return { tasks, diagnostics };
 }
 
-module.exports = { normalizeTasks, fetchAllPages, METHODS, findRows, toObjects, normalizeTimeLogs, normalizeProjects, key };
+/**
+ * Giờ công theo NGÀY của mọi nhân viên trong khoảng (trang Timesheet tháng) → { logs:[{employee, employee_name, day, hours, status, ref, erpTimesheet}], info }.
+ * Trang 1 cho biết tổng số dòng + cỡ trang thật (SynergyHub chặn 100 dòng/trang) → các trang còn lại gọi song song.
+ * 1 time log có nhiều dòng: dùng `hours` của từng dòng, KHÔNG dùng `total_hours` (tổng cả time log, lặp lại ở mỗi dòng).
+ */
+async function fetchDailyLogs(call, { from_date, to_date, concurrency = 6, maxPages = 300 }) {
+  const base = { from_date, to_date, employee: '', department: '', project: '', activity_type: '', approval_status: '' };
+  const ask = (page, size, offset) => call({ ...base, page, page_number: page, page_no: page, page_size: size, limit: size, per_page: size, page_length: size, offset, start: offset });
+  const first = await ask(1, 500, 0);
+  const f1 = findRows(first);
+  const info = { total: reportedTotal(pageMeta(first)), fetched: 0, pages: 1, incomplete: false };
+  if (!f1) { const e = new Error('phản hồi không có danh sách time log'); e.code = 'SH_SHAPE'; throw e; }
+  let found = [f1]; const size = f1.rows.length;
+  if (size && info.total && info.total > size) {
+    const pages = Math.ceil(info.total / size); const last = Math.min(pages, maxPages); const rest = new Array(last - 1); let i = 0;
+    const sigOf = (f) => JSON.stringify([f.rows.length, f.rows[0], f.rows[f.rows.length - 1]]);
+    const sig1 = sigOf(f1);
+    await Promise.all(Array.from({ length: Math.min(concurrency, rest.length) }, async () => {
+      while (i < rest.length) {
+        const k = i++; const f = findRows(await ask(k + 2, size, (k + 1) * size));
+        rest[k] = f && f.rows.length && sigOf(f) !== sig1 ? f : null; // trang trùng trang 1 = hàm không nhận tham số trang
+      }
+    }));
+    found = found.concat(rest.filter(Boolean)); info.pages = found.length;
+  } else if (size && !info.total && size >= 100) { // không báo tổng → lấy tuần tự tới khi hết
+    const r = await fetchAllPages(call, base, { pageSize: size, maxPages });
+    found = [findRows(r.message)]; info.pages = r.info.pages; info.incomplete = /dừng ở|trùng/.test(r.info.stopped);
+  }
+  const objs = found.flatMap((f) => toObjects(f)).flatMap((o) => {
+    if (!o.__children || !o.__children.length) return [o];
+    const { __children, ...parent } = o; for (const k of Object.keys(parent)) if (/(hour|hrs|duration|total|gio)/.test(k)) delete parent[k];
+    return __children.map((c) => ({ ...parent, ...c }));
+  });
+  info.fetched = found.reduce((a, f) => a + f.rows.length, 0);
+  if (info.total && info.fetched < info.total) info.incomplete = true;
+  const logs = []; info.skipped = 0;
+  for (const o of objs) {
+    const d = pick(o, ['log_date', 'work_date', 'logged_date', 'time_log_date', 'date', 'posting_date', 'from_time', 'start_time']);
+    const h = pick(o, HOURS); const emp = pick(o, ['employee', 'user', 'user_id', 'email', 'owner']); const nm = pick(o, ['employee_name', 'full_name', 'user_name', 'member_name']);
+    const day = d ? isoDay(d.value) : ''; const hours = h ? toHours(h.value) : 0;
+    if (!day || !(hours > 0) || (!emp && !nm)) { info.skipped++; continue; }
+    const st = pick(o, ['approval_status', 'status', 'workflow_state']); const ref = pick(o, ['timelog_id', 'time_log_id', 'time_log', 'name', 'id']);
+    const ts = pick(o, ['timesheet', 'timesheet_id', 'erp_timesheet', 'timesheet_name']);
+    logs.push({ employee: emp ? String(emp.value).trim() : '', employee_name: nm ? String(nm.value).trim() : '', day, hours, status: st ? String(st.value).trim() : '', ref: ref ? String(ref.value) : '', erpTimesheet: ts ? String(ts.value) : '' });
+  }
+  if (objs.length && !logs.length) { const e = new Error(`có ${objs.length} dòng time log nhưng không nhận ra cột ngày / giờ / nhân viên (cột: ${allKeys(objs).slice(0, 20).join(', ')})`); e.code = 'SH_SHAPE'; throw e; }
+  return { logs, info };
+}
+
+module.exports = { fetchDailyLogs, normalizeTasks, fetchAllPages, METHODS, findRows, toObjects, normalizeTimeLogs, normalizeProjects, key };
