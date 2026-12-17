@@ -44,6 +44,7 @@ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
 .ops-topbar .crumb{font-size:12px;color:#94a3b8;font-family:monospace;}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="/vendor/unrar.js"></script>
 </head>
 <body>
 <div class="ops-topbar">
@@ -58,10 +59,10 @@ code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}
   <div class="card">
     <h2>1. Đưa dữ liệu vào</h2>
 
-    <div class="filegroup-label">📁 Cách A — Upload 1 file ZIP tổng chứa các file zip gói dev (vd PL11.zip)</div>
-    <input id="topZipInput" type="file" accept=".zip">
+    <div class="filegroup-label">📁 Cách A — Upload 1 file tổng (.zip / .rar) chứa các gói dev .zip / .rar (vd PL11.zip)</div>
+    <input id="topZipInput" type="file" accept=".zip,.rar">
 
-    <div class="filegroup-label" style="margin-top:16px">📂 Cách B — Chọn trực tiếp thư mục gốc trên máy (không cần zip trước)</div>
+    <div class="filegroup-label" style="margin-top:16px">📂 Cách B — Chọn trực tiếp thư mục gốc trên máy (không cần zip trước, đọc mọi gói .zip / .rar trong thư mục)</div>
     <input id="folderInput" type="file" webkitdirectory multiple>
 
     <div id="loadStatus" class="status info" style="margin-top:12px">Chưa có dữ liệu.</div>
@@ -120,14 +121,15 @@ var state = {
   deploy: [],      // bin / Views / Scripts gom chung, bản mới nhất: {outPath, cat, content, date, pkg}
   pkgFiles: [],    // file giữ trong SQL/<gói>/...: {outPath, cat(sql|runall|rollback|other), content, pkg, order, innerPath}
   history: {},     // outPath -> [{pkg, date}] các gói từng có file này
-  procList: []
+  procList: [],
+  skipped: []      // file đưa vào nhưng không gom được
 };
 
 /* ---------- Tên gói dev → ngày, lần, tên thư mục chuẩn ----------
    Dev đặt tên nhiều kiểu: 20261012_01_AR10200 · 20261012_01_OM20870_PL11 · OM45400_20261007_01 · [Crs]OM45400_20261018_02.
    Thư mục chuẩn luôn bắt đầu bằng ngày: YYYYMMDD_NN_<màn hình>[_hậu tố] → sắp theo tên là đúng thứ tự cũ → mới. */
 function parsePackageName(zipName){
-  var base=String(zipName).replace(/\.zip$/i,"").trim();
+  var base=String(zipName).replace(/\.(zip|rar)$/i,"").trim();
   var crs=/^\[crs\]\s*/i.test(base); base=base.replace(/^\[crs\]\s*/i,"");
   var m=/^(\d{8})_(\d+)_(.+)$/.exec(base), date, seq, rest;
   if(m){ date=m[1]; seq=parseInt(m[2],10); rest=m[3]; }
@@ -152,49 +154,73 @@ function classify(path){
   if(parts.length===1 && EXT_DEPLOY[ext]){ // file nằm lẻ ở gốc gói (vd OM45400.dll) → đưa vào đúng nhóm
     var c=EXT_DEPLOY[ext]; return { cat:c, outPath:"App/"+(c==="bin"?"bin":c==="view"?"Views":"Scripts")+"/"+path };
   }
-  var isRollback=parts.some(function(p){ return /^rollback$/i.test(p); }) || /^rollback/i.test(parts[parts.length-1]);
+  // Thư mục ROLLBACK, ROLLBACK_P6, Rollback_xxx… hoặc tên file có chữ rollback → KHÔNG BAO GIỜ đưa vào SQL gộp
+  var isRollback=parts.some(function(p){ return /^rollback/i.test(p); }) || /(^|[_\-. ])rollback([_\-. ]|$)/i.test(parts[parts.length-1]);
   if(ext==="sql") return { cat: isRollback?"rollback":(/_RUN_ALL\.sql$/i.test(path)?"runall":"sql"), outPath:null };
   return { cat: isRollback?"rollback":"other", outPath:null };
 }
 
-/* ---------- Lấy danh sách gói từ 2 kiểu đưa vào ---------- */
-async function topZipModeEntries(topZipFile){
-  var topZip=await JSZip.loadAsync(await topZipFile.arrayBuffer());
-  var out=[];
-  topZip.forEach(function(relPath,entry){
-    if(entry.dir || !/\.zip$/i.test(relPath) || /(^|\/)__MACOSX\//.test(relPath)) return;
-    var segs=relPath.split("/");
-    out.push({ folder: segs.length>=2 ? segs[segs.length-2] : "", zipFileName: segs[segs.length-1], date: entry.date || null,
-      getBuffer: function(){ return entry.async("arraybuffer"); } });
-  });
+/* ---------- Mở file nén .zip / .rar → [{path, date, getBuffer}] ----------
+   Ngày trong file nén là giờ trên máy dev, không có múi giờ: giữ ở dạng UTC = giờ máy dev (giống JSZip), hiển thị bằng getUTC*. */
+var ARCHIVE_RE=/\.(zip|rar)$/i, OTHER_ARCHIVE_RE=/\.(7z|tar|gz|tgz|bz2|xz|r\d\d|z\d\d|\d{3})$/i, LOOSE_RE=/\.(sql|dll|exe|js|css|cshtml|aspx|ascx|master)$/i;
+function isJunk(path){ return /(^|\/)(__MACOSX\/|\._|\.DS_Store$|Thumbs\.db$)/i.test(path); }
+async function openArchive(name, buf){
+  var h=new Uint8Array(buf.slice(0,4)), isRar=h[0]===0x52 && h[1]===0x61 && h[2]===0x72 && h[3]===0x21; // "Rar!" — xem nội dung, không tin đuôi file
+  if(isRar){
+    if(typeof readRar==="undefined") throw new Error("chưa tải được phần đọc .rar (/vendor/unrar.js), hãy tải lại trang");
+    return (await readRar(buf)).map(function(f){
+      var d=new Date(f.time+"Z");
+      return { path:f.path, date:isNaN(d)?null:d, getBuffer:async function(){ return f.content; } };
+    });
+  }
+  var zip=await JSZip.loadAsync(buf), out=[];
+  zip.forEach(function(p,entry){ if(!entry.dir) out.push({ path:p, date:entry.date||null, getBuffer:function(){ return entry.async("arraybuffer"); } }); });
   return out;
 }
-function folderModeEntries(fileList){
-  return Array.from(fileList||[]).filter(function(f){ return /\.zip$/i.test(f.name); }).map(function(f){
-    var segs=(f.webkitRelativePath||f.name).split("/");
-    return { folder: segs.length>=2 ? segs[segs.length-2] : "", zipFileName: f.name, date: f.lastModified ? new Date(f.lastModified) : null,
-      getBuffer: function(){ return f.arrayBuffer(); } };
+
+/* ---------- Lấy danh sách gói từ 2 kiểu đưa vào ----------
+   state.skipped = file không gom được (vd .7z, file lẻ nằm ngoài gói) → luôn báo ra màn hình, không bỏ qua im lặng. */
+function pickPackages(list){
+  state.skipped=[];
+  return list.filter(function(f){
+    if(isJunk(f.path)) return false;
+    if(ARCHIVE_RE.test(f.path)) return true;
+    if(OTHER_ARCHIVE_RE.test(f.path) || LOOSE_RE.test(f.path)) state.skipped.push(f.path);
+    return false;
+  }).map(function(f){
+    var segs=f.path.split("/");
+    return { folder: segs.length>=2 ? segs[segs.length-2] : "", zipFileName: segs[segs.length-1], date:f.date, getBuffer:f.getBuffer };
   });
+}
+async function topZipModeEntries(topZipFile){
+  var list=await openArchive(topZipFile.name, await topZipFile.arrayBuffer());
+  list.forEach(function(f){ f.path=f.path.replace(/\\/g,"/"); });
+  return pickPackages(list);
+}
+function folderModeEntries(fileList){
+  return pickPackages(Array.from(fileList||[]).map(function(f){
+    var d=f.lastModified ? new Date(f.lastModified) : null;
+    return { path:f.webkitRelativePath||f.name, date: d ? new Date(d.getTime()-d.getTimezoneOffset()*60000) : null, getBuffer:function(){ return f.arrayBuffer(); } };
+  }));
 }
 
 /* ---------- Đọc từng gói: bỏ thư mục gốc bọc ngoài, chuẩn hoá dấu \ ---------- */
 async function readPackage(e){
-  var zip=await JSZip.loadAsync(await e.getBuffer());
+  var list=await openArchive(e.zipFileName, await e.getBuffer());
   var files=[];
-  zip.forEach(function(p,entry){
-    if(entry.dir) return;
-    var path=p.replace(/\\/g,"/").replace(/^\/+/,"");
+  list.forEach(function(entry){
+    var path=entry.path.replace(/\\/g,"/").replace(/^\/+/,"");
     if(!path || /\/$/.test(path)) return; // zip tạo trên Windows: thư mục "Scripts\" lưu như 1 file rỗng
-    if(/(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$)/i.test(path)) return;
+    if(isJunk(path)) return;
     files.push({ path:path, entry:entry });
   });
   // Gói có 1 thư mục gốc bọc ngoài (vd 20261207_02_OM45400/bin/...) → bỏ lớp đó
   var tops={}; files.forEach(function(f){ tops[f.path.split("/")[0]]=true; });
   var topNames=Object.keys(tops);
-  if(topNames.length===1 && files.every(function(f){ return f.path.indexOf("/")>0; }) && !DEPLOY_FOLDER[topNames[0].toLowerCase()] && !/^(0\.sql|sql|updatesql|rollback)$/i.test(topNames[0])){
+  if(topNames.length===1 && files.every(function(f){ return f.path.indexOf("/")>0; }) && !DEPLOY_FOLDER[topNames[0].toLowerCase()] && !/^(0\.sql.*|sql|updatesql|rollback.*)$/i.test(topNames[0])){
     var cut=topNames[0].length+1; files.forEach(function(f){ f.path=f.path.slice(cut); });
   }
-  for(var i=0;i<files.length;i++){ files[i].content=await files[i].entry.async("arraybuffer"); files[i].date=files[i].entry.date||null; delete files[i].entry; }
+  for(var i=0;i<files.length;i++){ files[i].content=await files[i].entry.getBuffer(); files[i].date=files[i].entry.date||null; delete files[i].entry; }
   return files;
 }
 
@@ -210,7 +236,7 @@ async function processEntries(entries){
   pkgs.forEach(function(p){
     if(p.info.date) return;
     var d=p.files.reduce(function(mx,f){ return f.date && (!mx || f.date>mx) ? f.date : mx; }, p.zipDate||null);
-    p.info.date=d ? d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()) : "99999999"; p.info.noDate=true;
+    p.info.date=d ? d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate()) : "99999999"; p.info.noDate=true;
     p.info.name=p.info.date+"_00_"+p.info.name;
   });
   pkgs.sort(function(a,b){ return a.info.date.localeCompare(b.info.date) || a.info.seq-b.info.seq || a.info.name.localeCompare(b.info.name); });
@@ -226,7 +252,7 @@ async function processEntries(entries){
       if(c.outPath){
         var key=c.outPath.toLowerCase(), prev=latest[key], warn=null;
         if(prev && f.date && prev.date && f.date.getTime()<prev.date.getTime())
-          warn="Gói "+p.dir+" mới hơn nhưng NGÀY BUILD file ("+f.date.toLocaleString("vi-VN")+") lại cũ hơn bản của gói "+prev.pkg+" ("+prev.date.toLocaleString("vi-VN")+"): kiểm tra dev có gói nhầm file cũ không.";
+          warn="Gói "+p.dir+" mới hơn nhưng NGÀY BUILD file ("+fmtDate(f.date)+") lại cũ hơn bản của gói "+prev.pkg+" ("+fmtDate(prev.date)+"): kiểm tra dev có gói nhầm file cũ không.";
         (history[key]=history[key]||[]).push({ pkg:p.dir, date:f.date });
         latest[key]={ outPath:c.outPath, cat:c.cat, content:f.content, date:f.date, pkg:p.dir, order:p.order, innerPath:f.path, warn:warn };
       } else {
@@ -239,15 +265,16 @@ async function processEntries(entries){
   return { pkgs:pkgs, deploy:deploy, pkgFiles:pkgOut, history:history };
 }
 
-/* ---------- SQL gộp: các gói từ cũ → mới; trong 1 gói theo số đầu tên file (1xxx → 2xxx → 3xxx) ----------
+/* ---------- SQL gộp: các gói từ cũ → mới; trong 1 gói chạy hết 0.SQL rồi tới 0.SQL_P6, 0.SQL_P7…; mỗi phần theo số đầu tên file (1xxx → 2xxx → 3xxx) ----------
    Bỏ file RUN_ALL (đã gộp sẵn của dev, tránh chạy 2 lần) và file Rollback. Mỗi file kết thúc bằng GO để không dính batch. */
 var dec=new TextDecoder("utf-8");
 function sqlText(buf){ return dec.decode(buf).replace(/^﻿/,"").replace(/\r\n/g,"\n"); }
 function fileNum(name){ var m=/^(\d+)_/.exec(name); return m ? parseInt(m[1],10) : 999999; }
+function sqlPhase(path){ var m=/^[^\/]*SQL_P(\d+)\//i.exec(path); return m ? parseInt(m[1],10) : 0; }
 function sortedSql(list){
   return list.filter(function(f){ return f.cat==="sql"; }).sort(function(a,b){
     var fa=a.innerPath.split("/").pop(), fb=b.innerPath.split("/").pop();
-    return a.order-b.order || fileNum(fa)-fileNum(fb) || a.innerPath.localeCompare(b.innerPath);
+    return a.order-b.order || sqlPhase(a.innerPath)-sqlPhase(b.innerPath) || fileNum(fa)-fileNum(fb) || a.innerPath.localeCompare(b.innerPath);
   });
 }
 function buildMergedSql(pkgFiles, rootName){
@@ -285,7 +312,7 @@ function detectObjects(pkgFiles){
 }
 
 /* ---------- Giao diện ---------- */
-function fmtDate(d){ return d ? pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear()+" "+pad(d.getHours())+":"+pad(d.getMinutes()) : "—"; }
+function fmtDate(d){ return d ? pad(d.getUTCDate())+"/"+pad(d.getUTCMonth()+1)+"/"+d.getUTCFullYear()+" "+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes()) : "—"; }
 function renderAll(){
   var pk=state.pkgs, dep=state.deploy, pf=state.pkgFiles;
   var cnt={bin:0,view:0,script:0}; dep.forEach(function(e){ cnt[e.cat]++; });
@@ -298,9 +325,14 @@ function renderAll(){
     +(warnCount?"<br>⚠ "+warnCount+" file có ngày build NGƯỢC với thứ tự gói: xem dòng đánh dấu ⚠ bên dưới.":"")
     +(errPk.length?"<br>⚠ Không đọc được: "+errPk.map(function(p){ return esc(p.zipFileName)+" ("+esc(p.error)+")"; }).join(", "):"")
     +(noDate.length?"<br>⚠ Tên gói không có ngày, đã lấy theo ngày build file: "+noDate.map(function(p){ return esc(p.zipFileName); }).join(", "):"");
-  $("collisionWarning").style.display="none"; $("unknownWarning").style.display="none";
+  // Nói rõ vì sao số thư mục trong SQL/ ít hơn số gói
+  var noSql=pk.filter(function(p){ return !p.error && !p.counts.hasSql; });
+  if(noSql.length) $("auditSummary").innerHTML+="<br>ℹ Gói không có SQL nên không có thư mục trong SQL/: "+noSql.map(function(p){ return esc(p.dir); }).join(", ")+".";
+  $("collisionWarning").style.display="none";
+  $("unknownWarning").style.display=state.skipped.length?"block":"none";
+  $("unknownWarning").innerHTML=state.skipped.length ? "⚠ <b>"+state.skipped.length+" file KHÔNG được gom</b> (tool chỉ đọc gói .zip / .rar): "+state.skipped.slice(0,10).map(esc).join(", ")+(state.skipped.length>10?"…":"")+". Hãy nén lại thành .zip rồi gom lại nếu cần." : "";
 
-  $("pkgList").innerHTML="<table><thead><tr><th>#</th><th>Thư mục gói (cũ → mới)</th><th>File zip gốc</th><th>bin</th><th>Views</th><th>Scripts</th><th>SQL</th><th>Rollback</th></tr></thead><tbody>"
+  $("pkgList").innerHTML="<table><thead><tr><th>#</th><th>Thư mục gói (cũ → mới)</th><th>File gói gốc</th><th>bin</th><th>Views</th><th>Scripts</th><th>SQL</th><th>Rollback</th></tr></thead><tbody>"
     +pk.map(function(p){ var c=p.counts||{}; return "<tr><td>"+p.order+"</td><td><b>"+esc(p.dir)+"</b></td><td>"+esc(p.zipFileName)+(p.folder?" <span class='muted'>("+esc(p.folder)+")</span>":"")+"</td><td>"+(c.bin||"")+"</td><td>"+(c.view||"")+"</td><td>"+(c.script||"")+"</td><td>"+((c.sql||0)+(c.runall||0)||"")+"</td><td>"+(c.rollback||"")+"</td></tr>"; }).join("")+"</tbody></table>";
 
   $("auditList").innerHTML="<table><thead><tr><th>Loại</th><th>Đường dẫn trong "+esc(rootName())+"</th><th>Lấy từ gói</th><th>Size</th><th>Ngày build</th></tr></thead><tbody>"
@@ -331,7 +363,7 @@ async function runPipeline(entries, sourceLabel){
   $("loadStatus").textContent="⏳ Đang đọc các gói trong "+sourceLabel+"...";
   try{
     if(typeof JSZip==="undefined"){ $("loadStatus").className="status bad"; $("loadStatus").textContent="Không tải được thư viện JSZip (cần internet để tải cdnjs.cloudflare.com lần đầu)."; return; }
-    if(!entries.length){ $("loadStatus").className="status bad"; $("loadStatus").textContent="Không tìm thấy file .zip gói dev nào trong "+sourceLabel+"."; return; }
+    if(!entries.length){ $("loadStatus").className="status bad"; $("loadStatus").textContent="Không tìm thấy gói dev .zip / .rar nào trong "+sourceLabel+"."+(state.skipped.length?" Có "+state.skipped.length+" file nằm ngoài gói: "+state.skipped.slice(0,5).join(", ")+(state.skipped.length>5?"…":""):""); return; }
     var r=await processEntries(entries);
     state.pkgs=r.pkgs; state.deploy=r.deploy; state.pkgFiles=r.pkgFiles; state.history=r.history;
     $("loadStatus").className="status ok";
@@ -345,7 +377,9 @@ async function runPipeline(entries, sourceLabel){
 }
 $("topZipInput").addEventListener("change",async function(e){
   var f=e.target.files && e.target.files[0]; if(!f) return;
-  runPipeline(await topZipModeEntries(f), "file ZIP \""+f.name+"\"");
+  var entries; try{ entries=await topZipModeEntries(f); }
+  catch(err){ $("loadStatus").className="status bad"; $("loadStatus").textContent="Không mở được "+f.name+": "+err.message; return; }
+  runPipeline(entries, "file \""+f.name+"\"");
 });
 $("folderInput").addEventListener("change",function(e){ runPipeline(folderModeEntries(e.target.files), "thư mục đã chọn"); });
 
