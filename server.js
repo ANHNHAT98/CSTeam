@@ -836,8 +836,29 @@ app.get('/api/synergyhub/task-form', requireAuth, async (req, res) => {
     res.json(form);
   } catch (e) { shError(res, 'task-form', e); }
 });
-const shTextToHtml = (t) => String(t || '').replace(/\r\n?/g, '\n').trim().split(/\n{2,}/).filter(Boolean)
-  .map((p) => `<p>${p.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/\n/g, '<br>')}</p>`).join('');
+/** Mô tả task (chữ thường hoặc markdown đơn giản do AI sinh: ### tiêu đề, - / 1. danh sách, **đậm**, `code`) → HTML cho ô soạn thảo SynergyHub. */
+function shTextToHtml(t) {
+  const escH = (x) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const inline = (x) => escH(x).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const out = []; let list = null; let para = [];
+  const flushP = () => { if (para.length) { out.push(`<p>${para.map(inline).join('<br>')}</p>`); para = []; } };
+  const closeL = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const raw of String(t || '').replace(/\r\n?/g, '\n').trim().split('\n')) {
+    const l = raw.replace(/\s+$/, '');
+    let m;
+    if ((m = l.match(/^\s*[-*•]\s+(.*)$/)) || (m = l.match(/^\s*\d+[.)]\s+(.*)$/))) {
+      flushP(); const kind = /^\s*\d/.test(l) ? 'ol' : 'ul';
+      if (list !== kind) { closeL(); out.push(`<${kind}>`); list = kind; }
+      out.push(`<li>${inline(m[1])}</li>`); continue;
+    }
+    closeL();
+    if ((m = l.match(/^#{1,6}\s+(.*)$/))) { flushP(); out.push(`<h4>${inline(m[1])}</h4>`); continue; }
+    if (!l.trim()) { flushP(); continue; }
+    para.push(l);
+  }
+  flushP(); closeL();
+  return out.join('');
+}
 app.post('/api/synergyhub/task', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   const b = req.body || {};
