@@ -789,6 +789,114 @@ app.get('/api/synergyhub/tasks', requireAuth, async (req, res) => {
     res.json({ method: out.method, total: out.tasks.length, diagnostics: out.diagnostics, sample: out.tasks.slice(0, 5) });
   } catch (e) { res.status(502).json({ error: e.message, tried: e.tried || [] }); }
 });
+/* ---------- SynergyHub: tạo task (tab "Task SynergyHub" ở trang Tạo Ticket) ----------
+   Dùng đúng các hàm mà trang SynergyHub gọi, bằng tài khoản ERP của server (task ghi người tạo = tài khoản đó):
+   GET  /api/synergyhub/task-form?project=<ID dự án hoặc link #/projects/ID> → dự án, thành viên, loại task, epic, sprint
+   POST /api/synergyhub/task {project, subject, description, sh_task_type, priority, status, exp_start_date, exp_end_date,
+        assignees[], sh_epic, sh_sprint, story_points, dry_run, force} → synergyhub.api.tasks.save_task(task_dict) */
+const SH_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+const SH_NEW_STATUSES = ['Open', 'Working']; // trang SynergyHub chỉ cho 2 trạng thái này khi tạo task mới
+const shMsg = (b) => (b && b.message !== undefined ? b.message : b);
+const shRecent = new Map(); // chống bấm tạo trùng: project|subject -> thời điểm
+function shProjectId(v) {
+  let s = String(v || '').trim();
+  const m = s.match(/#\/projects\/([^/?#\s]+)/); if (m) { try { s = decodeURIComponent(m[1]); } catch (_) { s = m[1]; } }
+  return /^[^<>"'`\\/#?]{2,140}$/.test(s) ? s : '';
+}
+async function shTaskForm(project) {
+  const list = (doctype, fields, filters) => erp.callMethod('frappe.client.get_list', { doctype, fields, filters, limit_page_length: 0 }).then(shMsg);
+  const [proj, members, types, epics, sprints] = await Promise.all([
+    list('Project', ['name', 'project_name', 'status', 'project_type'], { name: project }),
+    erp.callMethod('synergyhub.api.projects.get_project_team_members', { project_id: project }).then(shMsg),
+    list('SH Task Type', ['name', 'type_name'], {}),
+    list('SH Epic', ['name', 'title', 'status'], { project, status: ['!=', 'Completed'] }),
+    list('SH Sprint', ['name', 'title', 'sh_epic', 'status', 'start_date', 'end_date'], { project, status: ['!=', 'Completed'] }),
+  ]);
+  const arr = (x) => (Array.isArray(x) ? x : (x && (x.data || x.members || x.team_members)) || []);
+  const p = arr(proj)[0] || (arr(members).length ? { name: project } : null); // không đọc được Project nhưng có thành viên → vẫn dùng
+  if (!p) return null;
+  const seen = new Set();
+  return {
+    project: { id: p.name, name: p.project_name || p.name, status: p.status || '', type: p.project_type || '' },
+    members: arr(members).map((m) => ({ user: String(m.user || m.email || '').toLowerCase(), name: m.full_name || m.user || '', role: m.role || '' }))
+      .filter((m) => m.user && !seen.has(m.user) && seen.add(m.user)),
+    types: arr(types).map((t) => t.name).filter(Boolean),
+    epics: arr(epics).map((e) => ({ id: e.name, title: e.title || e.name, status: e.status || '' })),
+    sprints: arr(sprints).map((s) => ({ id: s.name, title: s.title || s.name, epic: s.sh_epic || '', status: s.status || '', start: s.start_date || '', end: s.end_date || '' })),
+    priorities: SH_PRIORITIES, statuses: SH_NEW_STATUSES,
+  };
+}
+app.get('/api/synergyhub/task-form', requireAuth, async (req, res) => {
+  if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
+  const project = shProjectId(req.query.project);
+  if (!project) return res.status(400).json({ error: 'Nhập ID dự án SynergyHub hoặc dán link dạng …/synergyhub#/projects/<ID>.' });
+  try {
+    const form = await shTaskForm(project);
+    if (!form) return res.status(404).json({ error: `Không thấy dự án "${project}" trên SynergyHub (hoặc tài khoản ERP của server không xem được).` });
+    res.json(form);
+  } catch (e) { shError(res, 'task-form', e); }
+});
+const shTextToHtml = (t) => String(t || '').replace(/\r\n?/g, '\n').trim().split(/\n{2,}/).filter(Boolean)
+  .map((p) => `<p>${p.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/\n/g, '<br>')}</p>`).join('');
+app.post('/api/synergyhub/task', requireAuth, async (req, res) => {
+  if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
+  const b = req.body || {};
+  const project = shProjectId(b.project);
+  if (!project) return res.status(400).json({ error: 'Thiếu hoặc sai dự án SynergyHub.' });
+  const subject = String(b.subject || '').replace(/\s+/g, ' ').trim();
+  if (!subject) return res.status(400).json({ error: 'Nhập tiêu đề task (Subject).' });
+  if (subject.length > 140) return res.status(400).json({ error: 'Tiêu đề tối đa 140 ký tự.' });
+  const description = String(b.description || '');
+  if (description.length > 20000) return res.status(400).json({ error: 'Mô tả quá dài (tối đa 20.000 ký tự).' });
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const start = String(b.exp_start_date || ''); const end = String(b.exp_end_date || '');
+  if ((start && !DATE_RE.test(start)) || (end && !DATE_RE.test(end))) return res.status(400).json({ error: 'Ngày phải theo dạng YYYY-MM-DD.' });
+  if (start && end && end < start) return res.status(400).json({ error: 'Ngày kết thúc dự kiến phải sau ngày bắt đầu.' });
+  const priority = String(b.priority || 'Medium'); const status = String(b.status || 'Open');
+  if (!SH_PRIORITIES.includes(priority)) return res.status(400).json({ error: 'Priority không hợp lệ.' });
+  if (!SH_NEW_STATUSES.includes(status)) return res.status(400).json({ error: 'Status khi tạo chỉ được Open hoặc Working.' });
+  const sp = b.story_points === undefined || b.story_points === '' ? 0 : Number(b.story_points);
+  if (!Number.isFinite(sp) || sp < 0 || sp > 1000) return res.status(400).json({ error: 'Story points không hợp lệ.' });
+  try {
+    const form = await shTaskForm(project);
+    if (!form) return res.status(404).json({ error: `Không thấy dự án "${project}" trên SynergyHub.` });
+    const type = String(b.sh_task_type || '');
+    if (type && !form.types.includes(type)) return res.status(400).json({ error: `Loại task "${type}" không có trên SynergyHub.` });
+    const epic = String(b.sh_epic || ''); const sprint = String(b.sh_sprint || '');
+    if (epic && !form.epics.some((e) => e.id === epic)) return res.status(400).json({ error: 'Epic không thuộc dự án này (hoặc đã Completed).' });
+    const sp0 = sprint ? form.sprints.find((s) => s.id === sprint) : null;
+    if (sprint && !sp0) return res.status(400).json({ error: 'Sprint không thuộc dự án này (hoặc đã Completed).' });
+    if (sp0 && epic && sp0.epic && sp0.epic !== epic) return res.status(400).json({ error: 'Sprint đã chọn thuộc epic khác.' });
+    const raw = Array.isArray(b.assignees) ? b.assignees : String(b.assignees || '').split(/[,;\s]+/);
+    const assignees = [...new Set(raw.map((x) => String(x || '').trim().toLowerCase()).filter(Boolean))];
+    if (assignees.length > 10) return res.status(400).json({ error: 'Tối đa 10 người được giao.' });
+    const members = new Set(form.members.map((m) => m.user));
+    const notMember = assignees.filter((a) => !members.has(a));
+    if (notMember.length) return res.status(400).json({ error: `Không phải thành viên dự án: ${notMember.join(', ')}` });
+
+    const task = {
+      isNew: true, tempId: `temp_${Date.now()}`, subject, project, description: shTextToHtml(description),
+      sh_task_type: type, priority, status, exp_start_date: start, exp_end_date: end,
+      assigned_to: assignees[0] || '', assigned_to_multiple: assignees, story_points: sp,
+      sh_epic: epic || (sp0 && sp0.epic) || '', sh_sprint: sprint, depends_on_tasks: [],
+    };
+    if (b.dry_run) return res.json({ dry_run: true, task, project: form.project });
+
+    const key = `${project}|${subject.toLowerCase()}`;
+    const last = shRecent.get(key);
+    if (last && Date.now() - last < 2 * 60 * 1000 && !b.force) return res.status(409).json({ error: 'Task cùng dự án + tiêu đề vừa được tạo cách đây dưới 2 phút (nghi tạo trùng).', duplicate: true });
+
+    const msg = shMsg(await erp.callMethod('synergyhub.api.tasks.save_task', { task_dict: JSON.stringify(task) }));
+    if (msg && msg.success === false) return res.status(502).json({ error: `SynergyHub từ chối: ${msg.error || msg.message || 'không rõ lý do'}` });
+    const doc = (msg && (msg.task || msg.data)) || msg || {};
+    const name = String(doc.name || '');
+    if (!name) return res.status(502).json({ error: 'SynergyHub không trả về mã task — mở SynergyHub kiểm tra trước khi tạo lại.', response: msg });
+    shRecent.set(key, Date.now());
+    console.log(`[synergyhub/task] ${req.session && req.session.username ? req.session.username : 'user'} đã tạo ${name} (${project})${assignees.length ? ', giao ' + assignees.join(', ') : ''}`);
+    res.json({ ok: true, name, subject: doc.subject || subject, project, url: `${erp.getBaseUrl()}/synergyhub#/tasks/${encodeURIComponent(name)}/popup`, projectUrl: `${erp.getBaseUrl()}/synergyhub#/projects/${encodeURIComponent(project)}` });
+  } catch (e) { shError(res, 'task', e); }
+});
+
 app.get('/api/kpi/crplan-auto', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   try {

@@ -474,6 +474,14 @@ Trang Tạo Ticket cho **dán ảnh (Ctrl+V)**, kéo thả hoặc chọn file (�
 - `POST /api/erp/attachments` chỉ nhận mã ticket do tool vừa tạo trong 2 giờ gần nhất, chặn loại file lạ và file quá lớn.
 - Lỗi tải file không làm hỏng ticket: ticket vẫn được tạo, trang liệt kê file chưa tải được để đính kèm tay.
 - Tài khoản `ERP_USER` trên Render cần quyền đính kèm file vào Ticket. File do tài khoản này tải lên.
+
+### Tab Task SynergyHub (tạo task trong dự án SynergyHub)
+
+Trang Tạo Ticket có 2 tab: **Ticket ERP** (như trên) và **Task SynergyHub**. Ở tab SynergyHub, chọn dự án trong danh sách hoặc dán link `…/synergyhub#/projects/<ID>` rồi bấm **Mở**. Trang tải thành viên dự án, loại task, epic và sprint đang mở. Điền Subject (bắt buộc), loại, priority, status (Open/Working), ngày bắt đầu/kết thúc dự kiến, epic/sprint, story points, người được giao (chỉ thành viên dự án), mô tả. Bấm **Kiểm tra** để xem dữ liệu sẽ gửi; **Tạo task** sẽ ghi task thật.
+
+- Mở thẳng tab: `/tickets/tao-moi?tab=shub&shproject=<ID dự án>`.
+- `GET /api/synergyhub/task-form?project=` và `POST /api/synergyhub/task` gọi đúng các hàm trang SynergyHub dùng (`get_project_team_members`, `frappe.client.get_list` cho SH Task Type / SH Epic / SH Sprint, `synergyhub.api.tasks.save_task`), bằng tài khoản `ERP_USER`. Người tạo task trên SynergyHub là tài khoản này; tài khoản cần quyền tạo task trong dự án.
+- Server kiểm tra lại mọi trường (loại task, epic/sprint thuộc dự án, người được giao là thành viên), chặn tạo trùng cùng dự án + tiêu đề trong 2 phút (có nút **Vẫn tạo**).
 - Quy trình dùng AI ngoài: gửi nội dung + ảnh cho AI (Project/Skill theo file md) → AI đọc ảnh để viết **Khối 1** (dán vào ERP) hoặc **Khối 2** (JSON dán vào tool). AI không trả lại được ảnh, nên ảnh gốc được dán/tải vào tool (Khối 2) hoặc đính kèm tay trong ERP (Khối 1). Mục F trong file md hướng dẫn AI trích tên màn hình, thông báo lỗi, dữ liệu hiển thị từ ảnh và mô tả từng ảnh ("Ảnh 1: …") ở mục 7.
 
 

@@ -73,6 +73,17 @@
   .msg.info{background:#EAF1F8;border:1px solid var(--grid-line-strong);color:var(--ink);}
   code,pre{font-family:'IBM Plex Mono',monospace;font-size:12.5px;}
   pre{margin:8px 0 0;overflow:auto;}
+  .tabs{display:flex;gap:4px;border-bottom:2px solid var(--grid-line-strong);margin:0 0 18px;}
+  .tabs button{font:inherit;font-weight:600;font-size:14px;padding:9px 16px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;color:var(--muted);cursor:pointer;margin-bottom:-2px;}
+  .tabs button.on{background:var(--panel);color:var(--ink);border-color:var(--grid-line-strong);border-bottom:2px solid var(--panel);}
+  .sh-row{display:flex;gap:8px;max-width:640px;}
+  .sh-row input{flex:1;}
+  .sh-proj{font-size:13px;margin-top:8px;color:var(--muted);}
+  .sh-proj b{color:var(--ink);}
+  .sh-mem{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+  .sh-mem button{font:inherit;font-size:12.5px;padding:4px 11px;border-radius:999px;border:1px solid var(--grid-line-strong);background:#fff;color:var(--ink);cursor:pointer;}
+  .sh-mem button.on{background:var(--blueprint);border-color:var(--blueprint);color:#fff;}
+  .sh-mem button small{opacity:.7;}
 </style>
 </head>
 <body>
@@ -82,6 +93,13 @@
   <p class="sub">Form dựng tự động từ cấu trúc DocType <b>Ticket</b> trên ERP (đúng tên trường, bắt buộc, danh sách chọn). Bấm <b>Kiểm tra</b> để xem dữ liệu sẽ gửi mà chưa tạo; bấm <b>Tạo ticket</b> sẽ ghi ticket thật vào ERP bằng tài khoản <code>ERP_USER</code> của server.</p>
 
   <div class="hint" id="buildInfo" style="margin:-8px 0 10px">Trang Tạo Ticket · bản 2026-11-04.1</div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tabBtnErp" class="on">Ticket ERP</button>
+    <button type="button" role="tab" id="tabBtnShub">Task SynergyHub</button>
+  </div>
+
+  <div id="tabErp">
 
   <div class="panel" id="instrPanel">
     <h2 id="instrTitle">Hướng dẫn AI gen ticket</h2>
@@ -144,6 +162,44 @@
     </div>
     <div id="result"></div>
   </div>
+  </div><!-- /tabErp -->
+
+  <div id="tabShub" hidden>
+    <div class="panel">
+      <h2>Dự án SynergyHub</h2>
+      <div class="sh-row">
+        <input id="shProject" list="dl_shproj" autocomplete="off" placeholder="Gõ tên dự án, hoặc dán link …/synergyhub#/projects/<ID>">
+        <datalist id="dl_shproj"></datalist>
+        <button class="btn sec" type="button" id="shLoad">Mở</button>
+      </div>
+      <div class="hint" id="shProjHint">Đang tải danh sách dự án từ SynergyHub…</div>
+      <div class="sh-proj" id="shProjInfo"></div>
+    </div>
+
+    <div class="panel" id="shFormPanel" hidden>
+      <h2>Task mới</h2>
+      <div class="grid">
+        <div class="full"><label for="shSubject">Subject <span class="req">*</span></label><input id="shSubject" maxlength="140" placeholder="Tiêu đề task"></div>
+        <div><label for="shType">Loại task (Task Type)</label><select id="shType"></select></div>
+        <div><label for="shPriority">Priority</label><select id="shPriority"></select></div>
+        <div><label for="shStatus">Status</label><select id="shStatus"></select></div>
+        <div><label for="shPoints">Story points</label><input id="shPoints" type="number" min="0" step="1" value="0"></div>
+        <div><label for="shStart">Bắt đầu dự kiến</label><input id="shStart" type="date"></div>
+        <div><label for="shEnd">Kết thúc dự kiến</label><input id="shEnd" type="date"></div>
+        <div><label for="shEpic">Epic</label><select id="shEpic"></select></div>
+        <div><label for="shSprint">Sprint</label><select id="shSprint"></select></div>
+        <div class="full"><label>Người được giao <span style="font-weight:400">— thành viên dự án, bấm để chọn/bỏ</span></label><div class="sh-mem" id="shMembers"></div></div>
+        <div class="full"><label for="shDesc">Mô tả</label><textarea id="shDesc" placeholder="Nội dung task. Dòng trống = tách đoạn."></textarea></div>
+      </div>
+      <div class="actions" style="margin-top:20px">
+        <button class="btn sec" id="shCheck">Kiểm tra (không gửi)</button>
+        <button class="btn" id="shCreate">Tạo task</button>
+        <button class="btn sec" id="shReset">Xoá form</button>
+      </div>
+      <p class="hint" style="margin:10px 0 0">Task được tạo bằng tài khoản ERP của server (giống khi bấm tạo trên SynergyHub), người tạo trên SynergyHub là tài khoản đó.</p>
+      <div id="shResult"></div>
+    </div>
+  </div><!-- /tabShub -->
 </div>
 
 <script>
@@ -865,6 +921,111 @@ initCreators().then(restoreGroup);
 api('/api/erp/ticket-meta').then(m=>{ build(m); $('btnLoadJson').disabled=false; }).catch(e=>{
   $('loading').innerHTML = `<div class="msg err">Không tải được cấu trúc form: ${esc(e.message)}</div>`;
 });
+
+/* ===== Tab "Task SynergyHub": tạo task trong dự án SynergyHub (POST /api/synergyhub/task) ===== */
+const SH = { form:null, picked:new Set(), projects:null, busy:false };
+const SH_KEY = 'shTaskProject:'+(LOCKED||'*');
+function showTab(which){
+  const sh = which==='shub';
+  $('tabErp').hidden = sh; $('tabShub').hidden = !sh;
+  $('tabBtnErp').classList.toggle('on', !sh); $('tabBtnShub').classList.toggle('on', sh);
+  const u = new URL(location.href); if(sh){ u.searchParams.set('tab','shub'); if(SH.form) u.searchParams.set('shproject', SH.form.project.id); } else { u.searchParams.delete('tab'); u.searchParams.delete('shproject'); } history.replaceState(null,'',u);
+  if(sh && !SH.projects) shLoadProjects();
+  if(sh && !SH.form && $('shProject').value.trim()) shOpen(); // mở lại dự án dùng lần trước
+}
+$('tabBtnErp').onclick = ()=>showTab('erp');
+$('tabBtnShub').onclick = ()=>showTab('shub');
+function shMsg(kind, html){ $('shResult').innerHTML = `<div class="msg ${kind}">${html}</div>`; }
+async function shLoadProjects(){
+  SH.projects = [];
+  try{
+    const j = await api('/api/synergyhub/projects');
+    SH.projects = j.projects || [];
+    const hint = LOCKED ? PROJECT_LABELS[LOCKED].toLowerCase().replace(/\s+/g,'') : '';
+    const rank = p => (hint && (p.id+' '+p.label).toLowerCase().replace(/\s+/g,'').includes(hint)) ? 0 : 1;
+    const list = SH.projects.slice().sort((a,b)=>rank(a)-rank(b) || a.label.localeCompare(b.label,'vi'));
+    $('dl_shproj').innerHTML = list.map(p=>`<option value="${esc(p.id)}">${esc(p.label!==p.id?p.label:'')}${p.status?' · '+esc(p.status):''}</option>`).join('');
+    $('shProjHint').textContent = `${SH.projects.length} dự án trên SynergyHub. Chọn trong danh sách hoặc dán link dự án rồi bấm Mở.`;
+  }catch(e){ $('shProjHint').innerHTML = `Không tải được danh sách dự án (${esc(e.message)}). Vẫn có thể dán link/ID dự án rồi bấm Mở.`; }
+}
+function shProjectOf(v){
+  v = String(v||'').trim(); const m = v.match(/#\/projects\/([^/?#\s]+)/); if(m){ try{ v = decodeURIComponent(m[1]); }catch(_){ v = m[1]; } }
+  const byLabel = (SH.projects||[]).find(p=>p.label===v && p.id!==v); return byLabel ? byLabel.id : v;
+}
+function opt(v, t, sel){ return `<option value="${esc(v)}"${sel?' selected':''}>${esc(t)}</option>`; }
+function shRenderSprints(){
+  const f = SH.form; const ep = $('shEpic').value; const cur = $('shSprint').value;
+  const list = f.sprints.filter(s=>!ep || !s.epic || s.epic===ep);
+  $('shSprint').innerHTML = opt('','— Không chọn (backlog) —') + list.map(s=>opt(s.id, s.title+(s.start||s.end?` (${s.start||'?'} → ${s.end||'?'})`:'')+(s.status?' · '+s.status:''), s.id===cur)).join('');
+}
+function shRenderMembers(){
+  const f = SH.form;
+  $('shMembers').innerHTML = f.members.length ? f.members.map(m=>`<button type="button" data-u="${esc(m.user)}" class="${SH.picked.has(m.user)?'on':''}" title="${esc(m.user)}">${esc(m.name||m.user)}${m.role?` <small>${esc(m.role)}</small>`:''}</button>`).join('') : '<span class="hint">Dự án chưa có thành viên nào trên SynergyHub.</span>';
+}
+$('shMembers').onclick = e=>{ const b = e.target.closest('button[data-u]'); if(!b) return; const u=b.dataset.u; SH.picked.has(u)?SH.picked.delete(u):SH.picked.add(u); shRenderMembers(); };
+$('shEpic').onchange = shRenderSprints;
+$('shSprint').onchange = ()=>{ const s = SH.form && SH.form.sprints.find(x=>x.id===$('shSprint').value); if(s && s.epic && !$('shEpic').value){ $('shEpic').value = s.epic; } };
+async function shOpen(){
+  const id = shProjectOf($('shProject').value);
+  if(!id){ $('shProjInfo').innerHTML = '<span style="color:var(--danger)">Nhập dự án.</span>'; return; }
+  $('shProjInfo').textContent = 'Đang tải dự án…'; $('shFormPanel').hidden = true; $('shResult').innerHTML='';
+  try{
+    const f = await api('/api/synergyhub/task-form?project='+encodeURIComponent(id));
+    SH.form = f; SH.picked = new Set();
+    $('shProject').value = f.project.id;
+    try{ localStorage.setItem(SH_KEY, f.project.id); }catch(_){}
+    const u = new URL(location.href); u.searchParams.set('tab','shub'); u.searchParams.set('shproject', f.project.id); history.replaceState(null,'',u);
+    $('shProjInfo').innerHTML = `Dự án: <b>${esc(f.project.name)}</b>${f.project.name!==f.project.id?` <code>${esc(f.project.id)}</code>`:''}${f.project.type?' · '+esc(f.project.type):''}${f.project.status?' · '+esc(f.project.status):''} · ${f.members.length} thành viên · ${f.epics.length} epic · ${f.sprints.length} sprint đang mở`;
+    $('shType').innerHTML = opt('','— Chọn loại —') + f.types.map(t=>opt(t,t,false)).join('');
+    $('shPriority').innerHTML = f.priorities.map(p=>opt(p,p,p==='Medium')).join('');
+    $('shStatus').innerHTML = f.statuses.map(s=>opt(s,s,s==='Open')).join('');
+    $('shEpic').innerHTML = opt('','— Không chọn —') + f.epics.map(e=>opt(e.id, e.title+(e.status?' · '+e.status:''), false)).join('');
+    shRenderSprints(); shRenderMembers();
+    $('shFormPanel').hidden = false; $('shSubject').focus();
+  }catch(e){ $('shProjInfo').innerHTML = `<span style="color:var(--danger)">${esc(e.message)}</span>`; }
+}
+$('shLoad').onclick = shOpen;
+$('shProject').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); shOpen(); } });
+$('shProject').addEventListener('change', ()=>{ const v=$('shProject').value; if(/#\/projects\//.test(v) || (SH.projects||[]).some(p=>p.id===v)) shOpen(); });
+function shCollect(){
+  return { project: SH.form.project.id, subject: $('shSubject').value, description: $('shDesc').value, sh_task_type: $('shType').value,
+    priority: $('shPriority').value, status: $('shStatus').value, exp_start_date: $('shStart').value, exp_end_date: $('shEnd').value,
+    sh_epic: $('shEpic').value, sh_sprint: $('shSprint').value, story_points: $('shPoints').value, assignees: [...SH.picked] };
+}
+async function shSend(dry, force){
+  if(SH.busy || !SH.form) return;
+  const body = shCollect();
+  $('shSubject').classList.toggle('invalid', !body.subject.trim());
+  if(!body.subject.trim()){ shMsg('err','Nhập tiêu đề task (Subject).'); $('shSubject').focus(); return; }
+  if(!dry){
+    const who = body.assignees.length ? body.assignees.join(', ') : 'chưa giao ai';
+    if(!confirm(`Tạo task thật trên SynergyHub?\n\nDự án: ${SH.form.project.name}\nTiêu đề: ${body.subject.trim()}\nGiao: ${who}`)) return;
+  }
+  SH.busy = true; $('shCheck').disabled = $('shCreate').disabled = true;
+  try{
+    const j = await api('/api/synergyhub/task', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...body, dry_run: dry, force: Boolean(force) }) });
+    if(dry){ shMsg('info', 'Dữ liệu sẽ gửi (chưa tạo):<pre>'+esc(JSON.stringify(j.task, null, 2))+'</pre>'); }
+    else{
+      shMsg('ok', `Đã tạo task <b>${esc(j.name)}</b> — ${esc(j.subject)}<br><a href="${esc(j.url)}" target="_blank" rel="noopener">Mở task trên SynergyHub</a> · <a href="${esc(j.projectUrl)}" target="_blank" rel="noopener">Mở dự án</a>`);
+      $('shSubject').value = ''; $('shDesc').value = '';
+    }
+  }catch(e){
+    if(e.status===409 && e.data && e.data.duplicate){
+      shMsg('err', esc(e.message)+' <button class="btn sec" id="shForce" style="margin-left:8px;padding:5px 12px">Vẫn tạo</button>');
+      $('shForce').onclick = ()=>shSend(false, true);
+    } else shMsg('err', esc(e.message));
+  }finally{ SH.busy = false; $('shCheck').disabled = $('shCreate').disabled = false; }
+}
+$('shCheck').onclick = ()=>shSend(true);
+$('shCreate').onclick = ()=>shSend(false);
+$('shReset').onclick = ()=>{ ['shSubject','shDesc','shStart','shEnd'].forEach(i=>$(i).value=''); $('shPoints').value='0'; $('shType').value=''; $('shPriority').value='Medium'; $('shStatus').value='Open'; $('shEpic').value=''; shRenderSprints(); SH.picked=new Set(); shRenderMembers(); $('shResult').innerHTML=''; };
+(function initShTab(){
+  const q = new URLSearchParams(location.search);
+  let saved=''; try{ saved = localStorage.getItem(SH_KEY)||''; }catch(_){}
+  const proj = q.get('shproject') || saved;
+  if(proj) $('shProject').value = proj;
+  if(q.get('tab')==='shub') showTab('shub');
+})();
 </script>
 </body>
 </html>
