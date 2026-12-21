@@ -491,7 +491,7 @@ Trang Tạo Ticket có 2 tab: **Ticket ERP** (như trên) và **Task SynergyHub*
 Cài đặt → Cảnh báo First Response → khung **📋 Bản tin Zalo: trạng thái ticket ABI**: chọn ngày, giờ, người/nhóm nhận, xem trước, gửi thử. Mặc định tắt.
 
 - Chạy nhờ cron 5 phút có sẵn (`POST /api/cron/jira-frt-alert?async=1`), không cần cron mới. Mỗi ngày hẹn gửi 1 lần; lỡ giờ thì gửi bù trong 3 tiếng, lỗi thì thử lại tối đa 3 lượt.
-- Code `abiStatusDigest.js`; API `/api/abi-status/config|preview|send`; dữ liệu `data/abi-status-digest*.json`. Ticket đang mở (bỏ Resolved, Closed) gom theo việc: cần phản hồi mail và tracking mail (kèm thời gian còn lại của Resolution theo SLA Jira), chờ ABI xác nhận (gán theo trạng thái Jira) và cần đóng (Pending / Waiting for customer, comment công khai cuối cùng là của HQ và đã 2 ngày ABI/Solar không trả lời). Sửa được ở khung cài đặt. Mỗi nhóm ghi chi tiết 8 ticket, còn lại chỉ ghi mã.
+- Code `abiStatusDigest.js`; API `/api/abi-status/config|preview|send`; dữ liệu `data/abi-status-digest*.json`. Ticket đang mở (bỏ Resolved, Closed) gom theo việc: cần phản hồi mail và tracking mail (kèm thời gian còn lại của Resolution theo SLA Jira), chờ ABI xác nhận (gán theo trạng thái Jira) và cần đóng (Pending / Waiting for customer, comment công khai cuối cùng là của HQ và đã 2 ngày ABI/Solar không trả lời). Sửa được ở khung cài đặt. Liệt kê đủ mọi ticket; tin dài hơn 2.000 ký tự tự tách thành nhiều tin.
 
 ### Gen ticket/task bằng AI ngay trên trang
 

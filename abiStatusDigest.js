@@ -27,7 +27,6 @@ const HQ_DOMAIN = /@([\w-]+\.)*hqsoft\.com\.vn$/i;
 const DEFAULT_CONFIG = { enabled: false, days: [2, 5], time: '09:00', chatIds: [], groups: DEFAULT_GROUPS, closeStatuses: ['Pending', 'Waiting for customer'], closeDays: 2, hqNames: [] }; // days: 0 = CN … 6 = thứ 7
 const CATCH_UP_MIN = 180;
 const MAX_TRIES = 3;
-const MAX_PER_GROUP = 8; // nhiều hơn thì phần còn lại chỉ ghi mã ticket
 const DAY = 24 * 3600 * 1000;
 const VN = 7 * 3600 * 1000;
 const DOW = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
@@ -152,9 +151,7 @@ function buildText(d) {
   for (const g of [...GROUPS, { key: 'other', icon: '▫️', title: 'KHÁC' }]) {
     const list = of(g.key); if (!list.length) continue;
     if (g.key === 'reply' || g.key === 'track') list.sort((a, b) => (a.remMin === null) - (b.remMin === null) || a.remMin - b.remMin); // gấp nhất lên trước
-    const more = list.slice(MAX_PER_GROUP);
-    out.push('', `${g.icon} ${g.title} (${list.length})`, ...list.slice(0, MAX_PER_GROUP).map(line));
-    if (more.length) out.push(`• Còn ${more.length}: ${more.map((i) => i.key).join(', ')}`);
+    out.push('', `${g.icon} ${g.title} (${list.length})`, ...list.map(line));
   }
   if (d.replyErrors) out.push('', `⚠ ${d.replyErrors} ticket không đọc được phản hồi, có thể thiếu ở mục cần đóng.`);
   return out.join('\n');
