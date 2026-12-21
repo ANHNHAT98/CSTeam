@@ -1096,7 +1096,7 @@ exportBtn.addEventListener('click', () => {
   const zaSelected = () => [...document.querySelectorAll('#zaChats input[data-z]:checked')].map(x=>x.dataset.z);
   function drawChats(chats, sel){
     $('zaChats').innerHTML = chats && chats.length
-      ? '<div class="panel-sub" style="margin:0 0 4px">Chọn người/nhóm nhận:</div>' + chats.map(ch=>'<label class="chk" style="display:block"><input type="checkbox" data-z="'+esc(ch.id)+'"'+(sel.includes(ch.id)?' checked':'')+'> '+(ch.type==='group'?'👥 ':'👤 ')+'<b>'+esc(ch.name)+'</b> <span class="panel-sub">· '+esc(ch.type==='group'?'nhóm':'cá nhân')+(ch.lastText?' · “'+esc(ch.lastText)+'”':'')+'</span></label>').join('')
+      ? '<div class="panel-sub" style="margin:0 0 4px">Chọn người/nhóm nhận:</div>' + chats.map(ch=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="chk"><input type="checkbox" data-z="'+esc(ch.id)+'"'+(sel.includes(ch.id)?' checked':'')+'> '+(ch.type==='group'?'👥 ':'👤 ')+'<b>'+esc(ch.alias||ch.name)+'</b> <span class="panel-sub" style="margin:0">· '+esc(ch.type==='group'?'nhóm':'cá nhân')+(ch.lastText?' · “'+esc(ch.lastText)+'”':'')+'</span></label><button type="button" class="btn btn-ghost" data-zn="'+esc(ch.id)+'" data-cur="'+esc(ch.alias||'')+'" style="padding:2px 9px;font-size:12px">✏ Đặt tên</button></div>').join('')
       : '<div class="panel-sub">Chưa có ai. Mỗi người nhắn 1 tin bất kỳ cho bot trên Zalo, rồi bấm <b>Lấy người/nhóm đã nhắn bot</b>.</div>';
   }
   function renderZalo(d, c){
@@ -1109,6 +1109,12 @@ exportBtn.addEventListener('click', () => {
     ZA_SEL = c.zaloChatIds || [];
     drawChats(d.zaloChats || [], ZA_SEL);
   }
+  $('zaChats').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-zn]'); if(!b) return;
+    const name = prompt('Tên hiển thị trong tool (để trống = dùng tên Zalo gửi về):', b.dataset.cur); if(name === null) return;
+    try{ const sel = zaSelected(); const r = await call('/api/jira-frt-alert/zalo/rename', { id:b.dataset.zn, name }); drawChats(r.chats, sel); zst('ok', 'Đã lưu tên.'); }
+    catch(err){ zst('err', err.message); }
+  });
   $('zaPull').onclick = async () => {
     zst('', 'Đang chờ tin nhắn gửi tới bot (tối đa ~1 phút) — nếu chưa nhắn, nhắn bot 1 tin ngay bây giờ…');
     try{ const sel = zaSelected(); const r = await call('/api/jira-frt-alert/zalo/pull', {}); drawChats(r.chats, sel.length ? sel : (ZA_SEL||[]));

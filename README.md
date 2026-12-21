@@ -486,6 +486,16 @@ Trang Tạo Ticket có 2 tab: **Ticket ERP** (như trên) và **Task SynergyHub*
 - Quy trình dùng AI ngoài: gửi nội dung + ảnh cho AI (Project/Skill theo file md) → AI đọc ảnh để viết **Khối 1** (dán vào ERP) hoặc **Khối 2** (JSON dán vào tool). AI không trả lại được ảnh, nên ảnh gốc được dán/tải vào tool (Khối 2) hoặc đính kèm tay trong ERP (Khối 1). Mục F trong file md hướng dẫn AI trích tên màn hình, thông báo lỗi, dữ liệu hiển thị từ ảnh và mô tả từng ảnh ("Ảnh 1: …") ở mục 7.
 
 
+### Gen ticket/task bằng AI ngay trên trang
+
+Khung **✨ Gen ticket bằng AI** (tab Ticket ERP) và **✨ Gen task bằng AI** (tab Task SynergyHub): dán nội dung + ảnh, Claude trả JSON, trang tự nạp vào form. Nhắn tiếp để sửa: chỉ trường AI vừa đổi được cập nhật, phần đã sửa tay giữ nguyên. AI không tạo ticket, người dùng tự bấm Tạo.
+
+- Biến môi trường (Render → Environment): `ANTHROPIC_API_KEY` = API key tạo trên platform.claude.com (`sk-ant-api…`; token đăng nhập gói Max `sk-ant-oat…` không dùng được). `TICKET_AI_MODEL` (tuỳ chọn): `claude-opus-5-5` (mặc định), `claude-sonnet-5-5`, `claude-haiku-5-5`.
+- Chưa có key thì khung báo lý do; cách dán JSON từ AI ngoài vẫn dùng bình thường.
+- Hướng dẫn gửi AI là file `ticket-instructions/` của dự án (tab ERP) hoặc hướng dẫn dựng theo dự án đang mở (tab SynergyHub). Code: `ticketAi.js`; API: `GET /api/ticket-ai/status`, `POST /api/ticket-ai`.
+- Nội dung và ảnh được gửi tới Anthropic; tool không lưu hội thoại, log chỉ ghi số token.
+- Ảnh trên 2000px được thu nhỏ trước khi gửi; tối đa 12 ảnh mỗi cuộc trao đổi. PDF/Word không được gửi cho AI.
+
 ### Ảnh trong nội dung ticket, Status mặc định Open
 
 - **Chèn ảnh vào nội dung ticket:** khung "Ảnh / file đính kèm" có ô **Chèn ảnh vào nội dung (mô tả) ticket** (mặc định bật). Ảnh được tải lên ERP rồi chèn vào mô tả ngay sau mục "Ảnh chụp màn hình / File đính kèm" (không có mục này thì thêm cuối mô tả); tắt ô này thì chỉ đính kèm ở mục Attachments. Tạo nhiều ticket: chỉ ticket được tick cột "Ảnh" nhận ảnh.

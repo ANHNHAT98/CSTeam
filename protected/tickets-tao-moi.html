@@ -76,6 +76,19 @@
   .tabs{display:flex;gap:4px;border-bottom:2px solid var(--grid-line-strong);margin:0 0 18px;}
   .tabs button{font:inherit;font-weight:600;font-size:14px;padding:9px 16px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;color:var(--muted);cursor:pointer;margin-bottom:-2px;}
   .tabs button.on{background:var(--panel);color:var(--ink);border-color:var(--grid-line-strong);border-bottom:2px solid var(--panel);}
+  .aic-log{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;margin:0 0 10px;}
+  .aic-log:empty{display:none;}
+  .aic-m{flex:none;padding:9px 12px;border-radius:8px;font-size:13.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-width:86%;}
+  .aic-m.u{align-self:flex-end;background:#EAF1F8;border:1px solid var(--grid-line-strong);max-height:170px;overflow:auto;}
+  .aic-m.a{align-self:flex-start;background:#fff;border:1px solid var(--grid-line-strong);}
+  .aic-m.e{align-self:flex-start;background:#FBE9EB;border:1px solid #E3A7AF;color:#8B2A36;}
+  .aic-m .ok{color:#1F5A38;font-weight:600;}
+  .aic-imgs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;}
+  .aic-imgs:empty{display:none;}
+  .aic-imgs figure{margin:0;position:relative;font-size:11.5px;color:var(--muted);text-align:center;}
+  .aic-imgs img{height:58px;max-width:110px;object-fit:cover;border:1px solid var(--grid-line-strong);border-radius:6px;display:block;}
+  .aic-imgs button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:20px;height:20px;line-height:18px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;padding:0;}
+  .aic textarea{min-height:110px;}
   .sh-row{display:flex;gap:8px;max-width:640px;}
   .sh-row input{flex:1;}
   .sh-combo{position:relative;flex:1;}
@@ -112,6 +125,8 @@
   </div>
 
   <div id="tabErp">
+
+  <div class="panel aic" id="aicErp"></div>
 
   <div class="panel" id="instrPanel">
     <h2 id="instrTitle">Hướng dẫn AI gen ticket</h2>
@@ -191,6 +206,8 @@
       <div class="sh-proj" id="shProjInfo"></div>
     </div>
 
+    <div class="panel aic" id="aicShub" hidden></div>
+
     <div class="panel" id="shAiPanel" hidden>
       <h2>Hướng dẫn AI gen task — <span id="shAiProj"></span></h2>
       <p class="hint" style="margin:0 0 10px">Hướng dẫn tự dựng theo dự án đang mở (loại task, epic, sprint, thành viên lấy thật từ SynergyHub). Dán vào <i>Project instructions</i> / Skill của AI (Claude, ChatGPT…), gửi AI nội dung yêu cầu (mail, Zalo, biên bản họp…), AI trả về khối <code>```json</code> để dán vào ô bên dưới.</p>
@@ -269,6 +286,7 @@ if(LOCKED){
   document.getElementById('pageTitle').textContent = 'Tạo Ticket — '+nm;
   document.getElementById('crumb').textContent = '/ dự án / '+nm.toLowerCase()+' / tạo ticket';
 }
+window.AIC = {}; // khung chat AI của 2 tab (erp, shub)
 const state = { meta:null, fields:{}, multi:{} }; // fields: label -> meta field
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -563,8 +581,8 @@ function jsonToPayload(obj){
 }
 
 /** Đổ 1 ticket JSON lên form để xem/sửa */
-function loadIntoForm(obj){
-  document.getElementById('btnReset').click();
+function loadIntoForm(obj, keep){
+  if(!keep) document.getElementById('btnReset').click(); // keep: chỉ đổi các khoá có trong obj, giữ phần đang có trên form
   Object.entries(obj).forEach(([k,v])=>{
     const f = fieldForKey(k); if(!f || f.read_only) return;
     if(f===state.fields['Status'] || (LOCKED && (f===state.fields['Project'] || f===state.fields['Customer']))) return;
@@ -753,6 +771,7 @@ function renderAttachments(){
   }).join('');
   $('attList').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const a=attachments.splice(Number(b.dataset.i),1)[0]; if(a&&a.url) URL.revokeObjectURL(a.url); renderAttachments(); });
   if(typeof queue!=='undefined' && queue.length) renderBulk();
+  if(window.AIC && AIC.erp) AIC.erp.renderImgs();
 }
 function addAttachments(files){
   const msgs=[];
@@ -773,7 +792,7 @@ function addAttachments(files){
 }
 document.addEventListener('paste', e=>{
   const files=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);
-  if(files.length){ e.preventDefault(); addAttachments(files); }
+  if(files.length){ e.preventDefault(); if(!$('tabShub').hidden){ if(AIC.shub) AIC.shub.addImages(files); } else addAttachments(files); }
 });
 $('attFile').addEventListener('change', e=>{ addAttachments(e.target.files); e.target.value=''; });
 ['dragenter','dragover'].forEach(ev=>$('attDrop').addEventListener(ev, e=>{ e.preventDefault(); $('attDrop').classList.add('over'); }));
@@ -1039,7 +1058,7 @@ $('shSprint').onchange = ()=>{ const s = SH.form && SH.form.sprints.find(x=>x.id
 async function shOpen(){
   const id = shProjectOf($('shProject').value);
   if(!id){ $('shProjInfo').innerHTML = '<span style="color:var(--danger)">Nhập dự án.</span>'; return; }
-  shListClose(); $('shProjInfo').textContent = 'Đang tải dự án…'; $('shFormPanel').hidden = true; $('shAiPanel').hidden = true; $('shBulk').style.display='none'; $('shAiMsg').innerHTML=''; $('shResult').innerHTML='';
+  shListClose(); $('shProjInfo').textContent = 'Đang tải dự án…'; $('shFormPanel').hidden = true; $('shAiPanel').hidden = true; $('aicShub').hidden = true; $('shBulk').style.display='none'; $('shAiMsg').innerHTML=''; $('shResult').innerHTML='';
   try{
     const f = await api('/api/synergyhub/task-form?project='+encodeURIComponent(id));
     SH.form = f; SH.picked = new Set();
@@ -1053,7 +1072,7 @@ async function shOpen(){
     $('shEpic').innerHTML = opt('','— Không chọn —') + f.epics.map(e=>opt(e.id, e.title+(e.status?' · '+e.status:''), false)).join('');
     shRenderSprints(); shRenderMembers();
     $('shAiProj').textContent = f.project.name; $('shAiPreview').textContent = shInstructions(f);
-    $('shAiPanel').hidden = false; $('shFormPanel').hidden = false; $('shSubject').focus();
+    $('shAiPanel').hidden = false; $('shFormPanel').hidden = false; $('aicShub').hidden = false; if(AIC.shub) AIC.shub.reset(); $('shSubject').focus({preventScroll:true});
   }catch(e){ $('shProjInfo').innerHTML = `<span style="color:var(--danger)">${esc(e.message)}</span>`; }
 }
 $('shLoad').onclick = shOpen;
@@ -1235,6 +1254,154 @@ $('shAiLoad').onclick = ()=>{
   }
 };
 $('shAiFile').onchange = e=>{ const file = e.target.files && e.target.files[0]; if(!file) return; const r = new FileReader(); r.onload = ()=>{ $('shAiJson').value = String(r.result||''); $('shAiLoad').click(); }; r.readAsText(file); e.target.value=''; };
+
+/* ===== Gen bằng AI ngay trên trang: gửi nội dung + ảnh lên server (/api/ticket-ai), nhận JSON rồi nạp vào form.
+   AI không tạo ticket; người dùng xem lại rồi tự bấm Tạo. Sửa tiếp bằng chat chỉ đổi trường AI vừa đổi, không xoá phần đã sửa tay. ===== */
+async function aicShrink(file){ // ảnh lớn → tối đa 2000px, để đọc được chữ mà không gửi quá nặng
+  const bmp = await createImageBitmap(file); const k = Math.min(1, 2000/Math.max(bmp.width,bmp.height));
+  let blob = file;
+  if(k<1 || file.size>400*1024 || !/^image\/(png|jpeg|webp)$/.test(file.type)){
+    const c = document.createElement('canvas'); c.width=Math.max(1,Math.round(bmp.width*k)); c.height=Math.max(1,Math.round(bmp.height*k));
+    const g = c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(bmp,0,0,c.width,c.height);
+    blob = await new Promise(r=>c.toBlob(r,'image/jpeg',0.88));
+  }
+  const url = await new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=no; r.readAsDataURL(blob); });
+  return { media_type: blob.type, data: String(url).split(',')[1] };
+}
+function aicChat(cfg){
+  const box = $(cfg.box); const id = n=>cfg.box+n;
+  box.innerHTML = `<h2>✨ Gen ${cfg.what} bằng AI</h2>
+    <p class="hint" style="margin:0 0 10px">Dán mail, tin Zalo hoặc mô tả lỗi, kèm ảnh nếu có (Ctrl+V). AI điền vào form bên dưới, bạn xem lại rồi mới bấm tạo. Chưa đúng thì nhắn tiếp để sửa. ${cfg.note}</p>
+    ${cfg.pick||''}
+    <div class="aic-log" id="${id('Log')}" aria-live="polite"></div>
+    <textarea id="${id('Txt')}" placeholder="VD: dán nguyên mail của khách vào đây…"></textarea>
+    <div class="aic-imgs" id="${id('Imgs')}"></div>
+    <div class="actions" style="margin-top:10px">
+      <button class="btn" type="button" id="${id('Go')}" disabled>Gen ${cfg.what}</button>
+      <button class="btn sec" type="button" id="${id('Add')}">📎 Thêm ảnh</button><input type="file" id="${id('File')}" accept="image/*" multiple hidden>
+      <button class="btn sec" type="button" id="${id('New')}" hidden>Làm lại từ đầu</button>
+      <span class="hint" id="${id('Info')}"></span>
+    </div>`;
+  const el = n=>$(id(n)); let msgs=[], sent=new Set(), last=null, ctl=null, enabled=false, gen=0;
+  const say = (cls, html)=>{ const d=document.createElement('div'); d.className='aic-m '+cls; d.innerHTML=html; el('Log').appendChild(d); el('Log').scrollTop=el('Log').scrollHeight; return d; };
+  const strip = t => String(t).replace(/```[a-zA-Z]*[ \t]*\r?\n[\s\S]*?(```|$)/g,'').trim();
+  const ui = ()=>{ el('Go').textContent = ctl ? 'Dừng' : (msgs.length ? 'Gửi' : 'Gen '+cfg.what); el('Go').disabled = !enabled; el('New').hidden = !msgs.length && !ctl;
+    el('Txt').placeholder = msgs.length ? 'Nhắn tiếp để sửa, VD: đổi thành High, tách làm 2 '+cfg.what+'…' : 'VD: dán nguyên mail của khách vào đây…'; };
+  const self = {
+    renderImgs(){
+      const list = cfg.images();
+      el('Imgs').innerHTML = list.map((a,i)=>`<figure><img src="${a.url}" alt=""><button type="button" data-i="${i}" title="Bỏ ảnh">×</button>${sent.has(a.file)?'đã gửi AI':'ảnh mới'}</figure>`).join('');
+      el('Imgs').querySelectorAll('button').forEach(b=>b.onclick=()=>{ cfg.removeImage(list[Number(b.dataset.i)]); self.renderImgs(); });
+    },
+    addImages(files){ cfg.addImages([...files]); self.renderImgs(); },
+    reset(){ if(!enabled) return; gen++; if(ctl) ctl.abort(); ctl=null; msgs=[]; sent=new Set(); last=null; el('Log').innerHTML=''; el('Info').textContent=''; self.renderImgs(); ui(); },
+    async send(){
+      if(ctl){ ctl.abort(); return; }
+      const text = el('Txt').value.trim(); const fresh = cfg.images().filter(a=>!sent.has(a.file));
+      if(!text && !fresh.length){ el('Txt').focus(); return; }
+      let ctx; try{ ctx = cfg.context(); }catch(e){ say('e', esc(e.message)); return; }
+      const my = ++gen; ctl = new AbortController(); ui();
+      let bubble=null, wait=null;
+      const undo = ()=>{ if(my===gen){ if(bubble) bubble.remove(); if(!el('Txt').value) el('Txt').value = text; } }; // lỗi: trả nội dung lại ô nhập
+      try{
+        const images = []; for(const a of fresh) images.push(await aicShrink(a.file));
+        const turn = { role:'user', text, images }; const body = JSON.stringify({ ...ctx, messages:[...msgs, turn] });
+        if(body.length > 9.5*1024*1024) throw new Error('Tổng dung lượng ảnh quá lớn, bỏ bớt ảnh hoặc bấm "Làm lại từ đầu".');
+        if(my!==gen) return;
+        bubble = say('u', esc(text||'(chỉ gửi ảnh)')+(images.length?`<div class="hint">📎 ${images.length} ảnh</div>`:'')); el('Txt').value='';
+        wait = say('a','<span class="hint">AI đang đọc…</span>');
+        const r = await fetch('/api/ticket-ai',{method:'POST',headers:{'Content-Type':'application/json'},body,signal:ctl.signal});
+        if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(j.error||('HTTP '+r.status)); }
+        const rd = r.body.getReader(), dec = new TextDecoder(); let buf='', n=0, fin=null;
+        for(;;){
+          const {value,done} = await rd.read(); if(done) break;
+          buf += dec.decode(value,{stream:true}); let k;
+          while((k=buf.indexOf('\n'))>=0){
+            const line=buf.slice(0,k); buf=buf.slice(k+1); if(!line) continue;
+            const o=JSON.parse(line);
+            if(o.error) throw new Error(o.error);
+            if(o.t){ n+=o.t.length; if(my===gen) wait.innerHTML=`<span class="hint">AI đang viết… ${n} ký tự</span>`; }
+            if(o.done) fin=o;
+          }
+        }
+        if(my!==gen) return;
+        if(!fin) throw new Error('Mất kết nối giữa chừng, bấm gửi lại.');
+        if(fin.truncated) throw new Error('Nội dung quá dài nên AI viết chưa xong. Chia nhỏ rồi gửi lại.');
+        if(!fin.text.trim()) throw new Error('AI không trả nội dung, thử gửi lại.');
+        msgs.push(turn, {role:'assistant', text:fin.text}); fresh.forEach(a=>sent.add(a.file)); self.renderImgs();
+        const note = strip(fin.text); let applied='';
+        if(/```|"(tickets|tasks)"\s*:/.test(fin.text)){
+          try{ const res = cfg.apply(fin.text, last); last = res.items; applied = `<div class="ok">✓ ${esc(res.msg)}</div>`; }
+          catch(e){ applied = `<div style="color:var(--danger)">Không nạp được: ${esc(e.message)}</div>`; }
+        }
+        wait.innerHTML = applied + mdInline(note);
+      }catch(e){
+        if(wait) wait.remove();
+        undo();
+        if(my===gen) say('e', e.name==='AbortError' ? 'Đã dừng.' : esc(e.message));
+      }finally{ if(my===gen){ ctl=null; ui(); el('Log').scrollTop=el('Log').scrollHeight; } }
+    }
+  };
+  el('Go').onclick = self.send;
+  el('New').onclick = ()=>self.reset();
+  el('Add').onclick = ()=>el('File').click();
+  el('File').onchange = e=>{ self.addImages(e.target.files); e.target.value=''; };
+  el('Txt').addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && !ctl){ e.preventDefault(); if(enabled) self.send(); } });
+  self.setStatus = st=>{ enabled = !!st.enabled; el('Info').textContent = enabled ? 'Ctrl+Enter để gửi' : ''; if(!enabled) say('e', 'Chưa dùng được: '+esc(st.reason||'không rõ lý do')); ui(); };
+  if(cfg.init) cfg.init(self);
+  self.renderImgs(); ui();
+  return self;
+}
+/** Các khoá AI vừa đổi so với lần trước (kể cả khoá bị bỏ → rỗng). */
+function aicDiff(prev, next){ const d={}; new Set([...Object.keys(prev),...Object.keys(next)]).forEach(k=>{ if(JSON.stringify(prev[k])!==JSON.stringify(next[k])) d[k] = next[k]===undefined ? '' : next[k]; }); return d; }
+const aicKeepCreated = (oldQ, newQ, subj)=>newQ.forEach(q=>{ const o=oldQ.find(x=>x.status==='created' && subj(x)===subj(q)); if(o) Object.assign(q,{status:o.status,msg:o.msg,url:o.url}); });
+
+AIC.erp = aicChat({
+  box:'aicErp', what:'ticket', note:'Ảnh dùng chung với khung <b>Ảnh / file đính kèm</b> nên được đính kèm luôn vào ticket.',
+  pick: LOCKED ? '' : '<select id="aicProj" style="max-width:420px;margin-bottom:10px"><option value="">— Chọn dự án —</option></select>',
+  init: self=>{ if(LOCKED) return; api('/api/ticket-instructions').then(l=>{ $('aicProj').innerHTML += l.map(p=>`<option value="${esc(p.code)}">${esc(p.name)}</option>`).join(''); }).catch(()=>{}); $('aicProj').onchange = ()=>self.reset(); },
+  context: ()=>{ const project = LOCKED || $('aicProj').value; if(!project) throw new Error('Chọn dự án trước.'); return { kind:'erp', project }; },
+  images: ()=>attachments.filter(a=>a.url),
+  addImages: addAttachments,
+  removeImage: a=>{ const i=attachments.indexOf(a); if(i>=0){ attachments.splice(i,1); URL.revokeObjectURL(a.url); renderAttachments(); } },
+  apply(text, prev){
+    $('aiJson').value = text;
+    if($('btnLoadJson').disabled) throw new Error('form ERP chưa sẵn sàng. Đợi form hiện xong rồi bấm "Nạp vào form".');
+    const items = parseAiJson(text); const sf = state.fields['Subject'];
+    if(items.length===1 && prev && prev.length===1 && sf && $(fid(sf)).value.trim()){
+      const d = aicDiff(prev[0], items[0]); $('bulk').style.display='none'; queue=[];
+      loadIntoForm(d, true); applyAutofill();
+      $('aiMsg').innerHTML=''; const n=Object.keys(d).length;
+      return { items, msg: n ? 'Đã cập nhật form: '+Object.keys(d).join(', ') : 'Không có gì thay đổi' };
+    }
+    const old = queue; $('btnLoadJson').click();
+    if(items.length>1){ aicKeepCreated(old, queue, q=>q.data.subject); renderBulk(); } else queue=[];
+    return { items, msg: items.length===1 ? 'Đã điền 1 ticket vào form bên dưới' : `Đã nạp ${items.length} ticket vào bảng bên dưới` };
+  }
+});
+let shImgs = [];
+AIC.shub = aicChat({
+  box:'aicShub', what:'task', note:'Ảnh chỉ để AI đọc, không đính kèm vào task.',
+  context: ()=>{ if(!SH.form) throw new Error('Mở dự án trước.'); return { kind:'shub', instructions: shInstructions(SH.form) }; },
+  images: ()=>shImgs,
+  addImages: files=>files.filter(f=>/^image\//.test(f.type)).slice(0, ATT_MAX_FILES-shImgs.length).forEach(f=>shImgs.push({file:f, url:URL.createObjectURL(f)})),
+  removeImage: a=>{ shImgs = shImgs.filter(x=>x!==a); URL.revokeObjectURL(a.url); },
+  apply(text, prev){
+    $('shAiJson').value = text;
+    if($('shAiLoad').disabled) throw new Error('đang tạo hàng loạt. Đợi xong rồi bấm "Nạp vào form".');
+    const items = shParseAi(text);
+    if(items.length===1 && prev && prev.length===1 && $('shSubject').value.trim()){
+      const a=shFromAi(prev[0]).data, b=shFromAi(items[0]); const d=aicDiff(a, b.data); const cur=shCollect(); delete cur.project;
+      $('shBulk').style.display='none'; shQueue=[]; shFill({ ...cur, ...d });
+      $('shAiMsg').innerHTML = b.warn.length ? `<div class="msg info">⚠ ${b.warn.map(esc).join('<br>⚠ ')}</div>` : '';
+      return { items, msg: Object.keys(d).length ? 'Đã cập nhật form: '+Object.keys(d).join(', ') : 'Không có gì thay đổi' };
+    }
+    const old = shQueue; $('shAiLoad').click();
+    if(items.length>1){ aicKeepCreated(old, shQueue, q=>q.data.subject); shRenderBulk(); } else shQueue=[];
+    return { items, msg: items.length===1 ? 'Đã điền 1 task vào form bên dưới' : `Đã nạp ${items.length} task vào bảng bên dưới` };
+  }
+});
+api('/api/ticket-ai/status').catch(e=>({enabled:false, reason:e.message})).then(st=>{ AIC.erp.setStatus(st); AIC.shub.setStatus(st); });
 
 (function initShTab(){
   const q = new URLSearchParams(location.search);

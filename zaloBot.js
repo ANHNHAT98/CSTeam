@@ -65,7 +65,7 @@ async function pullChats() {
       found.set(String(m.chat.id), {
         id: String(m.chat.id),
         type: isGroup ? 'group' : 'private',
-        name: isGroup ? (m.chat.title || m.chat.name || 'Nhóm Zalo') : ((m.from && (m.from.display_name || m.from.account_name)) || 'Người dùng Zalo'),
+        name: isGroup ? (m.chat.title || m.chat.name || m.chat.display_name || m.chat.chat_name || m.chat.group_name || 'Nhóm Zalo') : ((m.from && (m.from.display_name || m.from.account_name)) || 'Người dùng Zalo'),
         lastText: String(m.text || '').slice(0, 60),
         at: new Date().toISOString(),
       });
@@ -79,6 +79,17 @@ async function pullChats() {
     }, `zalo: lưu ${found.size} chat`);
   }
   return { added: found.size, chats: await listChats(), debug };
+}
+
+/** Đặt tên gợi nhớ cho người/nhóm (Zalo thường không gửi tên nhóm). Tên rỗng = về tên Zalo. Giữ nguyên khi "Lấy người/nhóm" lại. */
+async function renameChat(id, name) {
+  const cid = String(id || ''); const alias = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  await chatStore.mutate((all) => {
+    const list = Array.isArray(all) ? all : [];
+    if (!list.some((c) => c.id === cid)) throw new Error('Không thấy người/nhóm này trong danh sách.');
+    return { list: list.map((c) => (c.id === cid ? { ...c, alias } : c)), result: {} };
+  }, 'zalo: đặt tên người/nhóm nhận');
+  return listChats();
 }
 
 /** Tách văn bản thành các đoạn ≤ 2000 ký tự, ưu tiên ngắt theo dòng. */
@@ -103,4 +114,4 @@ async function sendText(chatIds, text) {
   return { ok: results.length > 0 && results.every((r) => r.ok), results };
 }
 
-module.exports = { ready, getMe, listChats, pullChats, sendText, split };
+module.exports = { ready, getMe, listChats, pullChats, renameChat, sendText, split };

@@ -2080,6 +2080,43 @@ app.get('/api/ticket-instructions/:code', requireAuth, async (req, res) => {
   res.send(text);
 });
 
+/* ---------- Gen ticket/task bằng AI ngay trên trang (ticketAi.js, key ANTHROPIC_API_KEY trong env) ----------
+   GET  /api/ticket-ai/status → { enabled, reason, model }
+   POST /api/ticket-ai { kind:'erp', project } hoặc { kind:'shub', instructions } + messages:[{role,text,images}]
+        → trả từng dòng JSON: {t:'chữ'} … {done:true,text,truncated} hoặc {error}. AI không tạo ticket, chỉ trả nội dung. */
+const ticketAi = require('./ticketAi');
+app.get('/api/ticket-ai/status', requireAuth, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(ticketAi.status()); });
+app.post('/api/ticket-ai', requireAuth, async (req, res) => {
+  const b = req.body || {};
+  const kind = b.kind === 'shub' ? 'shub' : 'erp';
+  let instructions = '';
+  if (kind === 'erp') {
+    const p = findInstructionProject(String(b.project || ''));
+    if (!p) return res.status(400).json({ error: 'Chọn dự án có file hướng dẫn trước khi gen.' });
+    instructions = (await renderInstruction(p)).text;
+  } else {
+    instructions = String(b.instructions || '');
+    if (!instructions.trim() || instructions.length > 200000) return res.status(400).json({ error: 'Mở dự án SynergyHub trước khi gen.' });
+  }
+  const ctl = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) ctl.abort(); }); // người dùng bấm Dừng / đóng trang
+  const send = (o) => {
+    if (res.writableEnded || res.destroyed) return;
+    if (!res.headersSent) res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    res.write(JSON.stringify(o) + '\n');
+  };
+  try {
+    const r = await ticketAi.generate({ kind, instructions, messages: b.messages, user: req.session.username, signal: ctl.signal, onText: (t) => send({ t }) });
+    send({ done: true, ...r });
+    res.end();
+  } catch (e) {
+    if (res.destroyed) return;
+    if (!res.headersSent) return res.status(e.status || 500).json({ error: e.message });
+    send({ error: e.message });
+    res.end();
+  }
+});
+
 /* ---------- API: TẠO TICKET trên ERP (ghi dữ liệu thật) ----------
    - GET  /api/erp/ticket-meta              : cấu trúc trường của DocType Ticket (để dựng form đúng tên trường)
    - GET  /api/erp/link-search?doctype=&txt= : gợi ý giá trị cho trường Link (chỉ cho các DocType có trong form Ticket)
@@ -2637,6 +2674,10 @@ const zaloBot = require('./zaloBot');
 app.post('/api/jira-frt-alert/zalo/pull', requireAuth, async (req, res) => {
   try { const me = await zaloBot.getMe().catch(() => null); res.json({ ...(await zaloBot.pullChats()), bot: me }); }
   catch (e) { res.status(502).json({ error: e.message }); }
+});
+app.post('/api/jira-frt-alert/zalo/rename', requireAuth, async (req, res) => {
+  try { const b = req.body || {}; res.json({ chats: await zaloBot.renameChat(b.id, b.name) }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.post('/api/jira-frt-alert/zalo/test', requireAuth, async (req, res) => {
   try { res.json(await jiraFrtAlert.zaloTest({ chatIds: (req.body || {}).chatIds })); }
