@@ -112,6 +112,12 @@ async function getIssuesSlaBulk(issueKeys, concurrency = 6) {
   return { results, errors };
 }
 
+/** Comment moi nhat truoc (mail trao doi cua Jira Service Management duoc luu thanh comment). */
+async function getLatestComments(issueKey, max = 30) {
+  const data = await jiraFetch(`/rest/api/3/issue/${encodeURIComponent(issueKey)}/comment?orderBy=-created&maxResults=${max}`);
+  return Array.isArray(data.comments) ? data.comments : [];
+}
+
 /**
  * Jira co the co nhieu field trung ten nhung khac kieu (vd "Ticket priority" vua co ban
  * kieu "Priority Field" mac dinh, vua co ban custom kieu "Select List (dropdown)"). Khi do
@@ -206,4 +212,5 @@ module.exports = {
   searchIssuesWithTicketPriority,
   getIssueSla,
   getIssuesSlaBulk,
+  getLatestComments,
 };

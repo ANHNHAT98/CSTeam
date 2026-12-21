@@ -329,4 +329,4 @@ async function run({ dryRun = false, testTo = '', by = 'lịch tự động' } =
   return { ok: !errors.length, sent: entries.filter((e) => e.ok).length, count: list.length, error: errors.join(' · '), to: entries.map((e) => e.to).join(' | '), keys: entries.flatMap((e) => e.keys), runs: entries };
 }
 
-module.exports = { PRIOS, COMMIT_FRT, COMMIT_RES, getConfig, saveConfig, compute, run, readRuns, zaloTest, DEFAULT_JQL };
+module.exports = { PRIOS, COMMIT_FRT, COMMIT_RES, getConfig, saveConfig, compute, run, readRuns, zaloTest, DEFAULT_JQL, priorityOf, fmtMin, zaloIds };

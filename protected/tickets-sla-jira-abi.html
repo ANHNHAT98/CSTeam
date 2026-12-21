@@ -178,6 +178,36 @@ else if (location.hash === '#canh-bao') location.replace('/cai-dat#frt');
         </div>
         <div class="status" id="zaStatus"></div>
       </div>
+      <div style="margin-top:14px;padding:12px 14px;border:1px solid var(--grid-line-strong);border-radius:8px;background:rgba(31,78,121,.03)">
+        <div style="font-weight:700;font-size:14px">📋 Bản tin Zalo: trạng thái ticket ABI <span class="pill" id="dgState" style="margin-left:6px">—</span></div>
+        <div class="panel-sub" style="margin:4px 0 10px">Đúng ngày giờ đã chọn, bot gửi bản tin ngắn các ticket ABI <b>đang mở</b> (không gồm Resolved, Closed), gom theo việc cần làm: cần phản hồi mail, tracking mail, chờ ABI xác nhận, cần đóng. Dùng chung cron 5 phút, không cần tạo cron mới.</div>
+        <label class="chk"><input type="checkbox" id="dgEnabled"> <b>Bật gửi tự động</b></label>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:13px"><span id="dgDays" style="display:flex;gap:10px;flex-wrap:wrap"></span>
+          <label>lúc <input type="time" id="dgTime" style="padding:5px 7px;border-radius:7px;border:1px solid var(--grid-line-strong)"></label></div>
+        <div id="dgChats" style="margin:8px 0;font-size:13px"></div>
+        <details style="margin:0 0 10px"><summary style="font-size:12.5px;color:var(--muted)">▸ Trạng thái Jira thuộc nhóm nào</summary>
+          <div class="panel-sub" style="margin:6px 0">Ghi đúng tên trạng thái trên Jira, cách nhau bằng dấu phẩy. Trạng thái không có ở đây sẽ nằm ở mục "Khác". Resolved và Closed luôn được bỏ qua.</div>
+          <div id="dgGroups" class="grid">
+            <label class="f">📩 Cần phản hồi mail<textarea data-g="reply" rows="2"></textarea></label>
+            <label class="f">👀 Tracking mail<textarea data-g="track" rows="2"></textarea></label>
+            <label class="f">⏳ Chờ ABI xác nhận<textarea data-g="confirm" rows="2"></textarea></label>
+          </div>
+          <div class="panel-sub" style="margin:12px 0 6px"><b>✅ Cần đóng</b>: ticket ở các trạng thái dưới đây, phản hồi cuối cùng là của HQ và ABI/Solar không trả lời thêm sau số ngày này. Ticket đạt điều kiện sẽ chuyển từ nhóm trên sang nhóm Cần đóng.</div>
+          <div class="grid">
+            <label class="f">Xét các trạng thái<textarea id="dgCloseSt" rows="2"></textarea></label>
+            <label class="f">Số ngày không phản hồi<input type="number" id="dgCloseDays" min="1" max="60" style="width:90px;padding:7px 9px;border-radius:7px;border:1px solid var(--grid-line-strong)"></label>
+            <label class="f">Tên người HQ thêm (nếu tool nhận nhầm)<textarea id="dgHq" rows="2"></textarea></label>
+          </div></details>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="dgSave" type="button">Lưu lịch bản tin</button>
+          <button class="btn btn-ghost" id="dgPreview" type="button">Xem trước nội dung</button>
+          <button class="btn btn-ghost" id="dgSend" type="button">Gửi thử ngay</button>
+        </div>
+        <div class="status" id="dgStatus"></div>
+        <pre id="dgText" hidden style="white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:13px;background:#fff;border:1px solid var(--grid-line-strong);border-radius:8px;padding:12px;margin:8px 0 0;max-height:420px;overflow:auto"></pre>
+        <div class="panel-sub" id="dgWho" style="margin:8px 0 0"></div>
+        <div class="panel-sub" id="dgRuns" style="margin:8px 0 0"></div>
+      </div>
       <div class="actions">
         <button class="btn btn-primary" id="faSave" type="button">Lưu cấu hình</button>
         <button class="btn btn-ghost" id="faPreview" type="button">Xem ticket sắp trễ ngay</button>
@@ -1095,10 +1125,52 @@ exportBtn.addEventListener('click', () => {
   let ZA_SEL = null;
   const zaSelected = () => [...document.querySelectorAll('#zaChats input[data-z]:checked')].map(x=>x.dataset.z);
   function drawChats(chats, sel){
+    dgDraw(chats);
     $('zaChats').innerHTML = chats && chats.length
       ? '<div class="panel-sub" style="margin:0 0 4px">Chọn người/nhóm nhận:</div>' + chats.map(ch=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="chk"><input type="checkbox" data-z="'+esc(ch.id)+'"'+(sel.includes(ch.id)?' checked':'')+'> '+(ch.type==='group'?'👥 ':'👤 ')+'<b>'+esc(ch.alias||ch.name)+'</b> <span class="panel-sub" style="margin:0">· '+esc(ch.type==='group'?'nhóm':'cá nhân')+(ch.lastText?' · “'+esc(ch.lastText)+'”':'')+'</span></label><button type="button" class="btn btn-ghost" data-zn="'+esc(ch.id)+'" data-cur="'+esc(ch.alias||'')+'" style="padding:2px 9px;font-size:12px">✏ Đặt tên</button></div>').join('')
       : '<div class="panel-sub">Chưa có ai. Mỗi người nhắn 1 tin bất kỳ cho bot trên Zalo, rồi bấm <b>Lấy người/nhóm đã nhắn bot</b>.</div>';
   }
+  /* ----- Bản tin trạng thái ticket ABI (abiStatusDigest.js) ----- */
+  let DG_SEL = null;
+  const dgPicked = () => [...document.querySelectorAll('#dgChats input:checked')].map(x=>x.value);
+  const dst = (cls, msg) => { $('dgStatus').className = 'status ' + (cls||''); $('dgStatus').textContent = msg || ''; };
+  function dgDraw(chats){
+    const sel = document.querySelector('#dgChats input') ? dgPicked() : (DG_SEL || []);
+    $('dgChats').innerHTML = chats && chats.length ? '<div class="panel-sub" style="margin:0 0 4px">Gửi bản tin tới:</div>' + chats.map(ch=>'<label class="chk"><input type="checkbox" value="'+esc(ch.id)+'"'+(sel.includes(ch.id)?' checked':'')+'> '+(ch.type==='group'?'👥 ':'👤 ')+'<b>'+esc(ch.alias||ch.name)+'</b></label>').join('')
+      : '<div class="panel-sub">Chưa có người/nhóm nào. Lấy danh sách ở khung Zalo phía trên trước.</div>';
+  }
+  async function dgLoad(){
+    try{
+      const d = await call('/api/abi-status/config'); const c = d.config;
+      DG_SEL = c.chatIds || []; document.querySelectorAll('#dgChats input').forEach(x=>{ x.checked = DG_SEL.includes(x.value); });
+      document.querySelectorAll('#dgGroups [data-g]').forEach(x=>{ x.value = ((c.groups||{})[x.dataset.g]||[]).join(', '); });
+      $('dgCloseSt').value = (c.closeStatuses||[]).join(', '); $('dgCloseDays').value = c.closeDays; $('dgHq').value = (c.hqNames||[]).join(', ');
+      $('dgEnabled').checked = !!c.enabled; $('dgTime').value = c.time;
+      $('dgDays').innerHTML = [[1,'Thứ 2'],[2,'Thứ 3'],[3,'Thứ 4'],[4,'Thứ 5'],[5,'Thứ 6'],[6,'Thứ 7'],[0,'CN']].map(([v,t])=>'<label style="white-space:nowrap"><input type="checkbox" value="'+v+'"'+(c.days.includes(v)?' checked':'')+'> '+t+'</label>').join('');
+      $('dgState').textContent = c.enabled ? 'Bật' : 'Tắt'; $('dgState').className = 'pill '+(c.enabled?'on':'off');
+      $('dgRuns').innerHTML = (d.cronSeenAt ? 'Cron gọi tool gần nhất: <b>'+esc(fmt(d.cronSeenAt))+'</b>' : 'Từ lúc server khởi động chưa thấy cron gọi vào. Đợi 5 phút rồi tải lại; vẫn vậy thì kiểm tra cron-job.org.')
+        + (d.runs.length ? '<br>Đã gửi gần đây:<br>' + d.runs.map(r=>'• '+esc(fmt(r.at))+' · '+esc(r.slot?'tự động':'gửi thử, '+r.by)+' · '+(r.ok?'✓ '+r.sent+'/'+r.total+' nơi nhận, '+r.open+' ticket đang mở':'✗')+(r.error?' '+esc(r.error):'')).join('<br>') : '');
+    }catch(e){ dst('err', 'Không tải được lịch bản tin: '+e.message); }
+  }
+  $('dgSave').onclick = async () => {
+    dst('', 'Đang lưu…');
+    try{ await call('/api/abi-status/config', { enabled:$('dgEnabled').checked, time:$('dgTime').value, days:[...document.querySelectorAll('#dgDays input:checked')].map(x=>Number(x.value)), chatIds:dgPicked(), groups:Object.fromEntries([...document.querySelectorAll('#dgGroups [data-g]')].map(x=>[x.dataset.g, x.value])), closeStatuses:$('dgCloseSt').value, closeDays:Number($('dgCloseDays').value), hqNames:$('dgHq').value }); await dgLoad(); dst('ok', $('dgEnabled').checked ? 'Đã lưu, bản tin đang bật.' : 'Đã lưu, bản tin đang tắt.'); }
+    catch(e){ dst('err', e.message); }
+  };
+  $('dgPreview').onclick = async () => {
+    dst('', 'Đang đọc ticket từ Jira…'); $('dgText').hidden = true;
+    try{ const r = await call('/api/abi-status/preview', {}); $('dgText').textContent = r.text; $('dgText').hidden = false;
+      $('dgWho').innerHTML = 'Người phản hồi cuối tool nhận là <b>HQ</b>: '+esc(r.hqPeople.join(', ')||'không có')+'<br>Nhận là <b>ABI/Solar</b>: '+esc(r.otherPeople.join(', ')||'không có')+'<br>Nếu có người HQ nằm ở dòng ABI/Solar, thêm tên vào ô "Tên người HQ thêm" rồi lưu.';
+      dst('ok', r.open+' ticket đang mở · gửi thành '+r.messages+' tin Zalo.'+(r.other.length?' Chưa gán nhóm: '+r.other.join(', ')+'.':'')); }
+    catch(e){ dst('err', e.message); }
+  };
+  $('dgSend').onclick = async () => {
+    const ids = dgPicked(); if(!ids.length){ dst('err','Tick chọn ít nhất 1 người/nhóm nhận.'); return; }
+    if(!confirm('Gửi thử bản tin tới '+ids.length+' người/nhóm Zalo đã chọn?')) return;
+    dst('', 'Đang gửi…');
+    try{ const r = await call('/api/abi-status/send', { chatIds:ids }); await dgLoad(); dst(r.error?'err':'ok', 'Đã gửi '+r.sent+'/'+r.total+' nơi nhận.'+(r.error?' '+r.error:'')); }
+    catch(e){ dst('err', e.message); }
+  };
   function renderZalo(d, c){
     $('zaEnabled').checked = !!c.zaloEnabled;
     $('zaState').textContent = !d.zaloReady ? 'chưa có token' : c.zaloEnabled ? 'Bật' : 'Tắt';
@@ -1183,7 +1255,7 @@ exportBtn.addEventListener('click', () => {
     try{ const r = await call('/api/jira-frt-alert/send', { testTo:to }); st(r.ok ? 'ok' : 'err', r.count ? 'Đã gửi thử '+r.count+' ticket về '+to+'.' : (r.note || r.error || 'Xong.')); load(); }
     catch(e){ st('err', e.message); }
   };
-  load();
+  load(); dgLoad();
 })();
 </script>
 <script>

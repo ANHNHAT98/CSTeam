@@ -2705,10 +2705,28 @@ app.post('/api/jira-frt-alert/send', requireAuth, async (req, res) => {
   try { const r = await jiraFrtAlert.run({ testTo: (req.body || {}).testTo || '', by: req.session.username }); res.status(r.ok || r.skipped ? 200 : 502).json(r); }
   catch (e) { res.status(502).json({ error: e.message }); }
 });
+/* Bản tin Zalo trạng thái ticket ABI, mặc định 09:00 thứ 3 + thứ 6 (abiStatusDigest.js) — chạy nhờ cron 5 phút bên dưới */
+const abiStatus = require('./abiStatusDigest');
+app.get('/api/abi-status/config', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try { const [config, runs] = await Promise.all([abiStatus.getConfig(), abiStatus.readRuns()]); res.json({ config, runs: runs.slice(0, 10), cronSeenAt: abiStatus.cronSeenAt() }); }
+  catch (e) { res.status(502).json({ error: e.message }); }
+});
+app.post('/api/abi-status/config', requireAuth, async (req, res) => {
+  try { res.json({ ok: true, config: await abiStatus.saveConfig(req.body, req.session.username) }); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post('/api/abi-status/preview', requireAuth, async (req, res) => {
+  try { res.json(await abiStatus.preview()); } catch (e) { res.status(502).json({ error: e.message }); }
+});
+app.post('/api/abi-status/send', requireAuth, async (req, res) => {
+  const r = await abiStatus.sendNow({ chatIds: (req.body || {}).chatIds, by: req.session.username });
+  res.status(r.ok ? 200 : 502).json(r);
+});
 let frtCronRunning = false;
 app.post('/api/cron/jira-frt-alert', async (req, res) => {
   if (!cronKeyOk(req)) return res.status(process.env.CRON_SECRET ? 403 : 501).json({ error: process.env.CRON_SECRET ? 'Sai X-Cron-Key.' : 'Server chưa cấu hình CRON_SECRET (tối thiểu 16 ký tự).' });
   if (!jira.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối Jira.' });
+  abiStatus.tick().catch((e) => console.error('[abi-status] lỗi:', e.message)); // chỉ dùng Zalo nên không phụ thuộc cấu hình mail
   if (!slaReminder.webhookReady()) return res.status(501).json({ error: 'Server chưa cấu hình REMINDER_WEBHOOK_URL hoặc MAIL_FEED_KEY.' });
   const go = () => jiraFrtAlert.run({});
   if (/^(1|true|yes)$/i.test(String(req.query.async || ''))) {

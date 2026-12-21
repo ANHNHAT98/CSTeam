@@ -486,6 +486,13 @@ Trang Tạo Ticket có 2 tab: **Ticket ERP** (như trên) và **Task SynergyHub*
 - Quy trình dùng AI ngoài: gửi nội dung + ảnh cho AI (Project/Skill theo file md) → AI đọc ảnh để viết **Khối 1** (dán vào ERP) hoặc **Khối 2** (JSON dán vào tool). AI không trả lại được ảnh, nên ảnh gốc được dán/tải vào tool (Khối 2) hoặc đính kèm tay trong ERP (Khối 1). Mục F trong file md hướng dẫn AI trích tên màn hình, thông báo lỗi, dữ liệu hiển thị từ ảnh và mô tả từng ảnh ("Ảnh 1: …") ở mục 7.
 
 
+### Bản tin Zalo trạng thái ticket ABI (thứ 3, thứ 6 lúc 09:00)
+
+Cài đặt → Cảnh báo First Response → khung **📋 Bản tin Zalo: trạng thái ticket ABI**: chọn ngày, giờ, người/nhóm nhận, xem trước, gửi thử. Mặc định tắt.
+
+- Chạy nhờ cron 5 phút có sẵn (`POST /api/cron/jira-frt-alert?async=1`), không cần cron mới. Mỗi ngày hẹn gửi 1 lần; lỡ giờ thì gửi bù trong 3 tiếng, lỗi thì thử lại tối đa 3 lượt.
+- Code `abiStatusDigest.js`; API `/api/abi-status/config|preview|send`; dữ liệu `data/abi-status-digest*.json`. Ticket đang mở (bỏ Resolved, Closed) gom theo việc: cần phản hồi mail và tracking mail (kèm thời gian còn lại của Resolution theo SLA Jira), chờ ABI xác nhận (gán theo trạng thái Jira) và cần đóng (Pending / Waiting for customer, comment công khai cuối cùng là của HQ và đã 2 ngày ABI/Solar không trả lời). Sửa được ở khung cài đặt. Mỗi nhóm ghi chi tiết 8 ticket, còn lại chỉ ghi mã.
+
 ### Gen ticket/task bằng AI ngay trên trang
 
 Khung **✨ Gen ticket bằng AI** (tab Ticket ERP) và **✨ Gen task bằng AI** (tab Task SynergyHub): dán nội dung + ảnh, Claude trả JSON, trang tự nạp vào form. Nhắn tiếp để sửa: chỉ trường AI vừa đổi được cập nhật, phần đã sửa tay giữ nguyên. AI không tạo ticket, người dùng tự bấm Tạo.
