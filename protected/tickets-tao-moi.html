@@ -89,6 +89,7 @@
   .aic-imgs img{height:58px;max-width:110px;object-fit:cover;border:1px solid var(--grid-line-strong);border-radius:6px;display:block;}
   .aic-imgs button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:20px;height:20px;line-height:18px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;padding:0;}
   .aic textarea{min-height:110px;}
+  .aic.over{outline:2px dashed var(--amber);outline-offset:-2px;background:#FFF8EA;}
   .sh-row{display:flex;gap:8px;max-width:640px;}
   .sh-row input{flex:1;}
   .sh-combo{position:relative;flex:1;}
@@ -1268,10 +1269,19 @@ async function aicShrink(file){ // ảnh lớn → tối đa 2000px, để đọ
   const url = await new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=no; r.readAsDataURL(blob); });
   return { media_type: blob.type, data: String(url).split(',')[1] };
 }
+/** Đang kéo gì: 'file' = file/ảnh, 'webimg' = ảnh từ trang web khác (không kèm file), '' = chữ. */
+function dragKind(e){
+  const t = [...(e.dataTransfer ? e.dataTransfer.types : [])];
+  if(t.includes('Files')) return 'file';
+  if(e.type==='drop' && t.includes('text/html') && /^\s*(<meta[^>]*>)?\s*<img\b/i.test(e.dataTransfer.getData('text/html'))) return 'webimg';
+  return '';
+}
+// Thả file trượt ra ngoài khung nhận: chặn trình duyệt mở file đó (sẽ mất nội dung đang nhập)
+['dragover','drop'].forEach(ev=>document.addEventListener(ev, e=>{ if(!e.defaultPrevented && dragKind(e)==='file' && !(e.target.matches && e.target.matches('input[type=file]'))){ e.preventDefault(); if(ev==='dragover') e.dataTransfer.dropEffect='none'; } }));
 function aicChat(cfg){
   const box = $(cfg.box); const id = n=>cfg.box+n;
   box.innerHTML = `<h2>✨ Gen ${cfg.what} bằng AI</h2>
-    <p class="hint" style="margin:0 0 10px">Dán mail, tin Zalo hoặc mô tả lỗi, kèm ảnh nếu có (Ctrl+V). AI điền vào form bên dưới, bạn xem lại rồi mới bấm tạo. Chưa đúng thì nhắn tiếp để sửa. ${cfg.note}</p>
+    <p class="hint" style="margin:0 0 10px">Dán mail, tin Zalo hoặc mô tả lỗi, kèm ảnh nếu có (Ctrl+V hoặc kéo ảnh vào khung này). AI điền vào form bên dưới, bạn xem lại rồi mới bấm tạo. Chưa đúng thì nhắn tiếp để sửa. ${cfg.note}</p>
     ${cfg.pick||''}
     <div class="aic-log" id="${id('Log')}" aria-live="polite"></div>
     <textarea id="${id('Txt')}" placeholder="VD: dán nguyên mail của khách vào đây…"></textarea>
@@ -1346,6 +1356,18 @@ function aicChat(cfg){
   el('New').onclick = ()=>self.reset();
   el('Add').onclick = ()=>el('File').click();
   el('File').onchange = e=>{ self.addImages(e.target.files); e.target.value=''; };
+  // Kéo thả ảnh vào bất kỳ chỗ nào trong khung chat; kéo chữ thì để trình duyệt tự chèn vào ô nhập
+  ['dragenter','dragover'].forEach(ev=>box.addEventListener(ev, e=>{ if(!dragKind(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; box.classList.add('over'); }));
+  box.addEventListener('dragleave', e=>{ if(!box.contains(e.relatedTarget)) box.classList.remove('over'); });
+  box.addEventListener('drop', e=>{
+    box.classList.remove('over'); const kind = dragKind(e); if(!kind) return; e.preventDefault();
+    const files = [...e.dataTransfer.files], imgs = files.filter(f=>/^image\/(png|jpe?g|gif|webp|bmp)$/i.test(f.type));
+    if(!files.length){ say('e','Nguồn này không cho kéo ảnh trực tiếp. Chuột phải vào ảnh, chọn Sao chép hình ảnh rồi bấm Ctrl+V vào đây.'); return; }
+    const before = cfg.images().length; if(imgs.length) self.addImages(imgs);
+    const added = cfg.images().length - before;
+    if(imgs.length < files.length) say('e','AI chỉ đọc ảnh PNG, JPG, GIF, WEBP, BMP. Đã bỏ qua: '+esc(files.filter(f=>!imgs.includes(f)).map(f=>f.name).join(', ')));
+    if(added < imgs.length) say('e',`Chỉ thêm được ${added}/${imgs.length} ảnh (tối đa ${ATT_MAX_FILES} file, mỗi file 8 MB).`);
+  });
   el('Txt').addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && !ctl){ e.preventDefault(); if(enabled) self.send(); } });
   self.setStatus = st=>{ enabled = !!st.enabled; el('Info').textContent = enabled ? 'Ctrl+Enter để gửi' : ''; if(!enabled) say('e', 'Chưa dùng được: '+esc(st.reason||'không rõ lý do')); ui(); };
   if(cfg.init) cfg.init(self);
