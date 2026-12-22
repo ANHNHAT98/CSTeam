@@ -486,6 +486,10 @@ Trang Tạo Ticket có 2 tab: **Ticket ERP** (như trên) và **Task SynergyHub*
 - Quy trình dùng AI ngoài: gửi nội dung + ảnh cho AI (Project/Skill theo file md) → AI đọc ảnh để viết **Khối 1** (dán vào ERP) hoặc **Khối 2** (JSON dán vào tool). AI không trả lại được ảnh, nên ảnh gốc được dán/tải vào tool (Khối 2) hoặc đính kèm tay trong ERP (Khối 1). Mục F trong file md hướng dẫn AI trích tên màn hình, thông báo lỗi, dữ liệu hiển thị từ ảnh và mô tả từng ảnh ("Ảnh 1: …") ở mục 7.
 
 
+### Dashboard: bộ lọc Nhóm CS
+
+Ô **Nhóm CS** cạnh Kỳ xem lọc toàn bộ Dashboard (số liệu, biểu đồ, popup) theo nhóm dự án: Nhóm 1 (mặc định: Merap, ANVY, ABI, Sabeco), Nhóm 2 (các dự án còn lại), Tất cả. Link `/?nhom=2`, `/?nhom=all` mở sẵn lựa chọn. Sửa nhóm ở `CS_GROUPS` trong `public/index.html`.
+
 ### Bản tin Zalo trạng thái ticket ABI (thứ 3, thứ 6 lúc 09:00)
 
 Cài đặt → Cảnh báo First Response → khung **📋 Bản tin Zalo: trạng thái ticket ABI**: chọn ngày, giờ, người/nhóm nhận, xem trước, gửi thử. Mặc định tắt.

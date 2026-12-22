@@ -506,6 +506,8 @@
     </select>
     <input type="month" id="dashMonth" aria-label="Tháng" style="display:none">
     <select id="dashYear" aria-label="Năm" style="display:none"></select>
+    <label for="dashGroup">Nhóm CS</label>
+    <select id="dashGroup"></select>
   </div>
   <button class="btn btn-primary" id="loadDashBtn">⟳ Tải dữ liệu</button>
   <span class="status" id="dashStatus"></span>
@@ -658,6 +660,11 @@ document.querySelectorAll('.side-leaf[data-path]').forEach(a=>{
 
 /* ---------- Dashboard Tổng Quan: gọi lại API /api/erp/tickets đã có ---------- */
 const ALL_PROJECTS = ['MerapLion_eSales', 'ABI_eSales_Support', 'ANVY_eSale_Support', 'Sabeco_PG', 'Sabeco_B2B_Support', 'FES_eSales', 'ANKO_eSales_Support', 'HaiHa_eSales_Support', 'Jotun_VN_eSales'];
+/* Bộ lọc Nhóm CS: nhóm đầu là mặc định; URL ?nhom=2 / ?nhom=all. Dự án mới thêm vào ALL_PROJECTS tự vào Nhóm 2. */
+const CS_GROUPS = [
+  { id: '1', name: 'Nhóm 1', note: 'Merap, ANVY, ABI, Sabeco', projects: ['MerapLion_eSales', 'ANVY_eSale_Support', 'ABI_eSales_Support', 'Sabeco_PG', 'Sabeco_B2B_Support'] },
+];
+CS_GROUPS.push({ id: '2', name: 'Nhóm 2', note: 'FES, ANKO, Hải Hà, Jotun', projects: ALL_PROJECTS.filter(p => !CS_GROUPS[0].projects.includes(p)) });
 const OPEN_STATUSES = ['Open','Assign','Working','Reviewing','Waiting','Pending','Re-open'];
 
 // Ngưỡng SLA phản hồi đầu (phút) theo Priority — đúng công thức đã xác nhận,
@@ -751,6 +758,35 @@ dashMode.addEventListener('change', () => { syncPeriodUi(); syncPeriodUrl(); loa
 dashMonth.addEventListener('change', () => { if (dashMonth.value) { syncPeriodUrl(); loadDashboard(); } });
 dashYear.addEventListener('change', () => { syncPeriodUrl(); loadDashboard(); });
 
+/* ---------- Nhóm CS: lọc ngay trên dữ liệu đã tải, không gọi lại ERP/Jira ---------- */
+const dashGroup = document.getElementById('dashGroup');
+dashGroup.innerHTML = CS_GROUPS.map(g => `<option value="${g.id}" title="${g.note}">${g.name}</option>`).join('') + '<option value="all">Tất cả</option>';
+{ const q = new URLSearchParams(location.search).get('nhom'); if (q === 'all' || CS_GROUPS.some(g => g.id === q)) dashGroup.value = q; }
+const curGroup = () => CS_GROUPS.find(g => g.id === dashGroup.value) || null;
+const syncGroupTip = () => { dashGroup.title = curGroup() ? curGroup().note : 'Tất cả dự án'; };
+syncGroupTip();
+const shownProjects = () => { const g = curGroup(); return g ? ALL_PROJECTS.filter(p => g.projects.includes(p)) : ALL_PROJECTS; };
+dashGroup.addEventListener('change', () => {
+  const q = new URLSearchParams(location.search);
+  syncGroupTip();
+  if (dashGroup.value !== CS_GROUPS[0].id) q.set('nhom', dashGroup.value); else q.delete('nhom');
+  const qs = q.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+  if (RAW) applyGroup();
+});
+let RAW = null; // dữ liệu mọi dự án của lần tải gần nhất
+function applyGroup(){
+  const { period, slaRows, openRows, wowRows, note } = RAW, g = curGroup();
+  const inGroup = (rows) => g ? rows.filter(t => g.projects.includes(t.project)) : rows;
+  const sla = inGroup(slaRows);
+  let wow = null;
+  if (wowRows){ try{ wow = buildWow(inGroup(wowRows)); }catch(e){ console.error(e); } }
+  if ($('dt').open) $('dt').close();
+  Object.assign(M, { period, openRows: inGroup(openRows), wow, sla: buildSla(sla, period), ready: true });
+  renderOpen(); renderWow(); renderSla();
+  const abi = shownProjects().includes('ABI_eSales_Support'); // nhóm không có ABI thì khỏi báo tình trạng Jira
+  setDashStatus(note.at + (period.mode === 'all' ? ` · ${sla.length} ticket trong 3 tháng` : '') + (abi ? note.abi : ''), abi ? note.cls : 'ok');
+}
+
 let loadSeq = 0;
 async function loadDashboard(){
   const seq = ++loadSeq; // đổi kỳ xem liên tục: chỉ nhận kết quả của lần tải cuối
@@ -771,7 +807,7 @@ async function loadDashboard(){
     const noAbi = (rows) => abi.error ? rows : rows.filter(r => r.project !== abi.project); // có Jira thì bỏ ticket ABI của ERP
     const slaRows = [...noAbi(erpSla), ...abiRows.filter(r => openedIn(r, period.trendStart, period.trendEnd))];
     const openRows = period.mode === 'all' ? [...noAbi(erpOpen), ...abiRows.filter(r => r.jira.open)] : slaRows.filter(r => openedIn(r, period.start, period.end));
-    let wow = null;
+    let wowRows = null;
     if (period.mode === 'all'){
       // + ticket cập nhật từ 6 tuần trước (bắt ticket cũ vừa đóng) để chụp tồn đọng các kỳ trước cho đúng
       try{
@@ -779,17 +815,15 @@ async function loadDashboard(){
         const mr = await fetch('/api/erp/tickets?' + qs.toString(), {credentials:'same-origin'}).then(r => r.json()).catch(() => ({}));
         const byName = new Map();
         [...slaRows, ...noAbi(Array.isArray(mr.data) ? mr.data : []), ...openRows, ...abiRows].forEach(t => { if (t && t.name) byName.set(t.name, t); });
-        wow = buildWow([...byName.values()]);
+        wowRows = [...byName.values()];
       }catch(e){ console.error(e); }
     }
     if (seq !== loadSeq) return;
     if (abi.ticketUrl) M.url.jira = abi.ticketUrl;
-    if ($('dt').open) $('dt').close();
-    Object.assign(M, { period, openRows, wow, sla: buildSla(slaRows, period), ready: true });
-    renderOpen(); renderWow(); renderSla();
     const abiTxt = abi.error ? ` · ABI: không đọc được Jira (${abi.error}), đang dùng số ERP.` : ` · ABI từ Jira${abi.warning ? ` (${abi.warning})` : ''}`;
     const at = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-    setDashStatus(`Cập nhật ${at}` + (period.mode === 'all' ? ` · ${slaRows.length} ticket trong 3 tháng` : '') + abiTxt, abi.error ? 'err' : 'ok');
+    RAW = { period, slaRows, openRows, wowRows, note: { at: `Cập nhật ${at}`, abi: abiTxt, cls: abi.error ? 'err' : 'ok' } };
+    applyGroup();
   }catch(err){
     if (seq !== loadSeq) return;
     console.error(err);
@@ -911,7 +945,7 @@ function buildSla(rows, period){
   const monthKey = (d) => { const k = monthKeyLabel(d); return { key: k.key, label: k.label.replace('Tháng ', 'T') }; };
   return { frt, res, months: group(F.items, R.items, monthKey, rate),
     weeks: group(frt, res, period.mode === 'year' ? monthKey : weekKey, rate),
-    byProject: ALL_PROJECTS.map(p => ({ p, frt: rate(frt.filter(it => it.project === p)), res: rate(res.filter(it => it.project === p)) })) };
+    byProject: shownProjects().map(p => ({ p, frt: rate(frt.filter(it => it.project === p)), res: rate(res.filter(it => it.project === p)) })) };
 }
 const both = (rows) => [{ label: 'First Response', color: COL.frt, rows: rows.map(r => r.frt) }, { label: 'Resolution', color: COL.res, rows: rows.map(r => r.res) }];
 function renderSla(){
@@ -1152,7 +1186,7 @@ function buildWow(all){
   const weeks = [5, 4, 3, 2, 1, 0].map(n => { const t = new Date(now.getTime() - n * 7 * DAY), f = new Date(t.getTime() - 7 * DAY); return { f, t, m: wowCompute(list, f, t) }; });
   const C = weeks[5].m, L = weeks[4].m;
   const none = { undone: 0, overdue: 0, newT: 0, done: 0, rated: 0, onTime: 0 };
-  const rows = ALL_PROJECTS.map(p => { const c = C.byProj[p] || none, l = L.byProj[p] || none, dU = c.undone - l.undone, score = (c.overdue - l.overdue) * 2 + dU;
+  const rows = shownProjects().map(p => { const c = C.byProj[p] || none, l = L.byProj[p] || none, dU = c.undone - l.undone, score = (c.overdue - l.overdue) * 2 + dU;
     return { p, c, l, dU, ev: score >= 3 ? ['bad', 'Xấu đi'] : score <= -3 ? ['good', 'Cải thiện'] : ['flat', 'Ổn định'] }; });
   const active = rows.filter(r => r.c.undone || r.c.newT || r.c.done).sort((a, b) => b.c.overdue - a.c.overdue || b.c.undone - a.c.undone); // nhiều quá hạn nhất xếp trước
   return { list, weeks, C, L, rows, active, idle: rows.filter(r => !active.includes(r)), waiting: list.filter(t => t.isOpen && t.done).length,
@@ -1252,7 +1286,7 @@ const DETAIL = {
 function openDetail(key){
   if (!M.ready || $('dt').open) return;
   const d = DETAIL[key](); wipe(dtCharts);
-  $('dtTitle').textContent = d.title; $('dtSub').textContent = d.sub; $('dtBody').innerHTML = '';
+  $('dtTitle').textContent = d.title; $('dtSub').textContent = (curGroup() ? `${curGroup().name} (${curGroup().note}). ` : '') + d.sub; $('dtBody').innerHTML = '';
   $('dt').showModal(); // mở trước rồi mới vẽ để biểu đồ lấy đúng kích thước
   d.draw($('dtBody')); $('dtBody').scrollTop = 0;
 }
