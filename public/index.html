@@ -130,6 +130,9 @@
   .side-leaf.sub{font-size:12px;color:var(--muted);}
   .side-leaf.sub.active{color:var(--blueprint);font-weight:600;}
 
+  .side-sub{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 6px 4px;margin-top:4px;border-top:1px dashed var(--grid-line-strong);}
+  .side-group-label + .side-sub{border-top:0;margin-top:0;padding-top:2px;}
+
   .side-branch-head{
     display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;
     font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:12.5px;color:var(--ink);
@@ -235,6 +238,7 @@
   .prow.cnt{grid-template-columns:130px minmax(0,1fr) 44px;} .prow>b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .prow .n{text-align:right;white-space:nowrap;} .prow .n em{font-style:normal;color:var(--muted);} .prow .ev{justify-self:end;}
   .hb{height:10px;display:flex;gap:2px;} .hb i{display:block;height:100%;border-radius:2px;min-width:2px;} .hb i:last-child{border-radius:2px 4px 4px 2px;}
+  .prow.grp{background:#F1F5F9;color:var(--blueprint);} .prow.zero{color:var(--muted);} .prow.zero>b{font-weight:500;} #projRows{overflow-y:auto;}
   .up{color:var(--danger);font-weight:700;} .down{color:var(--success);font-weight:700;}
 
   /* popup */
@@ -308,10 +312,10 @@
 
     <div class="side-group">
       <div class="side-group-label">Dự Án</div>
-
+      <div class="side-sub">Nhóm 1</div>
       <div class="side-branch">
         <button class="side-branch-head" type="button">
-          <span class="chevron">▾</span><span>ABI</span>
+          <span class="chevron">▾</span><span>ABI_DMS</span>
         </button>
         <div class="side-branch-children">
           <a class="side-leaf sub" href="/abi/dashboard-ticket" data-path="/abi/dashboard-ticket">Dashboard Ticket</a>
@@ -323,15 +327,22 @@
           <a class="side-leaf sub" href="/tickets/support-cases?project=ABI" data-path="/tickets/support-cases">Case Hỗ Trợ</a>
           <a class="side-leaf sub" href="/hotfix/moi-truong?project=ABI_eSales_Support" data-path="/hotfix/moi-truong">Môi trường dự án</a>
           <a class="side-leaf sub" href="/duan/table-man-hinh?project=ABI_eSales_Support" data-path="/duan/table-man-hinh">Table Dự Án</a>
-          <a class="side-leaf sub" href="/duan/support-tuan?project=ABI_PG_Support" data-path="/duan/support-tuan">Dashboard Support Tuần (PG)</a>
-          <a class="side-leaf sub" href="/duan/bao-cao-khach-hang?project=ABI_PG_Support" data-path="/duan/bao-cao-khach-hang">Báo cáo tuần khách hàng (PG)</a>
-          <a class="side-leaf sub" href="/duan/bao-cao-thang-khach-hang?project=ABI_PG_Support" data-path="/duan/bao-cao-thang-khach-hang">Báo cáo tháng khách hàng (PG)</a>
-          <a class="side-leaf sub" href="/tickets/tao-moi?project=ABI_PG_Support" data-path="/tickets/tao-moi">Tạo Ticket (PG)</a>
-          <a class="side-leaf sub" href="/hotfix/moi-truong?project=ABI_PG_Support" data-path="/hotfix/moi-truong">Môi trường dự án (PG)</a>
-          <a class="side-leaf sub" href="/duan/table-man-hinh?project=ABI_PG_Support" data-path="/duan/table-man-hinh">Table Dự Án (PG)</a>
         </div>
       </div>
-
+      <div class="side-branch">
+        <button class="side-branch-head" type="button">
+          <span class="chevron">▾</span><span>ABI_PG</span>
+        </button>
+        <div class="side-branch-children">
+          <a class="side-leaf sub" href="/duan/support-tuan?project=ABI_PG_Support" data-path="/duan/support-tuan">Dashboard Support Tuần</a>
+          <a class="side-leaf sub" href="/duan/bao-cao-khach-hang?project=ABI_PG_Support" data-path="/duan/bao-cao-khach-hang">Báo cáo tuần khách hàng</a>
+          <a class="side-leaf sub" href="/duan/bao-cao-thang-khach-hang?project=ABI_PG_Support" data-path="/duan/bao-cao-thang-khach-hang">Báo cáo tháng khách hàng</a>
+          <a class="side-leaf sub" href="/tickets/tao-moi?project=ABI_PG_Support" data-path="/tickets/tao-moi">Tạo Ticket</a>
+          <a class="side-leaf sub" href="/tickets/support-cases?project=ABI_PG" data-path="/tickets/support-cases">Case Hỗ Trợ</a>
+          <a class="side-leaf sub" href="/hotfix/moi-truong?project=ABI_PG_Support" data-path="/hotfix/moi-truong">Môi trường dự án</a>
+          <a class="side-leaf sub" href="/duan/table-man-hinh?project=ABI_PG_Support" data-path="/duan/table-man-hinh">Table Dự Án</a>
+        </div>
+      </div>
       <div class="side-branch">
         <button class="side-branch-head" type="button">
           <span class="chevron">▾</span><span>Merap</span>
@@ -365,24 +376,33 @@
       </div>
       <div class="side-branch">
         <button class="side-branch-head" type="button">
-          <span class="chevron">▾</span><span>Sabeco</span>
+          <span class="chevron">▾</span><span>Sabeco_PG</span>
         </button>
         <div class="side-branch-children">
-          <a class="side-leaf sub" href="/duan/support-tuan?project=Sabeco_PG" data-path="/duan/support-tuan">Dashboard Support Tuần (PG)</a>
-          <a class="side-leaf sub" href="/duan/bao-cao-khach-hang?project=Sabeco_PG" data-path="/duan/bao-cao-khach-hang">Báo cáo tuần khách hàng (PG)</a>
-          <a class="side-leaf sub" href="/duan/bao-cao-thang-khach-hang?project=Sabeco_PG" data-path="/duan/bao-cao-thang-khach-hang">Báo cáo tháng khách hàng (PG)</a>
-          <a class="side-leaf sub" href="/duan/support-tuan?project=Sabeco_B2B_Support" data-path="/duan/support-tuan">Dashboard Support Tuần (B2B)</a>
-          <a class="side-leaf sub" href="/duan/bao-cao-khach-hang?project=Sabeco_B2B_Support" data-path="/duan/bao-cao-khach-hang">Báo cáo tuần khách hàng (B2B)</a>
-          <a class="side-leaf sub" href="/duan/bao-cao-thang-khach-hang?project=Sabeco_B2B_Support" data-path="/duan/bao-cao-thang-khach-hang">Báo cáo tháng khách hàng (B2B)</a>
-          <a class="side-leaf sub" href="/tickets/tao-moi?project=Sabeco_PG" data-path="/tickets/tao-moi">Tạo Ticket (PG)</a>
-          <a class="side-leaf sub" href="/tickets/tao-moi?project=Sabeco_B2B_Support" data-path="/tickets/tao-moi">Tạo Ticket (B2B)</a>
-          <a class="side-leaf sub" href="/tickets/support-cases?project=Sabeco" data-path="/tickets/support-cases">Case Hỗ Trợ</a>
-          <a class="side-leaf sub" href="/hotfix/moi-truong?project=Sabeco_PG" data-path="/hotfix/moi-truong">Môi trường dự án (PG)</a>
-          <a class="side-leaf sub" href="/duan/table-man-hinh?project=Sabeco_PG" data-path="/duan/table-man-hinh">Table Dự Án (PG)</a>
-          <a class="side-leaf sub" href="/hotfix/moi-truong?project=Sabeco_B2B_Support" data-path="/hotfix/moi-truong">Môi trường dự án (B2B)</a>
-          <a class="side-leaf sub" href="/duan/table-man-hinh?project=Sabeco_B2B_Support" data-path="/duan/table-man-hinh">Table Dự Án (B2B)</a>
+          <a class="side-leaf sub" href="/duan/support-tuan?project=Sabeco_PG" data-path="/duan/support-tuan">Dashboard Support Tuần</a>
+          <a class="side-leaf sub" href="/duan/bao-cao-khach-hang?project=Sabeco_PG" data-path="/duan/bao-cao-khach-hang">Báo cáo tuần khách hàng</a>
+          <a class="side-leaf sub" href="/duan/bao-cao-thang-khach-hang?project=Sabeco_PG" data-path="/duan/bao-cao-thang-khach-hang">Báo cáo tháng khách hàng</a>
+          <a class="side-leaf sub" href="/tickets/tao-moi?project=Sabeco_PG" data-path="/tickets/tao-moi">Tạo Ticket</a>
+          <a class="side-leaf sub" href="/tickets/support-cases?project=Sabeco_PG" data-path="/tickets/support-cases">Case Hỗ Trợ</a>
+          <a class="side-leaf sub" href="/hotfix/moi-truong?project=Sabeco_PG" data-path="/hotfix/moi-truong">Môi trường dự án</a>
+          <a class="side-leaf sub" href="/duan/table-man-hinh?project=Sabeco_PG" data-path="/duan/table-man-hinh">Table Dự Án</a>
         </div>
       </div>
+      <div class="side-branch">
+        <button class="side-branch-head" type="button">
+          <span class="chevron">▾</span><span>Sabeco_B2B</span>
+        </button>
+        <div class="side-branch-children">
+          <a class="side-leaf sub" href="/duan/support-tuan?project=Sabeco_B2B_Support" data-path="/duan/support-tuan">Dashboard Support Tuần</a>
+          <a class="side-leaf sub" href="/duan/bao-cao-khach-hang?project=Sabeco_B2B_Support" data-path="/duan/bao-cao-khach-hang">Báo cáo tuần khách hàng</a>
+          <a class="side-leaf sub" href="/duan/bao-cao-thang-khach-hang?project=Sabeco_B2B_Support" data-path="/duan/bao-cao-thang-khach-hang">Báo cáo tháng khách hàng</a>
+          <a class="side-leaf sub" href="/tickets/tao-moi?project=Sabeco_B2B_Support" data-path="/tickets/tao-moi">Tạo Ticket</a>
+          <a class="side-leaf sub" href="/tickets/support-cases?project=Sabeco_B2B" data-path="/tickets/support-cases">Case Hỗ Trợ</a>
+          <a class="side-leaf sub" href="/hotfix/moi-truong?project=Sabeco_B2B_Support" data-path="/hotfix/moi-truong">Môi trường dự án</a>
+          <a class="side-leaf sub" href="/duan/table-man-hinh?project=Sabeco_B2B_Support" data-path="/duan/table-man-hinh">Table Dự Án</a>
+        </div>
+      </div>
+      <div class="side-sub">Nhóm 2</div>
       <div class="side-branch">
         <button class="side-branch-head" type="button">
           <span class="chevron">▾</span><span>FES</span>
@@ -668,7 +688,7 @@ document.querySelectorAll('.side-leaf[data-path]').forEach(a=>{
 const ALL_PROJECTS = ['MerapLion_eSales', 'ABI_eSales_Support', 'ABI_PG_Support', 'ANVY_eSale_Support', 'Sabeco_PG', 'Sabeco_B2B_Support', 'FES_eSales', 'ANKO_eSales_Support', 'HaiHa_eSales_Support', 'Jotun_VN_eSales'];
 /* Bộ lọc Nhóm CS: nhóm đầu là mặc định; URL ?nhom=2 / ?nhom=all. Dự án mới thêm vào ALL_PROJECTS tự vào Nhóm 2. */
 const CS_GROUPS = [
-  { id: '1', name: 'Nhóm 1', note: 'Merap, ANVY, ABI (cả PG), Sabeco', projects: ['MerapLion_eSales', 'ANVY_eSale_Support', 'ABI_eSales_Support', 'ABI_PG_Support', 'Sabeco_PG', 'Sabeco_B2B_Support'] },
+  { id: '1', name: 'Nhóm 1', note: 'Merap, ANVY, ABI DMS, ABI PG, Sabeco PG, Sabeco B2B', projects: ['MerapLion_eSales', 'ANVY_eSale_Support', 'ABI_eSales_Support', 'ABI_PG_Support', 'Sabeco_PG', 'Sabeco_B2B_Support'] },
 ];
 CS_GROUPS.push({ id: '2', name: 'Nhóm 2', note: 'FES, ANKO, Hải Hà, Jotun', projects: ALL_PROJECTS.filter(p => !CS_GROUPS[0].projects.includes(p)) });
 const OPEN_STATUSES = ['Open','Assign','Working','Reviewing','Waiting','Pending','Re-open'];
@@ -844,9 +864,14 @@ const $ = (id) => document.getElementById(id);
 const M = { ready: false, period: null, openRows: [], sla: null, wow: null, url: { erp: '', jira: '' } };
 const COL = { frt: '#1F6FA8', res: '#C9821F', ink: '#12233D', main: '#1F4E79', late: '#B23A48', off: '#B8C4D3' };
 const TARGET = 90;
-const shortP = (p) => String(p || '').replace(/_(eSales?|Support|VN)/gi, '').replace(/_/g, ' ');
+const P_NAME = { ABI_eSales_Support: 'ABI DMS' }; // ABI có 2 dự án: DMS và PG
+const shortP = (p) => P_NAME[p] || String(p || '').replace(/_(eSales?|Support|VN)/gi, '').replace(/_/g, ' ');
 const pct = (n, d) => d ? (n / d * 100).toFixed(1) + '%' : '—';
 const countBy = (rows, f) => rows.reduce((o, r) => { const k = f(r) || '(trống)'; o[k] = (o[k] || 0) + 1; return o; }, {});
+/** Đếm ticket theo dự án; dự án của nhóm đang xem luôn có mặt, chưa có ticket thì ghi 0. */
+const countProj = (rows) => ({ ...Object.fromEntries(shownProjects().map(p => [p, 0])), ...countBy(rows, r => r.project) });
+/** Đang xem "Tất cả" thì chia Nhóm 1 / Nhóm 2, xem 1 nhóm thì không cần tiêu đề. */
+const byGroup = (list, code) => curGroup() ? [{ name: '', list }] : CS_GROUPS.map(g => ({ name: g.name, list: list.filter(x => g.projects.includes(code(x))) }));
 const sign = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 const cls = (n, dir) => !n || !dir ? 'flat' : n * dir > 0 ? 'good' : 'bad';
 const KEYS = `<span class="key" style="--k:${COL.frt}">First Response</span><span class="key" style="--k:${COL.res}">Resolution</span>`;
@@ -903,16 +928,21 @@ function countRows(counts, max, name = (k) => k){
   const top = Math.max(1, ...l.map(x => x[1]));
   return l.map(([k, n]) => `<div class="prow cnt"><b title="${escHtml(k)}">${escHtml(name(k))}</b><div class="hb"><i style="width:${n / top * 100}%;background:${COL.main}"></i></div><span class="n">${n}</span></div>`).join('') || '<div class="none">Không có ticket</div>';
 }
+/** Đếm ticket theo dự án, chia nhóm khi xem Tất cả; thanh ngang dùng chung 1 tỉ lệ. */
+function projCounts(){
+  const n = countProj(M.openRows), top = Math.max(1, ...Object.values(n)), l = Object.entries(n).sort((a, b) => b[1] - a[1]);
+  return byGroup(l, x => x[0]).map(g => (g.name ? `<div class="prow cnt grp"><b>${g.name}</b><span></span><span class="n">${g.list.reduce((s, x) => s + x[1], 0)}</span></div>` : '') + g.list.map(([k, v]) => `<div class="prow cnt${v ? '' : ' zero'}"><b title="${escHtml(k)}">${escHtml(shortP(k))}</b><div class="hb">${v ? `<i style="width:${v / top * 100}%;background:${COL.main}"></i>` : ''}</div><span class="n">${v}</span></div>`).join('')).join('');
+}
 function renderWow(){
   const W = M.wow; $('ov').classList.toggle('no-wow', !W);
   if (!W){
     $('wowTiles').innerHTML = '';
     $('projTitle').textContent = 'Theo dự án';
     $('projSub').textContent = M.period.mode === 'all' ? 'Số ticket đang mở' : 'Số ticket mở trong ' + M.period.label;
-    $('projRows').innerHTML = countRows(countBy(M.openRows, r => r.project), 20, shortP);
+    $('projRows').innerHTML = projCounts();
     return;
   }
-  const { weeks, C, L, active } = W;
+  const { weeks, C, L, rows } = W;
   const spark = (k) => {
     const w = 120, H = 40, gap = 4, bw = (w - gap * 5) / 6, max = Math.max(1, ...weeks.map(x => x.m[k]));
     return `<svg viewBox="0 0 ${w} ${H}" preserveAspectRatio="none" aria-hidden="true">` + weeks.map((x, i) => { const h = Math.max(1.5, x.m[k] / max * H);
@@ -923,11 +953,14 @@ function renderWow(){
   initCards($('wowTiles'));
   $('projTitle').textContent = 'Dự án: 7 ngày qua so với 7 ngày trước';
   $('projSub').innerHTML = `<span class="key" style="--k:${COL.late}">Quá hạn</span><span class="key" style="--k:${COL.main}">Chưa xong, còn hạn</span>`;
-  const top = Math.max(1, ...active.map(r => r.c.undone));
-  $('projRows').innerHTML = active.map(({ p, c, dU, ev }) => `<div class="prow"><b title="${escHtml(p)}">${escHtml(shortP(p))}</b>`
+  const top = Math.max(1, ...rows.map(r => r.c.undone));
+  const line = ({ p, c, dU, ev, idle }) => `<div class="prow${idle ? ' zero' : ''}"><b title="${escHtml(p)}">${escHtml(shortP(p))}</b>`
     + `<div class="hb">${c.overdue ? `<i style="width:${c.overdue / top * 100}%;background:${COL.late}"></i>` : ''}${c.undone - c.overdue ? `<i style="width:${(c.undone - c.overdue) / top * 100}%;background:${COL.main}"></i>` : ''}</div>`
-    + `<span class="n" title="Quá hạn / Chưa xong"><b>${c.overdue}</b><em> / ${c.undone}</em></span><span class="n ${dU > 0 ? 'up' : dU < 0 ? 'down' : ''}" title="Thay đổi số ticket chưa xong">${sign(dU)}</span><span class="ev ${ev[0]}">${ev[1]}</span></div>`).join('') || '<div class="none">Không có ticket</div>';
+    + `<span class="n" title="Quá hạn / Chưa xong"><b>${c.overdue}</b><em> / ${c.undone}</em></span><span class="n ${dU > 0 ? 'up' : dU < 0 ? 'down' : ''}" title="Thay đổi số ticket chưa xong">${sign(dU)}</span><span class="ev ${ev[0]}">${ev[1]}</span></div>`;
+  $('projRows').innerHTML = byGroup(rows, r => r.p).map(g => { const s = sumWow(g.list);
+    return (g.name ? `<div class="prow grp"><b>${g.name}</b><span></span><span class="n" title="Quá hạn / Chưa xong"><b>${s.c.overdue}</b><em> / ${s.c.undone}</em></span><span class="n">${sign(s.dU)}</span><span></span></div>` : '') + g.list.map(line).join(''); }).join('');
 }
+const sumWow = (l) => { const add = (k) => l.reduce((o, r) => { Object.keys(r[k]).forEach(x => { o[x] = (o[x] || 0) + r[k][x]; }); return o; }, { undone: 0, overdue: 0, newT: 0, done: 0, rated: 0, onTime: 0 }); return { c: add('c'), l: add('l'), dU: l.reduce((s, r) => s + r.dU, 0) }; };
 /* Ô SLA: thanh % Pass với vạch mục tiêu 90% và số ticket chưa có mốc (công thức đang tính Fail). */
 function renderKpiSla(key, items, pendingTxt){
   const val = $('kpi' + key), x = $('kpi' + key + 'X');
@@ -964,8 +997,7 @@ function renderSla(){
   $('slaProjTitle').textContent = 'SLA theo dự án, ' + period.label; $('slaProjSub').innerHTML = KEYS + '<span>% Pass</span>';
   pctChart($('monthsPlot'), 'line', S.months.map(m => m.label), both(S.months), ovCharts);
   pctChart($('weeksPlot'), year ? 'bar' : 'line', S.weeks.map(m => m.label), both(S.weeks), ovCharts);
-  const act = S.byProject.filter(g => g.frt.total || g.res.total);
-  pctChart($('slaProjPlot'), 'bar', act.map(g => shortP(g.p)), both(act), ovCharts);
+  pctChart($('slaProjPlot'), 'bar', S.byProject.map(g => shortP(g.p)), both(S.byProject), ovCharts);
 }
 
 /* ---------- SLA (First Response & Resolution) — tự đoán field theo tên ---------- */
@@ -1193,9 +1225,10 @@ function buildWow(all){
   const C = weeks[5].m, L = weeks[4].m;
   const none = { undone: 0, overdue: 0, newT: 0, done: 0, rated: 0, onTime: 0 };
   const rows = shownProjects().map(p => { const c = C.byProj[p] || none, l = L.byProj[p] || none, dU = c.undone - l.undone, score = (c.overdue - l.overdue) * 2 + dU;
-    return { p, c, l, dU, ev: score >= 3 ? ['bad', 'Xấu đi'] : score <= -3 ? ['good', 'Cải thiện'] : ['flat', 'Ổn định'] }; });
-  const active = rows.filter(r => r.c.undone || r.c.newT || r.c.done).sort((a, b) => b.c.overdue - a.c.overdue || b.c.undone - a.c.undone); // nhiều quá hạn nhất xếp trước
-  return { list, weeks, C, L, rows, active, idle: rows.filter(r => !active.includes(r)), waiting: list.filter(t => t.isOpen && t.done).length,
+    const idle = !(c.undone || c.newT || c.done);
+    return { p, c, l, dU, idle, ev: idle ? ['flat', '0 ticket'] : score >= 3 ? ['bad', 'Xấu đi'] : score <= -3 ? ['good', 'Cải thiện'] : ['flat', 'Ổn định'] }; });
+  rows.sort((a, b) => a.idle - b.idle || b.c.overdue - a.c.overdue || b.c.undone - a.c.undone); // nhiều quá hạn nhất xếp trước, dự án chưa có ticket xếp cuối
+  return { list, weeks, C, L, rows, waiting: list.filter(t => t.isOpen && t.done).length,
     range: `${fmtDdMm(weeks[5].f)}–${fmtDdMm(now)} so với ${fmtDdMm(weeks[4].f)}–${fmtDdMm(weeks[4].t)}` };
 }
 
@@ -1246,7 +1279,7 @@ function slaDetail(key, name, waitTxt){
 function wowDetail(k){
   return () => { const { weeks, list, rows, C, L, range } = M.wow, { name, dir, pick } = WOW[k], w = weeks[5], snap = k === 'undone' || k === 'overdue';
     return { title: name, sub: `${range}. ${snap ? 'Số tại cuối mỗi kỳ 7 ngày.' : 'Số phát sinh trong mỗi kỳ 7 ngày.'}`, draw(b){
-      b.innerHTML = `<div class="dt-2"><div><h3>6 kỳ 7 ngày gần nhất</h3><div class="plot"><canvas></canvas></div></div><div><h3>Theo dự án</h3><div class="tw"><table>${th([['Dự án'], ['7 ngày trước đó', 'r'], ['7 ngày qua', 'r'], ['Thay đổi', 'r']])}<tbody>${[...rows].sort((x, y) => y.c[k] - x.c[k]).filter(r => r.c[k] || r.l[k]).map(r => { const n = r.c[k] - r.l[k]; return `<tr><td>${escHtml(shortP(r.p))}</td><td class="r">${r.l[k]}</td><td class="r"><b>${r.c[k]}</b></td><td class="r"><span class="d ${cls(n, dir)}">${sign(n)}</span></td></tr>`; }).join('')}<tr class="sum"><td>Tổng</td><td class="r">${L[k]}</td><td class="r">${C[k]}</td><td class="r">${sign(C[k] - L[k])}</td></tr></tbody></table></div></div></div>`;
+      b.innerHTML = `<div class="dt-2"><div><h3>6 kỳ 7 ngày gần nhất</h3><div class="plot"><canvas></canvas></div></div><div><h3>Theo dự án</h3><div class="tw"><table>${th([['Dự án'], ['7 ngày trước đó', 'r'], ['7 ngày qua', 'r'], ['Thay đổi', 'r']])}<tbody>${[...rows].sort((x, y) => y.c[k] - x.c[k]).map(r => { const n = r.c[k] - r.l[k]; return `<tr><td>${escHtml(shortP(r.p))}</td><td class="r">${r.l[k]}</td><td class="r"><b>${r.c[k]}</b></td><td class="r"><span class="d ${cls(n, dir)}">${sign(n)}</span></td></tr>`; }).join('')}<tr class="sum"><td>Tổng</td><td class="r">${L[k]}</td><td class="r">${C[k]}</td><td class="r">${sign(C[k] - L[k])}</td></tr></tbody></table></div></div></div>`;
       const capLabel = { id: 'cap', afterDatasetsDraw(ch){ const c = ch.ctx; c.save(); c.font = "600 12px 'IBM Plex Sans',sans-serif"; c.fillStyle = COL.ink; c.textAlign = 'center'; ch.getDatasetMeta(0).data.forEach((e, i) => c.fillText(ch.data.datasets[0].data[i], e.x, e.y - 6)); c.restore(); } };
       dtCharts.push(new Chart(b.querySelector('canvas'), { type: 'bar', plugins: [capLabel], data: { labels: weeks.map(x => fmtDdMm(x.f) + '–' + fmtDdMm(x.t)), datasets: [{ label: name, data: weeks.map(x => x.m[k]), backgroundColor: weeks.map((x, i) => i === 5 ? COL.main : COL.off), borderRadius: 4, maxBarThickness: 40 }] },
         options: { responsive: true, maintainAspectRatio: false, animation: false, layout: { padding: { top: 20 } }, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { display: false, beginAtZero: true } } } }));
@@ -1256,16 +1289,16 @@ function wowDetail(k){
 const openText = () => M.period.mode === 'all' ? 'Ticket đang mở' : 'Ticket mở trong ' + M.period.label;
 const DETAIL = {
   open: () => ({ title: `${openText()}: ${M.openRows.length}`, sub: M.wow ? `Chưa xong ${M.wow.C.undone} (quá hạn ${M.wow.C.overdue}, Critical/Urgent ${M.wow.C.p1}, trên 30 ngày ${M.wow.C.old30}). Đã xử lý, chờ đóng ${M.wow.waiting}.` : 'Theo ngày mở ticket, mọi trạng thái.', draw(b){
-    b.innerHTML = `<div class="dt-2"><div><h3>Theo dự án</h3>${countRows(countBy(M.openRows, r => r.project), 20, shortP)}</div><div><h3>Theo trạng thái</h3>${countRows(countBy(M.openRows, r => r.status), 30)}</div></div>`;
+    b.innerHTML = `<div class="dt-2"><div><h3>Theo dự án</h3>${projCounts()}</div><div><h3>Theo trạng thái</h3>${countRows(countBy(M.openRows, r => r.status), 30)}</div></div>`;
     b.appendChild(ticketList('Danh sách ticket', M.openRows));
   } }),
   frt: slaDetail('frt', 'First Response (SLA)', 'Chưa phản hồi'),
   res: slaDetail('res', 'Resolution (SLA)', 'Chưa xử lý xong'),
   undone: wowDetail('undone'), overdue: wowDetail('overdue'), newT: wowDetail('newT'), done: wowDetail('done'),
   projects: () => !M.wow ? DETAIL.open() : { title: 'Dự án: 7 ngày qua so với 7 ngày trước đó', sub: `${M.wow.range}. Điểm đánh giá = thay đổi Quá hạn × 2 + thay đổi Chưa xong: từ +3 là Xấu đi, từ −3 là Cải thiện.`, draw(b){
-    b.innerHTML = '<div class="tw"><table>' + th([['Dự án'], ['Đánh giá'], ['Quá hạn', 'r'], ['Thay đổi quá hạn', 'r'], ['Chưa xong', 'r'], ['Thay đổi chưa xong', 'r', 'Bằng Mới − Xử lý xong'], ['Mới', 'r'], ['Xử lý xong', 'r'], ['Xong đúng hạn', 'r', 'Trong số ticket xử lý xong 7 ngày qua']]) + '<tbody>' + M.wow.active.map(({ p, c, l, dU, ev }) => { const dO = c.overdue - l.overdue;
-      return `<tr><td><b>${escHtml(shortP(p))}</b></td><td><span class="ev ${ev[0]}">${ev[1]}</span></td><td class="r">${c.overdue}</td><td class="r"><span class="d ${cls(dO, -1)}">${sign(dO)}</span></td><td class="r">${c.undone}</td><td class="r"><span class="d ${cls(dU, -1)}">${sign(dU)}</span></td><td class="r">${c.newT}</td><td class="r">${c.done}</td><td class="r">${c.rated ? Math.round(c.onTime / c.rated * 100) + '%' : '—'}</td></tr>`; }).join('') + '</tbody></table></div>'
-      + (M.wow.idle.length ? `<div class="none">Không phát sinh ticket: ${M.wow.idle.map(r => escHtml(shortP(r.p))).join(', ')}</div>` : '');
+    b.innerHTML = '<div class="tw"><table>' + th([['Dự án'], ['Đánh giá'], ['Quá hạn', 'r'], ['Thay đổi quá hạn', 'r'], ['Chưa xong', 'r'], ['Thay đổi chưa xong', 'r', 'Bằng Mới − Xử lý xong'], ['Mới', 'r'], ['Xử lý xong', 'r'], ['Xong đúng hạn', 'r', 'Trong số ticket xử lý xong 7 ngày qua']]) + '<tbody>' + byGroup(M.wow.rows, r => r.p).map(g => {
+      const tr = ({ c, l, dU }, name, evHtml, tag) => { const dO = c.overdue - l.overdue; return `<tr${tag}><td><b>${name}</b></td><td>${evHtml}</td><td class="r">${c.overdue}</td><td class="r"><span class="d ${cls(dO, -1)}">${sign(dO)}</span></td><td class="r">${c.undone}</td><td class="r"><span class="d ${cls(dU, -1)}">${sign(dU)}</span></td><td class="r">${c.newT}</td><td class="r">${c.done}</td><td class="r">${c.rated ? Math.round(c.onTime / c.rated * 100) + '%' : '—'}</td></tr>`; };
+      return (g.name ? tr(sumWow(g.list), g.name, '', ' class="sum"') : '') + g.list.map(r => tr(r, escHtml(shortP(r.p)), `<span class="ev ${r.ev[0]}">${r.ev[1]}</span>`, '')).join(''); }).join('') + '</tbody></table></div>';
     const w = M.wow.weeks[5]; b.appendChild(ticketList('Ticket chưa xong', M.wow.list.filter(x => WOW.undone.pick(x, w.f, w.t)).map(x => x.raw)));
   } },
   months: () => ({ title: 'SLA ' + M.period.trendLabel, sub: FORMULA, draw(b){ twoPlots(b, 'line', M.sla.months, ', % Pass'); b.insertAdjacentHTML('beforeend', '<h3>Số liệu từng tháng</h3>' + slaTable('Tháng', M.sla.months)); } }),
@@ -1277,12 +1310,12 @@ const DETAIL = {
       b.insertAdjacentHTML('beforeend', `<h3>Số liệu từng ${year ? 'tháng' : 'tuần'}</h3>` + slaTable(year ? 'Tháng' : 'Tuần', R));
     } }; },
   slaProj: () => ({ title: 'SLA theo dự án, ' + M.period.label, sub: FORMULA, draw(b){
-    const rows = M.sla.byProject.map(g => ({ ...g, label: shortP(g.p) })), act = rows.filter(g => g.frt.total || g.res.total);
+    const rows = M.sla.byProject.map(g => ({ ...g, label: shortP(g.p) }));
     b.innerHTML = `<div class="sub" style="display:flex;gap:14px;font-size:12.5px">${KEYS}<span>Nét đứt: mục tiêu ${TARGET}%</span></div><div class="plot"></div><h3>Số liệu từng dự án</h3>` + slaTable('Dự án', rows);
-    pctChart(b.querySelector('.plot'), 'bar', act.map(g => g.label), both(act), dtCharts);
+    pctChart(b.querySelector('.plot'), 'bar', rows.map(g => g.label), both(rows), dtCharts);
   } }),
   status: () => ({ title: openText() + ' theo trạng thái', sub: 'Số ticket của từng dự án ở mỗi trạng thái.', draw(b){
-    const st = countBy(M.openRows, r => r.status), ks = Object.keys(st).sort((x, y) => st[y] - st[x]), pr = countBy(M.openRows, r => r.project);
+    const st = countBy(M.openRows, r => r.status), ks = Object.keys(st).sort((x, y) => st[y] - st[x]), pr = countProj(M.openRows);
     const cell = (n) => `<td class="r${n ? '' : ' z'}">${n || 0}</td>`;
     b.innerHTML = countRows(st, 30) + '<h3>Dự án × trạng thái</h3><div class="tw"><table>' + th([['Dự án'], ...ks.map(k => [escHtml(k), 'r']), ['Tổng', 'r']]) + '<tbody>'
       + Object.keys(pr).sort((x, y) => pr[y] - pr[x]).map(p => { const c = countBy(M.openRows.filter(r => (r.project || '(trống)') === p), r => r.status); return `<tr><td class="nw">${escHtml(shortP(p))}</td>${ks.map(k => cell(c[k])).join('')}<td class="r"><b>${pr[p]}</b></td></tr>`; }).join('')

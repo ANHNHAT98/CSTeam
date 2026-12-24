@@ -213,6 +213,8 @@ const fileUrl = (caseId, f) => '/api/support-cases/'+encodeURIComponent(caseId)+
 // Dự án cố định theo trang (từ menu "Dự Án → ABI/Merap/AnVy/Sabeco → Case Hỗ Trợ", vd /tickets/support-cases?project=ABI):
 // khoá field Dự án trong form và tự lọc sẵn danh sách theo đúng dự án đó, tránh gõ lệch chính tả (VD "Abi" vs "ABI").
 const LOCKED_PROJECT = new URLSearchParams(window.location.search).get('project') || '';
+// Sabeco tách thành Sabeco_PG và Sabeco_B2B: case cũ ghi chung "Sabeco" vẫn hiện ở cả 2 dự án
+const inLocked = c => !LOCKED_PROJECT || c.project === LOCKED_PROJECT || (/^Sabeco_/.test(LOCKED_PROJECT) && c.project === 'Sabeco');
 if (LOCKED_PROJECT){
   $('pageTitle').textContent = `Case Hỗ Trợ — ${LOCKED_PROJECT}`;
   $('pageSub').innerHTML = `Các case thường gặp khi hỗ trợ dự án <b>${escapeHtml(LOCKED_PROJECT)}</b>: mô tả sự cố, nguyên nhân, cách xử lý / câu lệnh SQL (kiểm tra PROC) và hình ảnh, phân theo phân hệ. Lọc để xem lại nhanh khi gặp case tương tự; bấm <b>Tạo mới</b> để thêm, <b>Sửa</b> để chỉnh rồi <b>Lưu</b>.`;
@@ -275,9 +277,9 @@ function matchesFilter(c, q, project, mod){
 let armDeleteId = null;
 function renderList(){
   const q = $('searchInput').value.trim();
-  const project = LOCKED_PROJECT || $('projectFilter').value;
+  const project = LOCKED_PROJECT ? '' : $('projectFilter').value; // đã khoá dự án thì lọc bằng inLocked
   const mod = $('moduleFilter').value;
-  const scope = allCases.filter(c => !LOCKED_PROJECT || c.project === LOCKED_PROJECT);
+  const scope = allCases.filter(inLocked);
   const filtered = scope.filter(c => matchesFilter(c, q, project, mod))
     .sort((a,b) => (b.updatedAt||'').localeCompare(a.updatedAt||''));
   $('caseCount').textContent = filtered.length === scope.length ? scope.length : `${filtered.length}/${scope.length}`;
@@ -428,7 +430,7 @@ $('saveBtn').addEventListener('click', async () => {
   const lines = $('f_desc').value.replace(/\r/g, '').trim().split('\n');
   const title = (lines.shift() || '').trim();
   if (!title){ setFormStatus('Cần nhập Mô tả sự cố (dòng đầu là tiêu đề case).', 'err'); $('f_desc').focus(); return; }
-  const project = LOCKED_PROJECT || $('f_project').value.trim();
+  const project = $('f_project').value.trim() || LOCKED_PROJECT; // sửa case cũ thì giữ nguyên dự án của case
   if (!project){ setFormStatus('Cần chọn / nhập Dự án.', 'err'); $('f_project').focus(); return; }
   const payload = {
     id: editingId || undefined,
@@ -474,7 +476,7 @@ $('moduleFilter').addEventListener('change', renderList);
 $('reloadBtn').addEventListener('click', loadCases);
 
 $('exportBtn').addEventListener('click', () => {
-  const rows = allCases.filter(c => !LOCKED_PROJECT || c.project === LOCKED_PROJECT);
+  const rows = allCases.filter(inLocked);
   if (!rows.length){ setListStatus('Chưa có case nào để xuất.', 'err'); return; }
   const aoa = [['Dự án','Phân hệ','Mô tả sự cố (tiêu đề)','Chi tiết sự cố','Nguyên nhân','Cách xử lý / câu lệnh SQL','Tag cũ','Số ảnh','Cập nhật lần cuối','Người cập nhật']];
   rows.forEach(c => aoa.push([c.project, c.module||'', c.title, c.symptom, c.cause, fixOf(c), c.tags, (c.images||[]).length, c.updatedAt, c.updatedBy||'']));

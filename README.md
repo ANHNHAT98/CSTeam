@@ -74,7 +74,7 @@ estimate-mapper-server/
 ├─ public/
 │  └─ index.html        # Trang chính (menu trái: Crs, Dự Án...)
 ├─ protected/
-│  └─ abi-dashboard-ticket.html   # Module Dự Án > ABI > Dashboard Ticket
+│  └─ abi-dashboard-ticket.html   # Module Dự Án > ABI_DMS > Dashboard Ticket
 ├─ Dockerfile
 ├─ docker-compose.yml
 └─ package.json
@@ -105,7 +105,7 @@ Module hiện có:
   (hoặc file Detail Timesheet Report export tay) → tự tính chi phí nhân công
   theo giờ làm thực tế, ra lợi nhuận, xuất Excel giữ nguyên định dạng gốc
   gửi sếp (`/crs/loi-nhuan-du-an`).
-- **Dự Án → ABI → Dashboard Ticket**: upload file Excel ticket, xem dashboard
+- **Dự Án → ABI_DMS → Dashboard Ticket**: upload file Excel ticket, xem dashboard
   tổng hợp (SLA theo Priority, xu hướng theo tuần, aging theo đội xử lý),
   xuất PNG / PDF / file HTML độc lập hoặc gửi thẳng qua email
   (`/abi/dashboard-ticket`).
@@ -406,7 +406,7 @@ Danh sách ngày lễ nằm ở `ticketDefaults.js` (và `HOLIDAYS` trong các t
 
 ### Tạo ticket theo từng dự án
 
-Menu **Dự Án > (Merap, ABI, AnVy, Sabeco, FES, ANKO, HAIHA, JOTUN) > Tạo Ticket** mở `/tickets/tao-moi?project=<mã dự án>`:
+Menu **Dự Án > (ABI_DMS, ABI_PG, Merap, AnVy, Sabeco_PG, Sabeco_B2B, FES, ANKO, HAIHA, JOTUN) > Tạo Ticket** mở `/tickets/tao-moi?project=<mã dự án>`:
 
 | Menu | Project (mã như dashboard) |
 |---|---|
@@ -490,7 +490,7 @@ Trang Tạo Ticket có 2 tab: **Ticket ERP** (như trên) và **Task SynergyHub*
 
 ### Dashboard: bộ lọc Nhóm CS
 
-Ô **Nhóm CS** cạnh Kỳ xem lọc toàn bộ Dashboard (số liệu, biểu đồ, popup) theo nhóm dự án: Nhóm 1 (mặc định: Merap, ANVY, ABI, Sabeco), Nhóm 2 (các dự án còn lại), Tất cả. Link `/?nhom=2`, `/?nhom=all` mở sẵn lựa chọn. Sửa nhóm ở `CS_GROUPS` trong `public/index.html`.
+Ô **Nhóm CS** cạnh Kỳ xem lọc toàn bộ Dashboard (số liệu, biểu đồ, popup) theo nhóm dự án: Nhóm 1 (mặc định: Merap, ANVY, ABI DMS, ABI PG, Sabeco PG, Sabeco B2B), Nhóm 2 (các dự án còn lại), Tất cả. Link `/?nhom=2`, `/?nhom=all` mở sẵn lựa chọn. Sửa nhóm ở `CS_GROUPS` trong `public/index.html`. Mọi dự án của nhóm luôn hiện trong các bảng/biểu đồ theo dự án, chưa có ticket thì ghi 0; chọn Tất cả thì danh sách dự án chia theo Nhóm 1 / Nhóm 2 kèm dòng cộng. Menu **Dự Án** cũng chia Nhóm 1 / Nhóm 2 (sửa tay trong phần menu của cùng file).
 
 ### Bản tin Zalo trạng thái ticket ABI (thứ 3, thứ 6 lúc 09:00)
 
@@ -579,7 +579,7 @@ Menu **Dự Án > Merap > Dashboard Support Tuần** mở `/duan/support-tuan?pr
 
 ### Môi trường SQL Build (`/hotfix/moi-truong`)
 Lưu thông tin môi trường của từng server dự án (Database, BackOffice, SFA, API, Hangfire…). Cấu trúc **dự án → nhiều môi trường** (UAT, PRODUCTION…); mỗi môi trường gồm các dòng "nhóm" và "mục" với 3 phần **Tiêu đề / Nội dung / Link hoặc thông tin đính kèm**.
-- **Mở theo dự án:** menu **Dự Án → (tên dự án) → Môi trường dự án** (`/hotfix/moi-truong?project=<mã dự án>`; Sabeco có 2 mục PG và B2B) chỉ hiện môi trường của dự án đó. Mục **Hotfix → Môi trường – tất cả dự án** (`/hotfix/moi-truong`) có ô lọc dự án + tìm kiếm.
+- **Mở theo dự án:** menu **Dự Án → (tên dự án) → Môi trường dự án** (`/hotfix/moi-truong?project=<mã dự án>`) chỉ hiện môi trường của dự án đó. Mục **Hotfix → Môi trường – tất cả dự án** (`/hotfix/moi-truong`) có ô lọc dự án + tìm kiếm.
 - **Xem:** lọc dự án → các môi trường hiện thành tab; mỗi môi trường có **Copy bảng** (bảng có kẻ viền + màu như giao diện, dán Excel/Word), **Copy văn bản** (dán Zalo/chat), **Copy ảnh** (ảnh bảng có kẻ viền, dán được vào Zalo/chat/Word/PowerPoint — nơi chỉ nhận chữ thì Copy bảng ra dạng tab), **copy theo từng nhóm** (nút Văn bản / Bảng / Ảnh ở dòng nhóm), copy từng giá trị/link, **Excel**, **Sửa**, **Nhân bản**, **Xoá**. **Xuất Excel (theo bộ lọc)** xuất nhiều môi trường (mỗi môi trường 1 sheet + sheet Tổng hợp).
 - **Thêm mới / Sửa** dùng chung 1 form: tên, loại, ghi chú, bảng dòng (thêm mục / link API / nhóm, lên-xuống, xoá từng dòng), **Xoá toàn bộ** (bấm 2 lần để xoá sạch các dòng rồi nhập lại), **📥 Import file Excel**, **⬇ Template Excel**. Môi trường mới được tạo sẵn khung các nhóm thường dùng. Mỗi dòng nhóm có nút **＋ Thêm mục vào nhóm** / **＋ Link API** (thêm vào cuối nhóm đó; nút ở dưới bảng thêm vào cuối cùng). Bấm **Lưu** = commit lên Git rồi tải lại màn hình lọc với dữ liệu mới (không hiện thông báo thành công; chỉ cảnh báo khi server chưa cấu hình Git).
 - **File đính kèm (APK, zip…):** ở mỗi dòng mục có nút **📎 Tải file lên** (trong form Thêm mới / Sửa). File hiện thành nhãn tải về ở cột Link / Đính kèm; thành viên khác bấm vào là tải (cần đăng nhập). Cho phép: apk, aab, zip, 7z, rar, ipa, pdf, doc(x), xls(x), txt, json, sql, png, jpg, csv, md; tối đa **100MB/file** (lớn hơn thì nén zip hoặc dán link). Có `GITHUB_TOKEN`/`GITHUB_REPO` thì file lưu ở **GitHub Releases** (tag `sql-env-files`, không commit vào repo nên không phình repo/không deploy lại; token cần quyền Contents: Read and write); chưa cấu hình thì ghi `./data/env-files` (chỉ để chạy thử). Bỏ file khỏi dòng / xoá dòng / xoá môi trường rồi bấm Lưu thì file bị xoá khỏi GitHub; bấm Hủy thì file vừa tải lên cũng được dọn. Copy văn bản / bảng / Excel kèm tên file + link tải. API: `POST /api/sql-env/upload`, `GET /api/sql-env/:id/file/:fileId`, `DELETE /api/sql-env/upload/:assetId`. Mã: `envFiles.js`, `githubClient.js`.
@@ -589,7 +589,7 @@ Lưu thông tin môi trường của từng server dự án (Database, BackOffic
 
 ### Case Hỗ Trợ (`/tickets/support-cases`, menu Dự Án → (dự án) → Case Hỗ Trợ)
 Thư viện các case thường gặp khi hỗ trợ dự án. Gồm 2 màn hình:
-- **Danh sách + lọc:** ô tìm kiếm (mô tả sự cố, nguyên nhân, cách xử lý / SQL), lọc theo **phân hệ** (API, BO, APP, Manager, Report) và dự án (vào từ menu 1 dự án thì tự khoá theo dự án đó, không hiện ô lọc dự án), **＋ Tạo mới**, Tải lại, Xuất Excel. Mỗi case mở rộng ra xem đủ thông tin: mô tả sự cố, nguyên nhân, **cách xử lý / câu lệnh SQL** (khung giữ nguyên xuống dòng + nút Copy), **hình ảnh** (bấm để phóng to), người/ngày cập nhật; nút **✎ Sửa** và **🗑 Xoá** (bấm 2 lần).
+- **Danh sách + lọc:** ô tìm kiếm (mô tả sự cố, nguyên nhân, cách xử lý / SQL), lọc theo **phân hệ** (API, BO, APP, Manager, Report) và dự án (vào từ menu 1 dự án thì tự khoá theo dự án đó, không hiện ô lọc dự án; Sabeco_PG và Sabeco_B2B đều hiện thêm case cũ ghi chung "Sabeco"), **＋ Tạo mới**, Tải lại, Xuất Excel. Mỗi case mở rộng ra xem đủ thông tin: mô tả sự cố, nguyên nhân, **cách xử lý / câu lệnh SQL** (khung giữ nguyên xuống dòng + nút Copy), **hình ảnh** (bấm để phóng to), người/ngày cập nhật; nút **✎ Sửa** và **🗑 Xoá** (bấm 2 lần).
 - **Tạo mới / Sửa:** cùng 1 form — **Phân hệ** (combobox API / BO / APP / Manager / Report), **Mô tả sự cố** (1 ô: dòng đầu là tiêu đề case, các dòng sau là chi tiết), **Nguyên nhân**, **Cách xử lý / câu lệnh SQL (kiểm tra PROC)** (1 ô, giữ nguyên xuống dòng + thụt lề) và **hình ảnh** (chọn file, kéo thả hoặc dán Ctrl/Cmd + V; ảnh/pdf/txt/sql/zip, tối đa 20MB/file, 20 file/case). Dự án lấy theo menu nên không có ô Dự án (chỉ hiện khi mở trang không qua menu dự án). Sửa thì form mở sẵn dữ liệu đã nhập. **Lưu** = commit lên Git rồi quay về danh sách.
 - Case cũ vẫn dùng được: tiêu đề + mô tả hiện gộp ở ô Mô tả sự cố, cách xử lý + SQL cũ gộp ở ô Cách xử lý; tag tự do cũ vẫn hiển thị (không còn sửa được). Lưu lại thì tách tiêu đề/mô tả theo dòng đầu.
 - Dữ liệu ở `data/support-cases.json` (qua `listStore.js`: có `GITHUB_TOKEN`/`GITHUB_REPO` thì mỗi lần lưu là 1 commit; ngược lại ghi file local). Ảnh lưu ở **GitHub Releases** (tag `support-case-files`, không commit vào repo); chưa cấu hình GitHub thì ghi `./data/support-case-files`. Gỡ ảnh / xoá case rồi Lưu thì ảnh cũng bị xoá; Hủy form thì ảnh vừa tải lên được dọn.
