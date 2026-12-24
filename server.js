@@ -793,11 +793,41 @@ app.get('/api/synergyhub/tasks', requireAuth, async (req, res) => {
    Dùng đúng các hàm mà trang SynergyHub gọi, bằng tài khoản ERP của server (task ghi người tạo = tài khoản đó):
    GET  /api/synergyhub/task-form?project=<ID dự án hoặc link #/projects/ID> → dự án, thành viên, loại task, epic, sprint
    POST /api/synergyhub/task {project, subject, description, sh_task_type, priority, status, exp_start_date, exp_end_date,
-        assignees[], sh_epic, sh_sprint, story_points, dry_run, force} → synergyhub.api.tasks.save_task(task_dict) */
+        assignees[], sh_epic, sh_sprint, story_points, expected_time (giờ), dry_run, force} → synergyhub.api.tasks.save_task(task_dict)
+        Tạo xong đọc lại task; SynergyHub chưa lưu ngày / Expected Time thì ghi bổ sung, vẫn không được thì trả `warnings`.
+   POST /api/synergyhub/attachments (multipart: task, files[]) → đính kèm ảnh vào task vừa tạo và chèn vào mô tả */
 const SH_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 const SH_NEW_STATUSES = ['Open', 'Working']; // trang SynergyHub chỉ cho 2 trạng thái này khi tạo task mới
 const shMsg = (b) => (b && b.message !== undefined ? b.message : b);
 const shRecent = new Map(); // chống bấm tạo trùng: project|subject -> thời điểm
+const shCreated = new Map(); // mã task vừa tạo từ tool -> { at, subject } (chỉ cho đính kèm ảnh vào các task này)
+const shNorm = (x) => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** Đọc task thật trên ERP. SynergyHub có 2 nguồn task (SH Task của SynergyHub, Task của ERPNext); chỉ nhận bản ghi đúng tiêu đề vừa tạo. */
+async function shReadTask(name, subject) {
+  let err = null;
+  for (const doctype of ['SH Task', 'Task']) {
+    try { const doc = await erp.getDoc(doctype, name); if (doc && shNorm(doc.subject) === shNorm(subject)) return { doctype, doc }; }
+    catch (e) { if (!err || err.status === 404) err = e; }
+  }
+  throw new Error(err ? err.message : 'không tìm thấy task vừa tạo');
+}
+const shDay = (v) => String(v || '').slice(0, 10);
+/** Đối chiếu ngày và Expected Time đã chọn với task vừa lưu; thiếu/sai thì ghi bổ sung rồi đọc lại. Trả về danh sách cảnh báo (rỗng = đã đủ). */
+async function shEnsureSaved(name, subject, want) {
+  const need = Object.entries(want).filter(([, v]) => v);
+  if (!need.length) return [];
+  const vn = { exp_start_date: 'ngày bắt đầu', exp_end_date: 'ngày kết thúc', expected_time: 'Expected Time' };
+  const miss = (doc) => need.filter(([k, v]) => (typeof v === 'number' ? Math.abs(Number(doc[k] || 0) - v) > 0.01 : shDay(doc[k]) !== v));
+  const names = (l) => l.map(([k]) => vn[k]).join(', ');
+  let cur;
+  try { cur = await shReadTask(name, subject); } catch (e) { return [`Chưa kiểm tra được ngày, Expected Time trên SynergyHub (${e.message}). Mở task để xem lại.`]; }
+  let left = miss(cur.doc);
+  if (!left.length) return [];
+  let why = '';
+  try { await erp.updateDoc(cur.doctype, name, Object.fromEntries(left)); } catch (e) { why = e.message; }
+  try { left = miss((await shReadTask(name, subject)).doc); } catch (e) { why = why || e.message; }
+  return left.length ? [`SynergyHub chưa lưu ${names(left)}${why ? `: ${why}` : ''}. Mở task để điền tay.`] : [];
+}
 function shProjectId(v) {
   let s = String(v || '').trim();
   const m = s.match(/#\/projects\/([^/?#\s]+)/); if (m) { try { s = decodeURIComponent(m[1]); } catch (_) { s = m[1]; } }
@@ -878,6 +908,8 @@ app.post('/api/synergyhub/task', requireAuth, async (req, res) => {
   if (!SH_NEW_STATUSES.includes(status)) return res.status(400).json({ error: 'Status khi tạo chỉ được Open hoặc Working.' });
   const sp = b.story_points === undefined || b.story_points === '' ? 0 : Number(b.story_points);
   if (!Number.isFinite(sp) || sp < 0 || sp > 1000) return res.status(400).json({ error: 'Story points không hợp lệ.' });
+  const hours = String(b.expected_time ?? '').trim() === '' ? null : Number(b.expected_time);
+  if (hours !== null && (!Number.isFinite(hours) || hours < 0 || hours > 10000)) return res.status(400).json({ error: 'Expected Time (giờ) không hợp lệ.' });
   try {
     const form = await shTaskForm(project);
     if (!form) return res.status(404).json({ error: `Không thấy dự án "${project}" trên SynergyHub.` });
@@ -898,8 +930,8 @@ app.post('/api/synergyhub/task', requireAuth, async (req, res) => {
     const task = {
       isNew: true, tempId: `temp_${Date.now()}`, subject, project, description: shTextToHtml(description),
       sh_task_type: type, priority, status, exp_start_date: start, exp_end_date: end,
-      assigned_to: assignees[0] || '', assigned_to_multiple: assignees, story_points: sp,
-      sh_epic: epic || (sp0 && sp0.epic) || '', sh_sprint: sprint, depends_on_tasks: [],
+      assigned_to: assignees[0] || '', assigned_to_multiple: assignees, _assign: assignees, story_points: sp, expected_time: hours || null,
+      sh_epic: epic || (sp0 && sp0.epic) || '', sh_sprint: sprint, sh_backlog: !sprint, depends_on_tasks: [],
     };
     if (b.dry_run) return res.json({ dry_run: true, task, project: form.project });
 
@@ -913,8 +945,12 @@ app.post('/api/synergyhub/task', requireAuth, async (req, res) => {
     const name = String(doc.name || '');
     if (!name) return res.status(502).json({ error: 'SynergyHub không trả về mã task — mở SynergyHub kiểm tra trước khi tạo lại.', response: msg });
     shRecent.set(key, Date.now());
+    const saved = String(doc.subject || subject);
+    shCreated.set(name, { at: Date.now(), subject: saved });
+    const warnings = await shEnsureSaved(name, saved, { exp_start_date: start, exp_end_date: end, expected_time: hours });
+    if (warnings.length) console.error(`[synergyhub/task] ${name}: ${warnings.join(' | ')}`);
     console.log(`[synergyhub/task] ${req.session && req.session.username ? req.session.username : 'user'} đã tạo ${name} (${project})${assignees.length ? ', giao ' + assignees.join(', ') : ''}`);
-    res.json({ ok: true, name, subject: doc.subject || subject, project, url: `${erp.getBaseUrl()}/synergyhub#/tasks/${encodeURIComponent(name)}/popup`, projectUrl: `${erp.getBaseUrl()}/synergyhub#/projects/${encodeURIComponent(project)}` });
+    res.json({ ok: true, name, subject: saved, project, warnings, url: `${erp.getBaseUrl()}/synergyhub#/tasks/${encodeURIComponent(name)}/popup`, projectUrl: `${erp.getBaseUrl()}/synergyhub#/projects/${encodeURIComponent(project)}` });
   } catch (e) { shError(res, 'task', e); }
 });
 
@@ -2266,6 +2302,50 @@ const attachUpload = multer({
   limits: { fileSize: 8 * 1024 * 1024, files: 8 },
   fileFilter: (req, file, cb) => cb(null, ATTACH_OK.test(file.mimetype || '')),
 });
+/** Tải lần lượt các file lên 1 bản ghi ERP. Trả về kết quả từng file và link các ảnh đã lên. */
+async function uploadAllTo(doctype, docname, files) {
+  const results = []; const imageUrls = [];
+  for (const f of files) {
+    // multer đọc tên file theo latin1 -> đổi lại UTF-8 để giữ tiếng Việt
+    const name = Buffer.from(f.originalname, 'latin1').toString('utf8').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 120) || 'file';
+    try {
+      const r = await erp.uploadFileTo(doctype, docname, name, f.mimetype, f.buffer);
+      results.push({ name, ok: true, url: r.file_url || null });
+      if (r.file_url && /^image\//i.test(f.mimetype || '')) imageUrls.push(r.file_url);
+    } catch (e) {
+      console.error('[attachments] lỗi:', e.message);
+      results.push({ name, ok: false, error: e.message });
+    }
+  }
+  return { results, imageUrls };
+}
+/* Đính kèm ảnh vào task SynergyHub VỪA TẠO từ tool (2 giờ gần nhất) và chèn vào mô tả, giống cách trang SynergyHub hiển thị ảnh. */
+app.post('/api/synergyhub/attachments', requireAuth, (req, res) => {
+  attachUpload.array('files', 8)(req, res, async (err) => {
+    if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Ảnh quá lớn (tối đa 8 MB mỗi ảnh).' : `Lỗi nhận ảnh: ${err.message}` });
+    if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
+    const name = String((req.body && req.body.task) || '').trim();
+    const made = shCreated.get(name);
+    if (!made || Date.now() - made.at > 2 * 60 * 60 * 1000) return res.status(403).json({ error: 'Chỉ đính kèm được vào task vừa tạo từ tool (trong 2 giờ).' });
+    const files = (req.files || []).filter((f) => /^image\//i.test(f.mimetype || ''));
+    if (!files.length) return res.status(400).json({ error: 'Không có ảnh hợp lệ (PNG, JPG, GIF, WEBP, BMP; tối đa 8 MB).' });
+    try {
+      const { doctype } = await shReadTask(name, made.subject);
+      const { results, imageUrls } = await uploadAllTo(doctype, name, files);
+      let embedded = 0; let embedWarning = null;
+      if (imageUrls.length) {
+        try {
+          const cur = String((await erp.getDoc(doctype, name)).description || ''); // đọc lại ngay trước khi ghi để không đè nội dung mới
+          const attr = (u) => String(u).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+          await erp.updateDoc(doctype, name, { description: `${cur}<h4>Ảnh đính kèm</h4>${imageUrls.map((u) => `<p><img src="${attr(u)}"></p>`).join('')}` });
+          embedded = imageUrls.length;
+        } catch (e) { console.error('[synergyhub/attachments] không chèn được ảnh vào mô tả:', e.message); embedWarning = `Ảnh đã lên ERP nhưng chưa chèn được vào mô tả: ${e.message}`; }
+      }
+      console.log(`[synergyhub/attachments] ${name}: ${imageUrls.length}/${files.length} ảnh, chèn mô tả ${embedded}`);
+      res.json({ results, embedded, embed_warning: embedWarning });
+    } catch (e) { shError(res, 'attachments', e); }
+  });
+});
 app.post('/api/erp/attachments', requireAuth, (req, res) => {
   attachUpload.array('files', 8)(req, res, async (err) => {
     if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'File quá lớn (tối đa 8 MB mỗi file).' : `Lỗi nhận file: ${err.message}` });
@@ -2276,20 +2356,7 @@ app.post('/api/erp/attachments', requireAuth, (req, res) => {
     if (!at || Date.now() - at > 2 * 60 * 60 * 1000) return res.status(403).json({ error: 'Chỉ đính kèm được vào ticket vừa tạo từ tool (trong 2 giờ).' });
     const files = req.files || [];
     if (!files.length) return res.status(400).json({ error: 'Không có file hợp lệ (chỉ nhận ảnh, PDF, văn bản, Office, zip; tối đa 8 MB).' });
-    const results = [];
-    const imageUrls = [];
-    for (const f of files) {
-      // multer đọc tên file theo latin1 -> đổi lại UTF-8 để giữ tiếng Việt
-      const name = Buffer.from(f.originalname, 'latin1').toString('utf8').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 120) || 'file';
-      try {
-        const r = await erp.uploadAttachment(ticket, name, f.mimetype, f.buffer);
-        results.push({ name, ok: true, url: r.file_url || null });
-        if (r.file_url && /^image\//i.test(f.mimetype || '')) imageUrls.push(r.file_url);
-      } catch (e) {
-        console.error('[erp/attachments] lỗi:', e.message);
-        results.push({ name, ok: false, error: e.message });
-      }
-    }
+    const { results, imageUrls } = await uploadAllTo('Ticket', ticket, files);
     // Tuỳ chọn: chèn ảnh vào mô tả ticket để hiện ngay trong nội dung (không chỉ ở mục Attachments)
     let embedded = 0, embedWarning = null;
     if (String((req.body && req.body.embed) || '') === '1' && imageUrls.length) {

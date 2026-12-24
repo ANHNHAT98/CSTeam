@@ -198,7 +198,7 @@ async function load(){
   const p = $('selProject').value || q.get('project') || 'MerapLion_eSales';
   const w = $('selWeek').value || q.get('week') || todayVN();
   history.replaceState(null, '', '?project='+encodeURIComponent(p)+'&week='+mondayOf(w));
-  say('info', 'Đang lấy ticket từ ' + (/^ABI/.test(p) ? 'Jira HQ' : 'ERP') + '…'); $('loadBtn').disabled = true;
+  say('info', 'Đang lấy ticket từ ' + (p === 'ABI_eSales_Support' ? 'Jira HQ' : 'ERP') + '…'); $('loadBtn').disabled = true;
   try{
     D = await api('/api/bao-cao/health-check?project='+encodeURIComponent(p)+'&week='+encodeURIComponent(w));
     fillProjects(D.projects, D.project); $('selWeek').value = D.weekStart;

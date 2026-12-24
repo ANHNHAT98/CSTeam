@@ -255,7 +255,7 @@ const todayVN = () => new Date(Date.now()+7*3600*1000).toISOString().slice(0,10)
 const fmtD = iso => iso ? iso.split('-').reverse().join('/') : '';
 const PRIO = [['p1','Critical/Urgent','#B23A48'],['high','High','#E8A33D'],['medium','Medium','#2E6F95'],['low','Low / khác','#8FA6B3']];
 const prioGroup = p => { const x = String(p||'').trim().toLowerCase(); return (x==='critical'||x==='urgent') ? 'p1' : x==='high' ? 'high' : x==='medium' ? 'medium' : 'low'; };
-const FALLBACK = [['MerapLion_eSales','Merap'],['ABI_eSales_Support','ABI'],['ANVY_eSale_Support','AnVy'],['Sabeco_PG','Sabeco PG'],['Sabeco_B2B_Support','Sabeco B2B'],['FES_eSales','FES'],['ANKO_eSales_Support','ANKO'],['HaiHa_eSales_Support','HAIHA'],['Jotun_VN_eSales','JOTUN']];
+const FALLBACK = [['MerapLion_eSales','Merap'],['ABI_eSales_Support','ABI'],['ABI_PG_Support','ABI PG'],['ANVY_eSale_Support','AnVy'],['Sabeco_PG','Sabeco PG'],['Sabeco_B2B_Support','Sabeco B2B'],['FES_eSales','FES'],['ANKO_eSales_Support','ANKO'],['HaiHa_eSales_Support','HAIHA'],['Jotun_VN_eSales','JOTUN']];
 let projects = FALLBACK.map(([code,name])=>({code,name})), pSel = new Set(), data = null, memSel = new Set(), grpSel = { support:true, handler:true };
 let tab = 'cmp', sortKey = 'total', sortDir = -1, detailKey = '', charts = {}, supportSet = new Set(), handlerSet = new Set();
 const label = m => m.key.replace(/(^|[._\s-])([a-zà-ỹ])/g,(x,a,b)=>a+b.toUpperCase());
@@ -267,8 +267,8 @@ const groupTags = m => (isSup(m)?'<span class="tg">CS</span>':'')+(isHdl(m)?'<sp
 const groupText = m => [isSup(m)&&'Nhóm CS', isHdl(m)&&'Nhóm DEC'].filter(Boolean).join(' + ') || 'Ngoài 2 nhóm';
 
 /* ---------- bộ lọc nguồn ---------- */
-// Team 1 = Merap, ANVY, Sabeco (PG + B2B), ABI · Team 2 = các dự án còn lại
-const TEAM1 = ['MerapLion_eSales','ANVY_eSale_Support','Sabeco_PG','Sabeco_B2B_Support','ABI_eSales_Support'];
+// Team 1 = Merap, ANVY, Sabeco (PG + B2B), ABI, ABI PG · Team 2 = các dự án còn lại
+const TEAM1 = ['MerapLion_eSales','ANVY_eSale_Support','Sabeco_PG','Sabeco_B2B_Support','ABI_eSales_Support','ABI_PG_Support'];
 const teams = () => [{ id:'t1', name:'Team 1', list:projects.filter(p=>TEAM1.includes(p.code)) }, { id:'t2', name:'Team 2', list:projects.filter(p=>!TEAM1.includes(p.code)) }];
 function renderProj(){
   const chip = p => '<label class="'+(pSel.has(p.code)?'on':'')+'"><input type="checkbox" data-p="'+esc(p.code)+'"'+(pSel.has(p.code)?' checked':'')+'> '+esc(p.name)+'</label>';

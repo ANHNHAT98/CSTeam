@@ -138,7 +138,7 @@ Module hiện có:
   nhiều project + nhiều trạng thái cùng lúc, xem trước, xuất Excel
   (`/tickets/tra-cuu-erp`).
 - **Ticket dự án → SLA Phản hồi đầu**: lấy toàn bộ ticket 4 dự án
-  (MerapLion_eSales, ABI_eSales_Support, ANVY_eSale_Support, Sabeco_PG, FES_eSales, ANKO_eSales_Support, HaiHa_eSales_Support, Jotun_VN_eSales) từ
+  (MerapLion_eSales, ABI_eSales_Support, ABI_PG_Support, ANVY_eSale_Support, Sabeco_PG, FES_eSales, ANKO_eSales_Support, HaiHa_eSales_Support, Jotun_VN_eSales) từ
   ERP, tính Pass/Fail SLA phản hồi đầu theo Priority, xem theo dự
   án/priority, xuất Excel (`/tickets/sla-first-response`).
 - **Hotfix → Gom Sql và Back up SQL**: upload nhiều file .sql, gộp lại, tự nhận diện các
@@ -333,7 +333,7 @@ nhập (giống hệt lúc anh bấm nút Login trên web ERP), không cần API
 Key/Secret hay quyền System Manager.
 
 Bộ lọc hỗ trợ **chọn nhiều project** (`MerapLion_eSales`,
-`ABI_eSales_Support`, `ANVY_eSale_Support`, `Sabeco_PG`, `FES_eSales`,
+`ABI_eSales_Support`, `ABI_PG_Support`, `ANVY_eSale_Support`, `Sabeco_PG`, `FES_eSales`,
 `ANKO_eSales_Support`, `HaiHa_eSales_Support`, `Jotun_VN_eSales`) và **chọn nhiều
 trạng thái** (`Open`, `Assign`, `Working`, `Reviewing`, `Waiting`, `Pending`,
 `Re-open`, `Closed`, và cả "chưa có trạng thái") cùng lúc.
@@ -411,7 +411,7 @@ Menu **Dự Án > (Merap, ABI, AnVy, Sabeco, FES, ANKO, HAIHA, JOTUN) > Tạo Ti
 | Menu | Project (mã như dashboard) |
 |---|---|
 | Merap | `MerapLion_eSales` |
-| ABI | `ABI_eSales_Support` |
+| ABI | `ABI_eSales_Support` / `ABI_PG_Support` |
 | AnVy | `ANVY_eSale_Support` |
 | Sabeco | `Sabeco_PG` / `Sabeco_B2B_Support` |
 | FES | `FES_eSales` |
@@ -480,8 +480,10 @@ Trang Tạo Ticket cho **dán ảnh (Ctrl+V)**, kéo thả hoặc chọn file (�
 Trang Tạo Ticket có 2 tab: **Ticket ERP** (như trên) và **Task SynergyHub**. Ở tab SynergyHub, chọn dự án trong danh sách hoặc dán link `…/synergyhub#/projects/<ID>` rồi bấm **Mở**. Trang tải thành viên dự án, loại task, epic và sprint đang mở. Điền Subject (bắt buộc), loại, priority, status (Open/Working), ngày bắt đầu/kết thúc dự kiến, epic/sprint, story points, người được giao (chỉ thành viên dự án), mô tả. Bấm **Kiểm tra** để xem dữ liệu sẽ gửi; **Tạo task** sẽ ghi task thật.
 
 - Mở thẳng tab: `/tickets/tao-moi?tab=shub&shproject=<ID dự án>`.
-- **AI gen task:** sau khi mở dự án, khung *Hướng dẫn AI gen task* cho tải/sao chép file .md dựng theo dự án (loại task, epic, sprint, thành viên thật). AI trả `{"tasks":[...]}` (subject, task_type, priority, status, exp_start_date, exp_end_date, story_points, epic, sprint, assignees, description markdown). Dán vào *Nhập từ AI (JSON)*: 1 task → điền form, nhiều task → bảng Kiểm tra / Tạo tất cả. Giá trị không khớp SynergyHub (loại, epic, người ngoài dự án…) bị bỏ và báo ⚠. Mô tả markdown (### tiêu đề, - / 1. danh sách, **đậm**, `code`) được đổi sang HTML.
+- **AI gen task:** sau khi mở dự án, khung *Hướng dẫn AI gen task* cho tải/sao chép file .md dựng theo dự án (loại task, epic, sprint, thành viên thật). AI trả `{"tasks":[...]}` (subject, task_type, priority, status, exp_start_date, exp_end_date, story_points, expected_time, epic, sprint, assignees, description markdown). Dán vào *Nhập từ AI (JSON)*: 1 task → điền form, nhiều task → bảng Kiểm tra / Tạo tất cả. Giá trị không khớp SynergyHub (loại, epic, người ngoài dự án…) bị bỏ và báo ⚠. Mô tả markdown (### tiêu đề, - / 1. danh sách, **đậm**, `code`) được đổi sang HTML.
 - `GET /api/synergyhub/task-form?project=` và `POST /api/synergyhub/task` gọi đúng các hàm trang SynergyHub dùng (`get_project_team_members`, `frappe.client.get_list` cho SH Task Type / SH Epic / SH Sprint, `synergyhub.api.tasks.save_task`), bằng tài khoản `ERP_USER`. Người tạo task trên SynergyHub là tài khoản này; tài khoản cần quyền tạo task trong dự án.
+- **Ngày bắt đầu / kết thúc, Expected Time (giờ):** tạo xong, server đọc lại task; SynergyHub chưa lưu thì ghi bổ sung, vẫn không được thì trang báo ⚠ kèm lý do.
+- **Ảnh:** ô *Ảnh đính kèm* trên form dùng chung với khung chat AI (dán, kéo thả, chọn file; tối đa 8 ảnh, mỗi ảnh 8 MB). Tạo task xong, `POST /api/synergyhub/attachments` tải ảnh lên task và chèn vào mô tả. Tạo nhiều task: tick cột **Ảnh** ở task cần kèm.
 - Server kiểm tra lại mọi trường (loại task, epic/sprint thuộc dự án, người được giao là thành viên), chặn tạo trùng cùng dự án + tiêu đề trong 2 phút (có nút **Vẫn tạo**).
 - Quy trình dùng AI ngoài: gửi nội dung + ảnh cho AI (Project/Skill theo file md) → AI đọc ảnh để viết **Khối 1** (dán vào ERP) hoặc **Khối 2** (JSON dán vào tool). AI không trả lại được ảnh, nên ảnh gốc được dán/tải vào tool (Khối 2) hoặc đính kèm tay trong ERP (Khối 1). Mục F trong file md hướng dẫn AI trích tên màn hình, thông báo lỗi, dữ liệu hiển thị từ ảnh và mô tả từng ảnh ("Ảnh 1: …") ở mục 7.
 

@@ -222,7 +222,7 @@
       <h2 style="margin-top:22px">Nhập từ AI (JSON)</h2>
       <p class="hint" style="margin:0 0 8px">Dán nguyên câu trả lời của AI (chữ + khối <code>```json</code>) hoặc JSON trần, 1 hoặc nhiều task. Hoặc chọn file <code>.md .json .txt</code>. 1 task → điền vào form để xem lại; nhiều task → hiện bảng để kiểm tra và tạo hàng loạt.</p>
       <div class="actions" style="margin-bottom:8px"><input type="file" id="shAiFile" accept=".md,.markdown,.json,.txt,text/markdown,application/json,text/plain" style="max-width:360px"></div>
-      <textarea id="shAiJson" style="min-height:140px;font-family:'IBM Plex Mono',monospace;font-size:12.5px" placeholder='{"tasks":[{"subject":"...","task_type":"Support","priority":"Medium","story_points":2,"description":"..."}]}'></textarea>
+      <textarea id="shAiJson" style="min-height:140px;font-family:'IBM Plex Mono',monospace;font-size:12.5px" placeholder='{"tasks":[{"subject":"...","task_type":"Support","priority":"Medium","story_points":2,"expected_time":4,"description":"..."}]}'></textarea>
       <div class="actions" style="margin-top:10px"><button class="btn" type="button" id="shAiLoad">Nạp vào form</button></div>
       <div id="shAiMsg"></div>
       <div id="shBulk" style="display:none;margin-top:14px">
@@ -244,10 +244,16 @@
         <div><label for="shPoints">Story points</label><input id="shPoints" type="number" min="0" step="1" value="0"></div>
         <div><label for="shStart">Bắt đầu dự kiến</label><input id="shStart" type="date"></div>
         <div><label for="shEnd">Kết thúc dự kiến</label><input id="shEnd" type="date"></div>
+        <div><label for="shHours">Expected Time (giờ) <span style="font-weight:400">— SynergyHub cần khi có Sprint</span></label><input id="shHours" type="number" min="0" step="0.25" placeholder="VD: 4"></div>
         <div><label for="shEpic">Epic</label><select id="shEpic"></select></div>
         <div><label for="shSprint">Sprint</label><select id="shSprint"></select></div>
         <div class="full"><label>Người được giao <span style="font-weight:400">— thành viên dự án, bấm để chọn/bỏ</span></label><div class="sh-mem" id="shMembers"></div></div>
         <div class="full"><label for="shDesc">Mô tả</label><textarea id="shDesc" placeholder="Nội dung task. Dòng trống = tách đoạn."></textarea></div>
+        <div class="full"><label>Ảnh đính kèm <span class="hint">(tối đa 8 ảnh, mỗi ảnh 8 MB)</span></label>
+          <div class="drop" id="shDrop"><b>Dán ảnh (Ctrl+V)</b> vào trang, hoặc kéo thả ảnh vào đây, hoặc
+            <input type="file" id="shFile" multiple accept="image/*" style="display:inline;width:auto;max-width:260px;border:0;background:none;padding:0">
+            <div class="hint" style="margin-top:4px">Dùng chung với khung chat AI. Tạo task xong, ảnh được tải lên và chèn vào mô tả task trên SynergyHub. Tạo nhiều task: tick cột <b>Ảnh</b> ở task cần kèm.</div></div>
+          <div class="thumbs" id="shImgList"></div></div>
       </div>
       <div class="actions" style="margin-top:20px">
         <button class="btn sec" id="shCheck">Kiểm tra (không gửi)</button>
@@ -276,7 +282,7 @@ const WANTED = [
 ];
 /* Mã dự án (đúng như dashboard) -> tên hiển thị. Trang mở từ menu Dự Án > ... > Tạo Ticket kèm ?project=<mã> sẽ khoá Project theo dự án đó. */
 const PROJECT_LABELS = {
-  MerapLion_eSales:'Merap', ABI_eSales_Support:'ABI', ANVY_eSale_Support:'AnVy', Sabeco_PG:'Sabeco PG', Sabeco_B2B_Support:'Sabeco B2B',
+  MerapLion_eSales:'Merap', ABI_eSales_Support:'ABI', ABI_PG_Support:'ABI PG', ANVY_eSale_Support:'AnVy', Sabeco_PG:'Sabeco PG', Sabeco_B2B_Support:'Sabeco B2B',
   FES_eSales:'FES', ANKO_eSales_Support:'ANKO', HaiHa_eSales_Support:'HAIHA', Jotun_VN_eSales:'JOTUN'
 };
 const qpProject = new URLSearchParams(location.search).get('project');
@@ -793,7 +799,7 @@ function addAttachments(files){
 }
 document.addEventListener('paste', e=>{
   const files=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);
-  if(files.length){ e.preventDefault(); if(!$('tabShub').hidden){ if(AIC.shub) AIC.shub.addImages(files); } else addAttachments(files); }
+  if(files.length){ e.preventDefault(); if(!$('tabShub').hidden){ shAddFromForm(files); } else addAttachments(files); }
 });
 $('attFile').addEventListener('change', e=>{ addAttachments(e.target.files); e.target.value=''; });
 ['dragenter','dragover'].forEach(ev=>$('attDrop').addEventListener(ev, e=>{ e.preventDefault(); $('attDrop').classList.add('over'); }));
@@ -1062,6 +1068,7 @@ async function shOpen(){
   shListClose(); $('shProjInfo').textContent = 'Đang tải dự án…'; $('shFormPanel').hidden = true; $('shAiPanel').hidden = true; $('aicShub').hidden = true; $('shBulk').style.display='none'; $('shAiMsg').innerHTML=''; $('shResult').innerHTML='';
   try{
     const f = await api('/api/synergyhub/task-form?project='+encodeURIComponent(id));
+    if(SH.form && SH.form.project.id!==f.project.id) shDropImgs([...shImgs]); // ảnh của dự án trước
     SH.form = f; SH.picked = new Set();
     $('shProject').value = f.project.id;
     try{ localStorage.setItem(SH_KEY, f.project.id); }catch(_){}
@@ -1087,8 +1094,20 @@ $('shProject').addEventListener('paste', ()=>setTimeout(()=>{ if(/#\/projects\//
 function shCollect(){
   return { project: SH.form.project.id, subject: $('shSubject').value, description: $('shDesc').value, sh_task_type: $('shType').value,
     priority: $('shPriority').value, status: $('shStatus').value, exp_start_date: $('shStart').value, exp_end_date: $('shEnd').value,
-    sh_epic: $('shEpic').value, sh_sprint: $('shSprint').value, story_points: $('shPoints').value, assignees: [...SH.picked] };
+    sh_epic: $('shEpic').value, sh_sprint: $('shSprint').value, story_points: $('shPoints').value, expected_time: $('shHours').value, assignees: [...SH.picked] };
 }
+/** Tải ảnh lên task vừa tạo. Ảnh nào lên được thì bỏ khỏi danh sách (trừ khi keep: còn task khác cần). */
+async function shUpload(task, keep){
+  const list = [...shImgs]; const fd = new FormData(); fd.append('task', task); list.forEach(a=>fd.append('files', a.file, a.file.name));
+  try{
+    const r = await api('/api/synergyhub/attachments',{method:'POST',body:fd});
+    const good = list.filter((a,i)=>r.results[i] && r.results[i].ok), fail = r.results.filter(x=>!x.ok).map(x=>x.name+': '+x.error);
+    if(!keep) shDropImgs(good);
+    const retry = fail.length>0; if(r.embed_warning) fail.push(r.embed_warning);
+    return { ok:good.length, total:list.length, embedded:r.embedded||0, fail, retry };
+  }catch(e){ return { ok:0, total:list.length, embedded:0, fail:[e.message], retry:true }; }
+}
+const shUpText = u => `<br>Ảnh: đã tải <b>${u.ok}/${u.total}</b>${u.embedded?`, đã chèn <b>${u.embedded}</b> ảnh vào mô tả`:''}`+u.fail.map(x=>'<br>⚠ '+esc(x)).join('')+(u.retry?'<br><button class="btn sec" type="button" id="shImgRetry" style="margin-top:6px;padding:5px 12px">Gửi lại ảnh</button>':'');
 async function shSend(dry, force){
   if(SH.busy || !SH.form) return;
   const body = shCollect();
@@ -1096,15 +1115,20 @@ async function shSend(dry, force){
   if(!body.subject.trim()){ shMsg('err','Nhập tiêu đề task (Subject).'); $('shSubject').focus(); return; }
   if(!dry){
     const who = body.assignees.length ? body.assignees.join(', ') : 'chưa giao ai';
-    if(!confirm(`Tạo task thật trên SynergyHub?\n\nDự án: ${SH.form.project.name}\nTiêu đề: ${body.subject.trim()}\nGiao: ${who}`)) return;
+    if(!confirm(`Tạo task thật trên SynergyHub?\n\nDự án: ${SH.form.project.name}\nTiêu đề: ${body.subject.trim()}\nGiao: ${who}\nNgày: ${body.exp_start_date||'—'} → ${body.exp_end_date||'—'}\nẢnh: ${shImgs.length}`)) return;
   }
   SH.busy = true; $('shCheck').disabled = $('shCreate').disabled = true;
   try{
     const j = await api('/api/synergyhub/task', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...body, dry_run: dry, force: Boolean(force) }) });
     if(dry){ shMsg('info', 'Dữ liệu sẽ gửi (chưa tạo):<pre>'+esc(JSON.stringify(j.task, null, 2))+'</pre>'); }
     else{
-      shMsg('ok', `Đã tạo task <b>${esc(j.name)}</b> — ${esc(j.subject)}<br><a href="${esc(j.url)}" target="_blank" rel="noopener">Mở task trên SynergyHub</a> · <a href="${esc(j.projectUrl)}" target="_blank" rel="noopener">Mở dự án</a>`);
-      $('shSubject').value = ''; $('shDesc').value = '';
+      const warn = (j.warnings||[]).map(w=>'<br>⚠ '+esc(w)).join('');
+      const done = up => shMsg(warn||(up&&up.fail.length)?'info':'ok', `Đã tạo task <b>${esc(j.name)}</b> — ${esc(j.subject)}<br><a href="${esc(j.url)}" target="_blank" rel="noopener">Mở task trên SynergyHub</a> · <a href="${esc(j.projectUrl)}" target="_blank" rel="noopener">Mở dự án</a>${warn}${up?shUpText(up):(shImgs.length?`<br>Đang tải ${shImgs.length} ảnh lên SynergyHub…`:'')}`);
+      done(); $('shSubject').value = ''; $('shDesc').value = '';
+      if(shImgs.length){
+        const send = async()=>{ const up = await shUpload(j.name); done(up); if(up.retry && $('shImgRetry')) $('shImgRetry').onclick = async()=>{ if(SH.busy) return; SH.busy = true; $('shCreate').disabled = true; $('shImgRetry').disabled = true; try{ await send(); }finally{ SH.busy = false; $('shCreate').disabled = false; } }; };
+        await send();
+      }
     }
   }catch(e){
     if(e.status===409 && e.data && e.data.duplicate){
@@ -1115,7 +1139,7 @@ async function shSend(dry, force){
 }
 $('shCheck').onclick = ()=>shSend(true);
 $('shCreate').onclick = ()=>shSend(false);
-$('shReset').onclick = ()=>{ ['shSubject','shDesc','shStart','shEnd'].forEach(i=>$(i).value=''); $('shPoints').value='0'; $('shType').value=''; $('shPriority').value='Medium'; $('shStatus').value='Open'; $('shEpic').value=''; shRenderSprints(); SH.picked=new Set(); shRenderMembers(); $('shResult').innerHTML=''; };
+$('shReset').onclick = ()=>{ ['shSubject','shDesc','shStart','shEnd','shHours'].forEach(i=>$(i).value=''); $('shPoints').value='0'; $('shType').value=''; $('shPriority').value='Medium'; $('shStatus').value='Open'; $('shEpic').value=''; shRenderSprints(); SH.picked=new Set(); shRenderMembers(); shDropImgs([...shImgs]); $('shResult').innerHTML=''; };
 /* ===== AI gen task: hướng dẫn dựng theo dự án + nạp JSON (1 task → form, nhiều task → bảng) ===== */
 function shPrefix(f){ const id = String(f.project.id||''); const k = LOCKED ? PROJECT_LABELS[LOCKED] : id.split(/[_\s-]/)[0]; return '['+String(k||'TASK').toUpperCase()+']'; }
 function shInstructions(f){
@@ -1126,9 +1150,9 @@ function shInstructions(f){
   '## Nhiệm vụ',
   'Người dùng gửi nội dung công việc (mail khách, tin nhắn Zalo/Teams, biên bản họp, mô tả CR/lỗi, ảnh chụp). Hãy tách thành các **task độc lập, làm được và kiểm tra được**: cùng một việc thì gộp 1 task; nhiều việc tách nhiều task. Không bịa thông tin không có trong nội dung.', '',
   'Mỗi lần trả lời, luôn trả đúng thứ tự:',
-  '1. Bảng tóm tắt ngắn: # | Subject | Loại | Priority | Story points | Giao cho.',
+  '1. Bảng tóm tắt ngắn: # | Subject | Loại | Priority | Story points | Expected Time (giờ) | Giao cho.',
   '2. **Một** khối ```json duy nhất ở cuối chứa tất cả task theo mục B.',
-  '3. Đúng 1 dòng: "Đã suy luận: ... (kiểm tra lại)" nêu các trường AI tự suy ra (loại, priority, story points, epic/sprint). Không giải thích dài.', '',
+  '3. Đúng 1 dòng: "Đã suy luận: ... (kiểm tra lại)" nêu các trường AI tự suy ra (loại, priority, story points, expected time, epic/sprint). Không giải thích dài.', '',
   '## A. Quy tắc từng trường', '',
   `- **subject** (bắt buộc, tối đa 100 ký tự): \`${pre} <Module/màn hình> - <việc cần làm>\`, bắt đầu bằng động từ (Sửa, Thêm, Kiểm tra, Hỗ trợ, Cập nhật…). Không đưa mã khách hàng, số chứng từ, nguyên văn lỗi vào tiêu đề — để ở description.`,
   `  - Đúng: \`${pre} Hóa đơn OM45400 - Sửa lỗi điều chỉnh giảm\``,
@@ -1140,6 +1164,7 @@ function shInstructions(f){
   '- **status**: luôn `Open` (chỉ ghi `Working` khi nội dung nói việc đã bắt đầu làm).',
   '- **exp_start_date / exp_end_date**: dạng `YYYY-MM-DD`. Chỉ điền khi nội dung có ngày/hạn (đổi "thứ 6 tuần này", "cuối tháng"… sang ngày cụ thể theo ngày hôm nay). Không có thì để `""`. Ngày kết thúc không trước ngày bắt đầu.',
   '- **story_points**: ước lượng công sức theo dãy `1, 2, 3, 5, 8, 13` (1 ≈ vài giờ, 3 ≈ 1 ngày, 5 ≈ 2-3 ngày, 8 ≈ 1 tuần). Việc lớn hơn 13 thì tách nhỏ.',
+  '- **expected_time**: số giờ làm dự kiến, dạng số, bội của 0.25 (VD `4`, `1.5`; 1 ngày = 8). Nội dung có nêu số giờ/ngày công thì dùng đúng số đó; không có thì ước lượng khớp với story_points.',
   '- **epic / sprint**: ghi đúng **tên** (title) ở mục C2/C3 khi nội dung nêu rõ phụ lục/giai đoạn/sprint (VD "PL11"). Không rõ thì `""` (task vào backlog). Sprint phải thuộc epic đã chọn.',
   '- **assignees**: mảng email ở mục C4, chỉ khi nội dung nêu người làm (tên hoặc email). Không rõ thì `[]`. Không dùng người ngoài danh sách.',
   '- **description**: markdown ngắn gọn theo khung dưới (tool tự đổi sang định dạng SynergyHub). Bỏ mục không có thông tin.', '',
@@ -1156,7 +1181,7 @@ function shInstructions(f){
   '```', '',
   '## B. JSON cho tool', '',
   '```json',
-  JSON.stringify({ tasks: [{ subject: `${pre} Hóa đơn OM45400 - Sửa lỗi điều chỉnh giảm`, task_type: f.types.includes('Bug')?'Bug':(f.types[0]||''), priority: 'High', status: 'Open', exp_start_date: '', exp_end_date: '', story_points: 3, epic: f.epics[0]?f.epics[0].title:'', sprint: '', assignees: [], description: '### Bối cảnh\nKhách báo qua mail ngày ...\n### Yêu cầu\n- ...\n### Tiêu chí hoàn thành\n- ...' }] }, null, 2),
+  JSON.stringify({ tasks: [{ subject: `${pre} Hóa đơn OM45400 - Sửa lỗi điều chỉnh giảm`, task_type: f.types.includes('Bug')?'Bug':(f.types[0]||''), priority: 'High', status: 'Open', exp_start_date: '', exp_end_date: '', story_points: 3, expected_time: 8, epic: f.epics[0]?f.epics[0].title:'', sprint: '', assignees: [], description: '### Bối cảnh\nKhách báo qua mail ngày ...\n### Yêu cầu\n- ...\n### Tiêu chí hoàn thành\n- ...' }] }, null, 2),
   '```', '',
   '- Luôn có đủ các khoá trên; khoá không có giá trị để `""` (hoặc `[]`, `0`). Không thêm khoá khác. Không cần khoá `project` (tool tự dùng dự án đang mở).', '',
   '## C. Giá trị hợp lệ (từ SynergyHub)', '',
@@ -1177,7 +1202,7 @@ function shDate(v){ v = String(v||'').trim(); let x = v.match(/^(\d{4})-(\d{1,2}
 function shFromAi(o){
   const f = SH.form; const m = shKey(o); const warn = [];
   const eqi = (a,b) => shNorm(a).trim()===shNorm(b).trim();
-  const out = { subject: String(shPickV(m,['subject','title','tieu_de','name'])||'').trim(), description: '', sh_task_type:'', priority:'Medium', status:'Open', exp_start_date:'', exp_end_date:'', sh_epic:'', sh_sprint:'', story_points:'0', assignees:[] };
+  const out = { subject: String(shPickV(m,['subject','title','tieu_de','name'])||'').trim(), description: '', sh_task_type:'', priority:'Medium', status:'Open', exp_start_date:'', exp_end_date:'', sh_epic:'', sh_sprint:'', story_points:'0', expected_time:'', assignees:[] };
   let d = shPickV(m,['description','mo_ta','details','content']); if(Array.isArray(d)) d = d.join('\n'); out.description = String(d||'');
   const t = shPickV(m,['task_type','sh_task_type','type','loai','loai_task']);
   if(t){ const hit = f.types.find(x=>eqi(x,t)); if(hit) out.sh_task_type = hit; else warn.push(`loại "${t}" không có`); }
@@ -1187,6 +1212,7 @@ function shFromAi(o){
   const sd = shPickV(m,['exp_start_date','start_date','start','ngay_bat_dau']); if(sd){ out.exp_start_date = shDate(sd); if(!out.exp_start_date) warn.push(`ngày bắt đầu "${sd}" sai dạng`); }
   const ed = shPickV(m,['exp_end_date','end_date','end','deadline','due_date','han','ngay_ket_thuc']); if(ed){ out.exp_end_date = shDate(ed); if(!out.exp_end_date) warn.push(`ngày kết thúc "${ed}" sai dạng`); }
   const sp = shPickV(m,['story_points','points','sp','estimate']); if(sp!==undefined){ const n = Number(sp); if(Number.isFinite(n) && n>=0) out.story_points = String(n); }
+  const et = shPickV(m,['expected_time','expected_time_hours','expected_hours','hours','so_gio']); if(et!==undefined && et!==null && String(et).trim()!==''){ const n = Number(String(et).trim().replace(',','.').replace(/\s*(h|giờ|hours?)$/i,'')); if(Number.isFinite(n) && n>=0) out.expected_time = n ? String(n) : ''; else warn.push(`expected time "${et}" sai dạng`); }
   const ep = shPickV(m,['epic','sh_epic']); if(ep){ const v = f.epics.find(e=>e.id===ep || eqi(e.title,ep)); if(v) out.sh_epic = v.id; else warn.push(`epic "${ep}" không có/đã đóng`); }
   const sr = shPickV(m,['sprint','sh_sprint']); if(sr){ const v = f.sprints.find(x=>x.id===sr || eqi(x.title,sr)); if(v){ out.sh_sprint = v.id; if(!out.sh_epic && v.epic) out.sh_epic = v.epic; } else warn.push(`sprint "${sr}" không có/đã đóng`); }
   let as = shPickV(m,['assignees','assigned_to','assignee','giao_cho','nguoi_lam']);
@@ -1210,7 +1236,7 @@ function shParseAi(text){
 }
 function shFill(d){
   $('shSubject').value = d.subject; $('shDesc').value = d.description; $('shType').value = d.sh_task_type; $('shPriority').value = d.priority; $('shStatus').value = d.status;
-  $('shStart').value = d.exp_start_date; $('shEnd').value = d.exp_end_date; $('shPoints').value = d.story_points;
+  $('shStart').value = d.exp_start_date; $('shEnd').value = d.exp_end_date; $('shPoints').value = d.story_points; $('shHours').value = d.expected_time;
   $('shEpic').value = d.sh_epic; shRenderSprints(); $('shSprint').value = d.sh_sprint;
   SH.picked = new Set(d.assignees); shRenderMembers(); $('shResult').innerHTML='';
   $('shFormPanel').scrollIntoView({behavior:'smooth', block:'start'});
@@ -1219,25 +1245,32 @@ let shQueue = [];
 function shRenderBulk(){
   const name = u => { const mm = SH.form.members.find(x=>x.user===u); return mm ? (mm.name||u) : u; };
   const epic = id => { const e = SH.form.epics.find(x=>x.id===id); return e ? e.title : ''; };
-  $('shBulkTbl').innerHTML = '<tr style="text-align:left;color:var(--muted)"><th style="padding:6px">#</th><th>Subject</th><th>Loại</th><th>Priority</th><th>SP</th><th>Epic</th><th>Giao</th><th>Trạng thái</th><th></th></tr>' +
+  $('shBulkTbl').innerHTML = '<tr style="text-align:left;color:var(--muted)"><th style="padding:6px">#</th><th>Subject</th><th>Loại</th><th>Priority</th><th>SP</th><th>Giờ</th><th>Epic</th><th>Bắt đầu</th><th>Kết thúc</th><th>Giao</th><th>Ảnh</th><th>Trạng thái</th><th></th></tr>' +
     shQueue.map((q,i)=>{ const d=q.data; const col = q.status==='created'?'var(--success)':(q.status==='error'||q.status==='dup')?'var(--danger)':'var(--muted)';
-      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.subject)}</td><td>${esc(d.sh_task_type||'—')}</td><td>${esc(d.priority)}</td><td>${esc(d.story_points)}</td><td>${esc(epic(d.sh_epic)||'—')}</td><td>${esc(d.assignees.map(name).join(', ')||'—')}</td><td style="color:${col}">${esc(q.msg||(q.warn.length?'⚠ '+q.warn.join('; '):'chưa gửi'))}</td><td><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button></td></tr>`; }).join('');
+      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.subject)}</td><td>${esc(d.sh_task_type||'—')}</td><td>${esc(d.priority)}</td><td>${esc(d.story_points)}</td><td>${esc(d.expected_time||'—')}</td><td>${esc(epic(d.sh_epic)||'—')}</td><td style="white-space:nowrap">${esc(d.exp_start_date||'—')}</td><td style="white-space:nowrap">${esc(d.exp_end_date||'—')}</td><td>${esc(d.assignees.map(name).join(', ')||'—')}</td><td>${shImgs.length||q.attach?`<label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-att="${i}" style="width:auto" ${q.attach?'checked':''} ${q.status==='created'||SH.busy?'disabled':''}> gửi kèm</label>`:'—'}</td><td style="color:${col}">${esc(q.msg||(q.warn.length?'⚠ '+q.warn.join('; '):'chưa gửi'))}</td><td><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button></td></tr>`; }).join('');
   $('shBulkTbl').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>shFill(shQueue[Number(b.dataset.i)].data));
+  $('shBulkTbl').querySelectorAll('input[data-att]').forEach(c=>c.onchange=()=>{ shQueue[Number(c.dataset.att)].attach = c.checked; });
 }
 async function shBulkRun(dry){
   if(SH.busy) return;
   const todo = shQueue.filter(q=>q.status!=='created');
   if(!todo.length) return;
   if(!dry && !confirm(`Tạo ${todo.length} task thật trên SynergyHub, dự án ${SH.form.project.name}?`)) return;
-  SH.busy = true; ['shBulkCheck','shBulkCreate','shAiLoad'].forEach(b=>$(b).disabled=true);
+  if(!dry && shImgs.length && !todo.some(q=>q.attach) && !confirm(`Có ${shImgs.length} ảnh nhưng chưa tick "gửi kèm" ở task nào nên sẽ KHÔNG đính kèm. Vẫn tạo?`)) return;
+  SH.busy = true; ['shBulkCheck','shBulkCreate','shAiLoad','shCreate'].forEach(b=>$(b).disabled=true);
+  let sentAll = !dry && todo.some(q=>q.attach);
   for(const q of todo){
     try{
       const r = await api('/api/synergyhub/task',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...q.data, project:SH.form.project.id, dry_run:dry })});
-      if(dry){ q.status='checked'; q.msg='✓ hợp lệ'+(q.warn.length?' · ⚠ '+q.warn.join('; '):''); } else { q.status='created'; q.msg='✓ đã tạo '+r.name; q.url=r.url; }
-    }catch(e){ q.status = e.status===409?'dup':'error'; q.msg = '✗ '+e.message; }
+      if(dry){ q.status='checked'; q.msg='✓ hợp lệ'+(q.warn.length?' · ⚠ '+q.warn.join('; '):''); } else {
+        q.status='created'; q.msg='✓ đã tạo '+r.name+(r.warnings||[]).map(w=>' · ⚠ '+w).join(''); q.url=r.url;
+        if(q.attach && shImgs.length){ shRenderBulk(); const u = await shUpload(r.name, true); if(u.fail.length) sentAll=false; q.msg += ` · ảnh ${u.ok}/${u.total}`+u.fail.map(x=>' ⚠ '+x).join(''); }
+      }
+    }catch(e){ q.status = e.status===409?'dup':'error'; q.msg = '✗ '+e.message; if(q.attach) sentAll=false; }
     shRenderBulk();
   }
-  SH.busy = false; ['shBulkCheck','shBulkCreate','shAiLoad'].forEach(b=>$(b).disabled=false);
+  SH.busy = false; ['shBulkCheck','shBulkCreate','shAiLoad','shCreate'].forEach(b=>$(b).disabled=false);
+  if(sentAll) shDropImgs([...shImgs]); else shRenderBulk();
 }
 $('shBulkCheck').onclick = ()=>shBulkRun(true);
 $('shBulkCreate').onclick = ()=>shBulkRun(false);
@@ -1401,13 +1434,36 @@ AIC.erp = aicChat({
     return { items, msg: items.length===1 ? 'Đã điền 1 ticket vào form bên dưới' : `Đã nạp ${items.length} ticket vào bảng bên dưới` };
   }
 });
-let shImgs = [];
+let shImgs = []; // [{file, url}] dùng chung cho khung chat AI và form task SynergyHub
+function shRenderImgs(){
+  $('shImgList').innerHTML = shImgs.map((a,i)=>`<div class="thumb"><img src="${a.url}" alt=""><div>${esc(a.file.name)}</div><div class="hint">${fmtSize(a.file.size)}</div><button type="button" data-i="${i}" title="Bỏ ảnh">×</button></div>`).join('');
+  $('shImgList').querySelectorAll('button').forEach(b=>b.onclick=()=>shDropImgs([shImgs[Number(b.dataset.i)]]));
+  if(shQueue.length && SH.form) shRenderBulk();
+  if(AIC.shub) AIC.shub.renderImgs();
+}
+function shDropImgs(list){ shImgs = shImgs.filter(x=>!list.includes(x)); list.forEach(a=>URL.revokeObjectURL(a.url)); shRenderImgs(); }
+function shAddImgs(files){
+  const msgs = [];
+  [...files].forEach(f=>{
+    if(!/^image\/(png|jpe?g|gif|webp|bmp)$/i.test(f.type||'')){ msgs.push(`"${f.name}": chỉ nhận ảnh PNG, JPG, GIF, WEBP, BMP.`); return; }
+    if(f.size>ATT_MAX_BYTES){ msgs.push(`"${f.name}" quá 8 MB.`); return; }
+    if(shImgs.length>=ATT_MAX_FILES){ msgs.push('Tối đa '+ATT_MAX_FILES+' ảnh.'); return; }
+    let file = f; // ảnh dán từ clipboard thường tên "image.png" -> đặt tên rõ ràng
+    if(/^image\.\w+$/i.test(f.name)) file = new File([f], 'anh-'+(++attSeq)+'-'+Date.now().toString(36)+'.'+f.name.split('.').pop().toLowerCase(), {type:f.type});
+    shImgs.push({file, url:URL.createObjectURL(file)});
+  });
+  shRenderImgs(); return msgs;
+}
+const shAddFromForm = files=>{ const m = shAddImgs(files); if(m.length) shMsg('err', [...new Set(m)].map(esc).join('<br>')); };
+$('shFile').onchange = e=>{ shAddFromForm(e.target.files); e.target.value=''; };
+['dragenter','dragover'].forEach(ev=>$('shDrop').addEventListener(ev, e=>{ e.preventDefault(); $('shDrop').classList.add('over'); }));
+['dragleave','drop'].forEach(ev=>$('shDrop').addEventListener(ev, e=>{ e.preventDefault(); $('shDrop').classList.remove('over'); if(ev==='drop') shAddFromForm(e.dataTransfer.files); }));
 AIC.shub = aicChat({
-  box:'aicShub', what:'task', note:'Ảnh chỉ để AI đọc, không đính kèm vào task.',
+  box:'aicShub', what:'task', note:'Ảnh dùng chung với ô <b>Ảnh đính kèm</b> của form nên được chèn luôn vào task.',
   context: ()=>{ if(!SH.form) throw new Error('Mở dự án trước.'); return { kind:'shub', instructions: shInstructions(SH.form) }; },
   images: ()=>shImgs,
-  addImages: files=>files.filter(f=>/^image\//.test(f.type)).slice(0, ATT_MAX_FILES-shImgs.length).forEach(f=>shImgs.push({file:f, url:URL.createObjectURL(f)})),
-  removeImage: a=>{ shImgs = shImgs.filter(x=>x!==a); URL.revokeObjectURL(a.url); },
+  addImages: shAddImgs,
+  removeImage: a=>shDropImgs([a]),
   apply(text, prev){
     $('shAiJson').value = text;
     if($('shAiLoad').disabled) throw new Error('đang tạo hàng loạt. Đợi xong rồi bấm "Nạp vào form".');

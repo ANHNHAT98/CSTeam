@@ -261,6 +261,7 @@ var DEFAULT_PROJECT_META = {
   "Nabati_eSales_Support": { revenue: 64200000, team: "HieuHT" },
   "EPLUS_eSales": { revenue: 7500000, team: "" },
   "ABI_eSales_Support": { revenue: 32680000, team: "LamLT" },
+  "ABI_PG_Support": { revenue: 0, team: "LamLT" },
   "APC_eSales": { revenue: 3750000, team: "ThinhC" },
   "HopTri_eSales": { revenue: 10910625, team: "ThinhC" },
   "AVN_eSales": { revenue: 78030000, team: "ThinhC" },
@@ -1172,7 +1173,7 @@ $("exportBtn").addEventListener("click",function(){
 /* ============================================================
    0b) LẤY DỮ LIỆU TỪ ERP (Detail Timesheet Report) — thay thế/song song với import Excel
    ============================================================ */
-var ERP_PROJECTS = ["MerapLion_eSales", "ABI_eSales_Support", "ANVY_eSale_Support", "Sabeco_PG", "Sabeco_B2B_Support", "FES_eSales", "ANKO_eSales_Support", "HaiHa_eSales_Support", "Jotun_VN_eSales"];
+var ERP_PROJECTS = ["MerapLion_eSales", "ABI_eSales_Support", "ABI_PG_Support", "ANVY_eSale_Support", "Sabeco_PG", "Sabeco_B2B_Support", "FES_eSales", "ANKO_eSales_Support", "HaiHa_eSales_Support", "Jotun_VN_eSales"];
 
 (function initErpDateDefaults(){
   var today = new Date();

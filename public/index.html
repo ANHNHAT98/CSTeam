@@ -323,6 +323,12 @@
           <a class="side-leaf sub" href="/tickets/support-cases?project=ABI" data-path="/tickets/support-cases">Case Hỗ Trợ</a>
           <a class="side-leaf sub" href="/hotfix/moi-truong?project=ABI_eSales_Support" data-path="/hotfix/moi-truong">Môi trường dự án</a>
           <a class="side-leaf sub" href="/duan/table-man-hinh?project=ABI_eSales_Support" data-path="/duan/table-man-hinh">Table Dự Án</a>
+          <a class="side-leaf sub" href="/duan/support-tuan?project=ABI_PG_Support" data-path="/duan/support-tuan">Dashboard Support Tuần (PG)</a>
+          <a class="side-leaf sub" href="/duan/bao-cao-khach-hang?project=ABI_PG_Support" data-path="/duan/bao-cao-khach-hang">Báo cáo tuần khách hàng (PG)</a>
+          <a class="side-leaf sub" href="/duan/bao-cao-thang-khach-hang?project=ABI_PG_Support" data-path="/duan/bao-cao-thang-khach-hang">Báo cáo tháng khách hàng (PG)</a>
+          <a class="side-leaf sub" href="/tickets/tao-moi?project=ABI_PG_Support" data-path="/tickets/tao-moi">Tạo Ticket (PG)</a>
+          <a class="side-leaf sub" href="/hotfix/moi-truong?project=ABI_PG_Support" data-path="/hotfix/moi-truong">Môi trường dự án (PG)</a>
+          <a class="side-leaf sub" href="/duan/table-man-hinh?project=ABI_PG_Support" data-path="/duan/table-man-hinh">Table Dự Án (PG)</a>
         </div>
       </div>
 
@@ -659,10 +665,10 @@ document.querySelectorAll('.side-leaf[data-path]').forEach(a=>{
 });
 
 /* ---------- Dashboard Tổng Quan: gọi lại API /api/erp/tickets đã có ---------- */
-const ALL_PROJECTS = ['MerapLion_eSales', 'ABI_eSales_Support', 'ANVY_eSale_Support', 'Sabeco_PG', 'Sabeco_B2B_Support', 'FES_eSales', 'ANKO_eSales_Support', 'HaiHa_eSales_Support', 'Jotun_VN_eSales'];
+const ALL_PROJECTS = ['MerapLion_eSales', 'ABI_eSales_Support', 'ABI_PG_Support', 'ANVY_eSale_Support', 'Sabeco_PG', 'Sabeco_B2B_Support', 'FES_eSales', 'ANKO_eSales_Support', 'HaiHa_eSales_Support', 'Jotun_VN_eSales'];
 /* Bộ lọc Nhóm CS: nhóm đầu là mặc định; URL ?nhom=2 / ?nhom=all. Dự án mới thêm vào ALL_PROJECTS tự vào Nhóm 2. */
 const CS_GROUPS = [
-  { id: '1', name: 'Nhóm 1', note: 'Merap, ANVY, ABI, Sabeco', projects: ['MerapLion_eSales', 'ANVY_eSale_Support', 'ABI_eSales_Support', 'Sabeco_PG', 'Sabeco_B2B_Support'] },
+  { id: '1', name: 'Nhóm 1', note: 'Merap, ANVY, ABI (cả PG), Sabeco', projects: ['MerapLion_eSales', 'ANVY_eSale_Support', 'ABI_eSales_Support', 'ABI_PG_Support', 'Sabeco_PG', 'Sabeco_B2B_Support'] },
 ];
 CS_GROUPS.push({ id: '2', name: 'Nhóm 2', note: 'FES, ANKO, Hải Hà, Jotun', projects: ALL_PROJECTS.filter(p => !CS_GROUPS[0].projects.includes(p)) });
 const OPEN_STATUSES = ['Open','Assign','Working','Reviewing','Waiting','Pending','Re-open'];

@@ -24,6 +24,7 @@
       ["mã màn hình OM..., AR..., công nợ, KPI", "eSales Backoffice"]
     ]
   },
+  { "code": "ABI_PG_Support", "label": "ABI-PG", "name": "ABI PG", "file": "Project-Instructions-ABI-PG.md", "uat": [], "keywords": [] },
   { "code": "ANVY_eSale_Support", "label": "ANVY", "name": "AnVy", "file": "Project-Instructions-ANVY.md", "uat": [], "keywords": [] },
   { "code": "Sabeco_PG", "label": "SABECO-PG", "name": "Sabeco PG", "file": "Project-Instructions-SABECO-PG.md", "uat": [], "keywords": [] },
   { "code": "Sabeco_B2B_Support", "label": "SABECO-B2B", "name": "Sabeco B2B", "file": "Project-Instructions-SABECO-B2B.md", "uat": [], "keywords": [] },

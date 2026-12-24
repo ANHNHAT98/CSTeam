@@ -4,7 +4,7 @@
     { "code": "ABI_eSales_Support", "name": "ABI", "csMain": "lamlt1@hqsoft.com.vn", "csBackup": ["viltt@hqsoft.com.vn"], "ctvPt": [] },
     { "code": "Sabeco_PG", "name": "Sabeco PG", "csMain": "lamlt1@hqsoft.com.vn", "csBackup": ["nhuttm@hqsoft.com.vn", "viltt@hqsoft.com.vn"], "ctvPt": ["Ni", "Tài", "Ngọc Em"] },
     { "code": "MerapLion_eSales", "name": "Merap", "csMain": "phuctm@hqsoft.com.vn", "csBackup": ["kietlt@hqsoft.com.vn"], "ctvPt": [] },
-    { "code": "ABI_PG", "name": "ABI PG", "csMain": "phuctm@hqsoft.com.vn", "csBackup": ["lamlt1@hqsoft.com.vn", "viltt@hqsoft.com.vn", "nhuttm@hqsoft.com.vn"], "ctvPt": ["Ni", "Tài", "Ngọc Em"] },
+    { "code": "ABI_PG_Support", "name": "ABI PG", "csMain": "lamlt1@hqsoft.com.vn", "csBackup": ["phuctm@hqsoft.com.vn", "viltt@hqsoft.com.vn", "nhuttm@hqsoft.com.vn"], "ctvPt": ["Ni", "Tài", "Ngọc Em"] },
     { "code": "Vifon", "name": "Vifon", "csMain": "phuctm@hqsoft.com.vn", "csBackup": ["kietlt@hqsoft.com.vn", "viltt@hqsoft.com.vn"], "ctvPt": [] },
     { "code": "Sabeco_B2B_Support", "name": "Sabeco B2B", "csMain": "nhuttm@hqsoft.com.vn", "csBackup": ["lamlt1@hqsoft.com.vn"], "ctvPt": ["Ni", "Tài", "Ngọc Em"] },
     { "code": "ANVY_eSale_Support", "name": "AnVy", "csMain": "kietlt@hqsoft.com.vn", "csBackup": ["phuctm@hqsoft.com.vn"], "ctvPt": [] }

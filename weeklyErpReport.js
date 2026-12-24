@@ -19,7 +19,7 @@ const runStore = createListStore({ repoFilePath: 'data/weekly-erp-runs.json', lo
 const MAX_RUNS = 300;
 
 // Dự án trong menu (public/index.html) — mặc định chạy cho tất cả
-const DEFAULT_PROJECTS = ['ABI_eSales_Support', 'MerapLion_eSales', 'ANVY_eSale_Support', 'Sabeco_PG', 'Sabeco_B2B_Support',
+const DEFAULT_PROJECTS = ['ABI_eSales_Support', 'ABI_PG_Support', 'MerapLion_eSales', 'ANVY_eSale_Support', 'Sabeco_PG', 'Sabeco_B2B_Support',
   'FES_eSales', 'ANKO_eSales_Support', 'HaiHa_eSales_Support', 'Jotun_VN_eSales'];
 const DEFAULT_CONFIG = {
   enabled: true,
