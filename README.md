@@ -344,9 +344,10 @@ Cấu hình trong `docker-compose.yml` (hoặc Environment Variables trên Rende
 |---|---|
 | `ERP_BASE_URL` | Địa chỉ gốc ERP, mặc định `https://erp.hqsoft.vn` |
 | `ERP_USER` | Email đăng nhập ERP (tài khoản cá nhân hoặc service account) |
-| `ERP_PASS` | Mật khẩu tương ứng (đăng nhập LDAP thì là mật khẩu LDAP) |
+| `ERP_PASS` | Mật khẩu tương ứng |
 | `ERP_LOGIN_MODE` | `auto` (mặc định): thử đăng nhập thường, ERP từ chối thì thử LDAP · `ldap`: chỉ LDAP · `password`: chỉ đăng nhập thường |
 | `ERP_LDAP_USER` | Tên đăng nhập LDAP nếu khác `ERP_USER`. `ERP_USER` vẫn để email tài khoản trên ERP |
+| `ERP_LDAP_PASS` | Mật khẩu LDAP nếu khác `ERP_PASS`. Không đặt thì dùng `ERP_PASS` |
 | `ERP_API_KEY`, `ERP_API_SECRET` | **Khuyên dùng.** Xác thực bằng API key/secret thay cho mật khẩu: tool không tạo phiên đăng nhập nên không làm ai bị đăng xuất ERP (xem mục bên dưới). Có cặp này thì `ERP_PASS` không cần |
 | `ERP_CACHE_HOURS` | Số giờ lưu đệm cấu trúc form Ticket và Customer của Project (mặc định 12, `0` = tắt). Nhờ đệm, chỉ mở trang Tạo Ticket không gọi ERP. Lưu ở `data/erp-cache.json` |
 

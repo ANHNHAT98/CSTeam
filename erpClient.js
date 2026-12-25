@@ -7,6 +7,8 @@
 const ERP_BASE_URL = (process.env.ERP_BASE_URL || '').replace(/\/+$/, '');
 const ERP_USER = process.env.ERP_USER || '';
 const ERP_PASS = (process.env.ERP_PASS || '').replace(/[\r\n]+$/, ''); // bỏ xuống dòng dính theo khi dán vào Render
+const ERP_LDAP_PASS = (process.env.ERP_LDAP_PASS || '').replace(/[\r\n]+$/, ''); // mật khẩu LDAP nếu khác ERP_PASS
+const HAS_LOGIN = Boolean(ERP_USER && (ERP_PASS || ERP_LDAP_PASS));
 const ERP_API_KEY = (process.env.ERP_API_KEY || '').trim();
 const ERP_API_SECRET = (process.env.ERP_API_SECRET || '').trim();
 const TOKEN_AUTH = Boolean(ERP_API_KEY && ERP_API_SECRET);
@@ -18,7 +20,7 @@ let cachedCookie = null;
 let loginPromise = null;
 
 function assertConfigured() {
-  if (!ERP_BASE_URL || !(TOKEN_AUTH || (ERP_USER && ERP_PASS))) {
+  if (!ERP_BASE_URL || !(TOKEN_AUTH || HAS_LOGIN)) {
     const err = new Error(
       'Chưa cấu hình ERP_BASE_URL và ERP_API_KEY/ERP_API_SECRET (hoặc ERP_USER/ERP_PASS) trên server (xem docker-compose.yml).'
     );
@@ -29,21 +31,22 @@ function assertConfigured() {
 
 /* Kiểu đăng nhập ERP_USER/ERP_PASS (ERP_LOGIN_MODE):
    auto (mặc định) = thử đăng nhập thường, ERP từ chối thì thử LDAP; ldap = chỉ LDAP (nút "Login with LDAP"); password = chỉ đăng nhập thường.
-   ERP_LDAP_USER: tên đăng nhập LDAP nếu khác ERP_USER (ERP_USER vẫn là email tài khoản trên ERP). */
+   ERP_LDAP_USER: tên đăng nhập LDAP nếu khác ERP_USER (ERP_USER vẫn là email tài khoản trên ERP). ERP_LDAP_PASS: mật khẩu LDAP nếu khác ERP_PASS. */
 const LOGIN_MODE = ['ldap', 'password'].includes((process.env.ERP_LOGIN_MODE || '').trim().toLowerCase()) ? process.env.ERP_LOGIN_MODE.trim().toLowerCase() : 'auto';
 const ERP_LDAP_USER = (process.env.ERP_LDAP_USER || '').trim() || ERP_USER;
 const LOGIN_KINDS = {
-  password: { label: 'thường', method: 'login', usr: ERP_USER },
-  ldap: { label: 'LDAP', method: 'frappe.integrations.doctype.ldap_settings.ldap_settings.login', usr: ERP_LDAP_USER },
+  password: { label: 'thường', method: 'login', usr: ERP_USER, pwd: ERP_PASS, passVar: 'ERP_PASS' },
+  ldap: { label: 'LDAP', method: 'frappe.integrations.doctype.ldap_settings.ldap_settings.login', usr: ERP_LDAP_USER, pwd: ERP_LDAP_PASS || ERP_PASS, passVar: ERP_LDAP_PASS ? 'ERP_LDAP_PASS' : 'ERP_PASS' },
 };
-/** Dấu hiệu ERP_PASS bị nhập lệch (không ghi ra mật khẩu). */
-function passHints() {
-  const h = [];
-  if (/^\s|\s$/.test(ERP_PASS)) h.push('có dấu cách ở đầu/cuối');
-  if (/^(["'`]).*\1$/.test(ERP_PASS)) h.push('đang bọc trong dấu nháy');
-  if (/[^\x20-\x7e]/.test(ERP_PASS)) h.push('có chữ có dấu / ký tự ẩn (bộ gõ tiếng Việt?)');
-  if (ERP_PASS === ERP_USER || ERP_PASS === ERP_LDAP_USER) h.push('trùng với tên đăng nhập');
-  return h.length ? `ERP_PASS ${h.join(', ')}` : '';
+/** Dấu hiệu mật khẩu trên Render bị nhập lệch (không ghi ra mật khẩu). */
+function passHints(k) {
+  const p = k.pwd; const h = [];
+  if (!p) return `chưa đặt ${k.passVar}`;
+  if (/^\s|\s$/.test(p)) h.push('có dấu cách ở đầu/cuối');
+  if (/^(["'`]).*\1$/.test(p)) h.push('đang bọc trong dấu nháy');
+  if (/[^\x20-\x7e]/.test(p)) h.push('có chữ có dấu / ký tự ẩn (bộ gõ tiếng Việt?)');
+  if (p === ERP_USER || p === ERP_LDAP_USER) h.push('trùng với tên đăng nhập');
+  return h.length ? `${k.passVar} ${h.join(', ')}` : '';
 }
 let loginBlock = null; // { until, err }: ERP vừa từ chối tài khoản → nghỉ 10 phút, tránh thử sai liên tục làm khoá tài khoản LDAP
 let goodLoginKind = null; // kiểu đã đăng nhập được → lần sau dùng luôn, không thử lại kiểu bị từ chối
@@ -54,7 +57,7 @@ async function loginRequest(kind) {
   const res = await fetch(`${ERP_BASE_URL}/api/method/${k.method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: new URLSearchParams({ usr: k.usr, pwd: ERP_PASS }).toString(),
+    body: new URLSearchParams({ usr: k.usr, pwd: k.pwd }).toString(),
   });
   const text = await res.text().catch(() => '');
 
@@ -79,7 +82,7 @@ async function loginRequest(kind) {
 async function erpLogin() {
   assertConfigured();
   if (loginBlock && Date.now() < loginBlock.until) throw loginBlock.err;
-  const kinds = LOGIN_MODE !== 'auto' ? [LOGIN_MODE] : goodLoginKind ? [goodLoginKind] : ['password', 'ldap'];
+  const kinds = LOGIN_MODE !== 'auto' ? [LOGIN_MODE] : goodLoginKind ? [goodLoginKind] : ['password', 'ldap'].filter((x) => LOGIN_KINDS[x].pwd);
   const errors = [];
   for (const kind of kinds) {
     try {
@@ -95,9 +98,10 @@ async function erpLogin() {
   }
   const err = new Error(errors.map((e) => e.message).join(' · ')); err.code = errors[errors.length - 1].code;
   if (errors.every((e) => e.rejected) && !(LOGIN_MODE === 'auto' && kinds.length === 1)) {
-    const hint = passHints();
-    console.warn(`[erp] Kiểm tra cấu hình: ERP_PASS dài ${ERP_PASS.length} ký tự${hint ? ' · ' + hint : ', không thấy dấu cách / dấu nháy / ký tự lạ'}`);
-    err.message += (hint ? ` · ⚠ ${hint}` : '') + ' — tool tạm ngưng đăng nhập 10 phút để không làm khoá tài khoản; sửa ERP_USER / ERP_PASS trên Render thì có hiệu lực ngay.';
+    const used = kinds.map((x) => LOGIN_KINDS[x]);
+    const hint = [...new Set(used.map(passHints).filter(Boolean))].join(' · ');
+    used.forEach((k) => console.warn(`[erp] Kiểm tra cấu hình: kiểu ${k.label} dùng ${k.passVar} dài ${k.pwd.length} ký tự${passHints(k) ? ' · ' + passHints(k) : ', không thấy dấu cách / dấu nháy / ký tự lạ'}`));
+    err.message += (hint ? ` · ⚠ ${hint}` : '') + ' — tool tạm ngưng đăng nhập 10 phút để không làm khoá tài khoản; sửa ERP_USER / ERP_PASS (LDAP: ERP_LDAP_USER / ERP_LDAP_PASS) trên Render thì có hiệu lực ngay.';
     loginBlock = { until: Date.now() + 10 * 60 * 1000, err };
   }
   throw err;
@@ -932,6 +936,6 @@ module.exports = {
   makeCookieCtx,
   getBaseUrl: () => ERP_BASE_URL,
   getUser: () => ERP_USER,
-  isConfigured: () => Boolean(ERP_BASE_URL && (TOKEN_AUTH || (ERP_USER && ERP_PASS))),
+  isConfigured: () => Boolean(ERP_BASE_URL && (TOKEN_AUTH || HAS_LOGIN)),
   authMode: () => (TOKEN_AUTH ? 'api-token' : 'session'),
 };
