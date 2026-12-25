@@ -119,7 +119,7 @@
 <div class="ops-topbar"><a href="/">← HQSoft Ops Console</a><span class="crumb">/ báo cáo / health-check tuần</span></div>
 <div class="wrap">
   <h1>🩺 Báo Cáo Health-Check tuần</h1>
-  <p class="sub">Sức khoẻ dự án theo tuần (COM-05), <b>tính toàn bộ từ ERP (dự án ABI: từ Jira HQ) — không cần nhập gì</b>. Chọn dự án và tuần, tool tự chấm <b>Xanh / Vàng / Đỏ</b> cho 5 mục và bảng KPI tháng; bấm <b>In / Lưu PDF</b> để trình họp AM &amp; CS thứ 6.</p>
+  <p class="sub">Sức khoẻ dự án theo tuần (COM-05), <b>tính toàn bộ từ ERP (ABI DMS và ABI PG: từ Jira HQ, ticket có [BPA] trong tiêu đề là PG) — không cần nhập gì</b>. Chọn dự án và tuần, tool tự chấm <b>Xanh / Vàng / Đỏ</b> cho 5 mục và bảng KPI tháng; bấm <b>In / Lưu PDF</b> để trình họp AM &amp; CS thứ 6.</p>
 
   <div class="panel bar no-print">
     <label class="field">Dự án<select id="selProject"></select></label>
@@ -198,7 +198,7 @@ async function load(){
   const p = $('selProject').value || q.get('project') || 'MerapLion_eSales';
   const w = $('selWeek').value || q.get('week') || todayVN();
   history.replaceState(null, '', '?project='+encodeURIComponent(p)+'&week='+mondayOf(w));
-  say('info', 'Đang lấy ticket từ ' + (p === 'ABI_eSales_Support' ? 'Jira HQ' : 'ERP') + '…'); $('loadBtn').disabled = true;
+  say('info', 'Đang lấy ticket từ ' + (p === 'ABI_eSales_Support' || p === 'ABI_PG_Support' ? 'Jira HQ' : 'ERP') + '…'); $('loadBtn').disabled = true;
   try{
     D = await api('/api/bao-cao/health-check?project='+encodeURIComponent(p)+'&week='+encodeURIComponent(w));
     fillProjects(D.projects, D.project); $('selWeek').value = D.weekStart;

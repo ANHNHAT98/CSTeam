@@ -121,6 +121,11 @@
   .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
   .pbar{display:inline-block;width:64px;height:8px;border-radius:4px;background:#E4EBF3;vertical-align:middle;margin-left:6px;overflow:hidden;} .pbar i{display:block;height:100%;background:var(--success);}
   .g{font-size:11.5px;font-weight:700;border-radius:12px;padding:2px 10px;white-space:nowrap;display:inline-block;} .g.t{background:#EAF5EE;color:#2C5E43;} .g.k{background:#EAF1F8;color:var(--blueprint);} .g.b{background:#FFF3DC;color:#8A5A0B;} .g.c{background:#FBE9EB;color:#8B2A36;}
+  .pl{margin-top:18px;} .pl:first-child{margin-top:0;} .pl h4{font-family:'Space Grotesk',sans-serif;font-size:15px;margin:0 0 2px;} .pl .hint{margin-bottom:8px;}
+  .tbl-wrap{overflow-x:auto;} table.pt td{white-space:normal;} table.pt .nw,table.pt .r{white-space:nowrap;}
+  table.pt{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;} table.pt.sm{max-width:640px;} table.pt th,table.pt td{padding:7px 10px;text-align:left;border:0;border-bottom:1px solid var(--grid-line);vertical-align:top;}
+  table.pt th{background:none;color:var(--muted);font-size:12px;font-weight:600;cursor:default;white-space:nowrap;position:static;text-transform:none;letter-spacing:0;} table.pt .r{text-align:right;} table.pt .nw{white-space:nowrap;} table.pt td.od{color:var(--danger);font-weight:600;}
+  table.pt tr.ph td{background:#F1F5F9;color:var(--blueprint);}
   .tg{font-size:10.5px;font-weight:700;border-radius:10px;padding:1px 7px;background:#E4EBF3;color:var(--blueprint);margin-left:4px;white-space:nowrap;} .tg:first-child{margin-left:0;} .tg.h{background:#FFF3DC;color:#8A5A0B;} .tg.o{background:#F0F2F5;color:var(--muted);}
   .tag{font-size:11px;font-weight:700;border-radius:12px;padding:1px 9px;background:#E4EBF3;color:var(--blueprint);white-space:nowrap;} .tag.task{background:#FFF3DC;color:#8A5A0B;}
   .hint{color:var(--muted);font-size:12.5px;line-height:1.6;}
@@ -770,7 +775,7 @@ function blMembers(){
     // quy tắc: đang assign cho ĐÚNG 1 người nhóm DEC → tính cho người đó; từ 2 người DEC trở lên → "Chưa xác định"
     const who = parseAsg(t._assign); let dec = who.filter(e=>handlerSet.has(e.split('@')[0]));
     const keysFor = dec.length === 1 ? dec : dec.length >= 2 ? ['__multi'] : (who.length ? who : ['']);
-    if (dec.length >= 2) it.decWho = dec.map(e=>label({ key: e.split('@')[0] })).join(', ');
+    it.decKeys = dec.map(e=>e.split('@')[0]); if (dec.length >= 2) it.decWho = dec.map(e=>label({ key: e.split('@')[0] })).join(', ');
     keysFor.forEach(e=>{
       const key = e === '__multi' ? '__multi' : e ? e.split('@')[0] : '';
       const m = map.get(key) || { ...blank(key), email: e === '__multi' ? '' : e };
@@ -829,7 +834,7 @@ function renderBacklog(){
   $('blLegend').innerHTML = PRIO.map(([k,lab,col])=>'<span><i style="background:'+col+'"></i>'+lab+'</span>').join('') + (BL.withTasks ? '<span><i style="background:#7A5BA6"></i>Task SynergyHub</span>' : '') + '<span><i style="background:#12233D;width:3px"></i>Trung bình nhóm</span>';
 
   // ---- gợi ý chia lại: mô phỏng chuyển ticket từ người quá tải sang người còn trống, tới khi gần mức trung bình ----
-  const sim = new Map(people2.map(m=>[m.key, { m, score: m.score, count: m.count, take: [], give: [] }]));
+  const sim = new Map(people2.map(m=>[m.key, { m, score: m.score, inN: 0, outN: 0 }]));
   const moves = [];
   const receivers = () => [...sim.values()].filter(x=>x.score < avgScore * 0.9).sort((a,b)=>a.score-b.score);
   const pickable = m => m.items.filter(i=>!i.overdue).sort((a,b)=>(W[a.g]-W[b.g]) || (a.age-b.age)); // ưu tiên chuyển ticket nhẹ, chưa quá hạn, mới phát sinh
@@ -837,20 +842,39 @@ function renderBacklog(){
     for (const it of pickable(g.m)) {
       if (g.score - it.w < avgScore * 0.95) break;
       const r = receivers()[0]; if (!r || r.score + it.w > avgScore * 1.1) break;
-      g.score -= it.w; r.score += it.w;
+      g.score -= it.w; r.score += it.w; g.outN++; r.inN++;
       let mv = moves.find(x=>x.from===g.m && x.to===r.m); if (!mv) { mv = { from: g.m, to: r.m, items: [] }; moves.push(mv); }
       mv.items.push(it);
     }
   });
   const unAssign = [];
-  if (unM && unM.items.length) unM.items.slice().sort((a,b)=>(W[b.g]-W[a.g]) || (b.overdue-a.overdue)).forEach(it=>{ const r = [...sim.values()].sort((a,b)=>a.score-b.score)[0]; if (!r) return; r.score += it.w; let u = unAssign.find(x=>x.to===r.m); if (!u) { u = { to: r.m, items: [] }; unAssign.push(u); } u.items.push(it); });
+  if (unM && unM.items.length) unM.items.slice().sort((a,b)=>(W[b.g]-W[a.g]) || (b.overdue-a.overdue)).forEach(it=>{ const r = [...sim.values()].sort((a,b)=>a.score-b.score)[0]; if (!r) return; r.score += it.w; r.inN++; let u = unAssign.find(x=>x.to===r.m); if (!u) { u = { to: r.m, items: [] }; unAssign.push(u); } u.items.push(it); });
   const tkList = items => items.map(i=>'<a target="_blank" rel="noopener" href="'+esc(BL.erpUrl)+'/app/ticket/'+encodeURIComponent(i.name)+'">'+esc(i.name)+'</a> <span class="hint">('+esc(i.priority||i.g)+(i.overdue?', quá SLA':'')+' · '+esc(String(i.subject||'').slice(0,50))+')</span>').join('<br>');
-  $('blPlan').innerHTML = (moves.length || unAssign.length)
-    ? moves.map(mv=>'<div class="mv"><div class="who">'+esc(blName(mv.from))+'<span class="ar">→</span>'+esc(blName(mv.to))+'<div class="hint" style="font-weight:400">chuyển '+mv.items.length+' ticket · '+r1(mv.items.reduce((s,i)=>s+i.w,0))+' điểm</div></div><div class="what">'+tkList(mv.items)+'</div></div>').join('')
-      + unAssign.map(u=>'<div class="mv" style="background:#FFFBF2"><div class="who">Chưa giao<span class="ar">→</span>'+esc(blName(u.to))+'<div class="hint" style="font-weight:400">giao '+u.items.length+' ticket</div></div><div class="what">'+tkList(u.items)+'</div></div>').join('')
-      + '<div class="hint">Sau khi chia: '+[...sim.values()].map(x=>esc(blName(x.m))+' '+r1(x.m.score)+' → <b>'+r1(x.score)+'</b>').join(' · ')+' điểm (TB '+avgScore+'). Ưu tiên chuyển ticket mức thấp, chưa quá hạn để người mới nhận dễ tiếp quản; ticket quá SLA nên để người đang nắm xử lý dứt điểm.</div>'
-    : '<div class="hint">Tải đang khá đều giữa các thành viên nhóm DEC — chưa cần chia lại.</div>';
-  if (multiM && multiM.count) $('blPlan').innerHTML += '<div class="mv" style="background:#FFFBF2"><div class="who">Chưa xác định<div class="hint" style="font-weight:400">'+multiM.count+' ticket assign ≥ 2 người DEC</div></div><div class="what">Chốt 1 người DEC phụ trách chính cho: '+multiM.items.map(i=>'<a target="_blank" rel="noopener" href="'+esc(BL.erpUrl)+'/app/ticket/'+encodeURIComponent(i.name)+'">'+esc(i.name)+'</a> <span class="hint">('+esc(i.decWho||'')+')</span>').join(' · ')+'</div></div>';
+  // ticket đang assign ≥ 2 người DEC: đề xuất 1 người phụ trách chính, chọn trong số người đang được assign, ai đang ít điểm nhất thì nhận (ticket nặng chia trước)
+  const picks = new Map();
+  if (multiM) multiM.items.slice().sort((a,b)=>b.w-a.w || b.age-a.age).forEach(it=>{ const r = it.decKeys.map(k=>sim.get(k)).filter(Boolean).sort((a,b)=>a.score-b.score)[0]; if (!r) return; r.score += it.w; r.inN++; if (!picks.has(r)) picks.set(r, []); picks.get(r).push(it); });
+  const tkA = i => '<a target="_blank" rel="noopener" href="'+esc(BL.erpUrl)+'/app/ticket/'+encodeURIComponent(i.name)+'">'+esc(i.name)+'</a>';
+  const pts = l => r1(l.reduce((s,i)=>s+i.w,0));
+  const sec = (title, note, body) => '<div class="pl"><h4>'+title+'</h4>'+(note ? '<div class="hint">'+note+'</div>' : '')+body+'</div>';
+  let html = (moves.length || unAssign.length)
+    ? sec('Chuyển bớt / giao mới', 'Ưu tiên chuyển ticket mức thấp, chưa quá hạn; ticket quá SLA để người đang nắm xử lý dứt điểm.',
+        moves.map(mv=>'<div class="mv"><div class="who">'+esc(blName(mv.from))+'<span class="ar">→</span>'+esc(blName(mv.to))+'<div class="hint" style="font-weight:400">chuyển '+mv.items.length+' ticket · '+pts(mv.items)+' điểm</div></div><div class="what">'+tkList(mv.items)+'</div></div>').join('')
+        + unAssign.map(u=>'<div class="mv" style="background:#FFFBF2"><div class="who">Chưa giao<span class="ar">→</span>'+esc(blName(u.to))+'<div class="hint" style="font-weight:400">giao '+u.items.length+' ticket</div></div><div class="what">'+tkList(u.items)+'</div></div>').join(''))
+    : '<div class="hint">Tải đang khá đều giữa các thành viên nhóm DEC — chưa cần chuyển ticket.</div>';
+  if (picks.size) {
+    const all2 = [...picks.values()].flat(), sets = new Set(all2.map(i=>i.decKeys.slice().sort().join())), same = sets.size === 1; // cùng nhóm người thì ghi 1 lần ở trên, khỏi lặp từng dòng
+    const rowsOf = l => l.map(i=>'<tr><td class="nw">'+tkA(i)+'</td><td>'+esc(i.subject||'—')+'</td><td class="nw">'+esc(pName(i.project))+'</td><td class="nw">'+esc(i.priority||'—')+'</td><td class="nw'+(i.overdue?' od':'')+'">'+esc(i._sla_due||'—')+(i.overdue?' · quá hạn':'')+'</td>'+(same ? '' : '<td>'+esc(i.decWho)+'</td>')+'</tr>').join('');
+    html += sec('Cần chốt 1 người phụ trách: '+all2.length+' ticket', (same ? 'Cả '+all2.length+' ticket đang assign chung cho '+esc(all2[0].decWho)+'. ' : 'Các ticket này đang assign từ 2 người DEC trở lên. ')+'Dưới đây là đề xuất, người đang ít điểm nhất nhận trước. Chốt xong thì bỏ những người còn lại khỏi ô Assign trên ERP.',
+      '<div class="tbl-wrap"><table class="pt"><tr><th>Ticket</th><th>Tiêu đề</th><th>Dự án</th><th>Ưu tiên</th><th>Hạn SLA</th>'+(same ? '' : '<th>Đang assign</th>')+'</tr>'
+      + [...picks].sort((a,b)=>b[1].length-a[1].length).map(([x,l])=>'<tr class="ph"><td colspan="'+(same?5:6)+'"><b>'+esc(blName(x.m))+'</b> phụ trách '+l.length+' ticket · '+pts(l)+' điểm</td></tr>'+rowsOf(l)).join('')+'</table></div>');
+  }
+  if (moves.length || unAssign.length || picks.size) {
+    const l = [...sim.values()], avg2 = r1(l.reduce((s,x)=>s+x.score,0)/l.length);
+    html += sec('Điểm tải nếu làm theo đề xuất', '', '<div class="tbl-wrap"><table class="pt sm"><tr><th>Thành viên</th><th class="r">Hiện tại</th><th class="r">Chuyển đi</th><th class="r">Nhận thêm</th><th class="r">Sau khi chia</th></tr>'
+      + l.map(x=>'<tr><td><b>'+esc(blName(x.m))+'</b></td><td class="r">'+r1(x.m.score)+'</td><td class="r">'+(x.outN ? x.outN+' ticket' : '—')+'</td><td class="r">'+(x.inN ? x.inN+' ticket' : '—')+'</td><td class="r"><b>'+r1(x.score)+'</b></td></tr>').join('')
+      + '<tr class="ph"><td>Trung bình</td><td class="r">'+avgScore+'</td><td></td><td></td><td class="r">'+avg2+'</td></tr></table></div>');
+  }
+  $('blPlan').innerHTML = html;
   $('blSuggest').innerHTML = '';
   // bảng
   const link = n => BL.erpUrl ? '<a target="_blank" rel="noopener" href="'+esc(BL.erpUrl)+'/app/ticket/'+encodeURIComponent(n)+'">'+esc(n)+'</a>' : esc(n);

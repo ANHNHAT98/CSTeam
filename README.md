@@ -344,7 +344,9 @@ Cấu hình trong `docker-compose.yml` (hoặc Environment Variables trên Rende
 |---|---|
 | `ERP_BASE_URL` | Địa chỉ gốc ERP, mặc định `https://erp.hqsoft.vn` |
 | `ERP_USER` | Email đăng nhập ERP (tài khoản cá nhân hoặc service account) |
-| `ERP_PASS` | Mật khẩu tương ứng |
+| `ERP_PASS` | Mật khẩu tương ứng (đăng nhập LDAP thì là mật khẩu LDAP) |
+| `ERP_LOGIN_MODE` | `auto` (mặc định): thử đăng nhập thường, ERP từ chối thì thử LDAP · `ldap`: chỉ LDAP · `password`: chỉ đăng nhập thường |
+| `ERP_LDAP_USER` | Tên đăng nhập LDAP nếu khác `ERP_USER`. `ERP_USER` vẫn để email tài khoản trên ERP |
 | `ERP_API_KEY`, `ERP_API_SECRET` | **Khuyên dùng.** Xác thực bằng API key/secret thay cho mật khẩu: tool không tạo phiên đăng nhập nên không làm ai bị đăng xuất ERP (xem mục bên dưới). Có cặp này thì `ERP_PASS` không cần |
 | `ERP_CACHE_HOURS` | Số giờ lưu đệm cấu trúc form Ticket và Customer của Project (mặc định 12, `0` = tắt). Nhờ đệm, chỉ mở trang Tạo Ticket không gọi ERP. Lưu ở `data/erp-cache.json` |
 
@@ -492,6 +494,10 @@ Trang Tạo Ticket có 2 tab: **Ticket ERP** (như trên) và **Task SynergyHub*
 
 Ô **Nhóm CS** cạnh Kỳ xem lọc toàn bộ Dashboard (số liệu, biểu đồ, popup) theo nhóm dự án: Nhóm 1 (mặc định: Merap, ANVY, ABI DMS, ABI PG, Sabeco PG, Sabeco B2B), Nhóm 2 (các dự án còn lại), Tất cả. Link `/?nhom=2`, `/?nhom=all` mở sẵn lựa chọn. Sửa nhóm ở `CS_GROUPS` trong `public/index.html`. Mọi dự án của nhóm luôn hiện trong các bảng/biểu đồ theo dự án, chưa có ticket thì ghi 0; chọn Tất cả thì danh sách dự án chia theo Nhóm 1 / Nhóm 2 kèm dòng cộng. Menu **Dự Án** cũng chia Nhóm 1 / Nhóm 2 (sửa tay trong phần menu của cùng file).
 
+### Ticket Jira HQ: ABI DMS và ABI PG
+
+Project Jira HQ chứa ticket của cả 2 dự án. Tiêu đề có thẻ `[BPA]` = **ABI PG** (`ABI_PG_Support`), còn lại = **ABI DMS** (`ABI_eSales_Support`). Quy tắc ở `abiProject.js` (thêm ký hiệu khác thì sửa `PG_RE`). Áp dụng cho Dashboard và Health-Check (cả 2 dự án lấy ticket từ Jira thay cho ERP; Jira lỗi thì Dashboard dùng tạm số ERP). Cảnh báo First Response / Resolution và bản tin Zalo vẫn gửi chung, ticket PG có thêm nhãn "ABI PG". Báo cáo Penalty ABI tính riêng từng dự án (tab ABI DMS / ABI PG; phí user, room, quý áp dụng, phần CS chốt lưu riêng: `2026-Q4` = DMS, `2026-Q4@PG` = PG; bản lưu trước khi tách giữ phí cho DMS, phần chốt ticket [BPA] tự chuyển sang PG). Trang SLA Jira cũng tách 2 tab, kể cả file import.
+
 ### Bản tin Zalo trạng thái ticket ABI (thứ 3, thứ 6 lúc 09:00)
 
 Cài đặt → Cảnh báo First Response → khung **📋 Bản tin Zalo: trạng thái ticket ABI**: chọn ngày, giờ, người/nhóm nhận, xem trước, gửi thử. Mặc định tắt.
@@ -547,7 +553,7 @@ Khung **✨ Gen ticket bằng AI** (tab Ticket ERP) và **✨ Gen task bằng AI
 1. **Dùng API key/secret** (khuyên dùng): vào ERP > User của tài khoản dùng cho tool > mục *API Access* > *Generate Keys* (cần quyền System Manager), rồi đặt `ERP_API_KEY` và `ERP_API_SECRET` trên Render. Tool gửi `Authorization: token key:secret`, không đăng nhập, không tạo phiên. Log khởi động có dòng `[erp] Xác thực ERP bằng API key/secret`.
 2. Nếu người được chọn làm **người tạo** vẫn bị đăng xuất khi tạo ticket, đặt `ERP_ONBEHALF_MODE=set-owner` (tạo ticket rồi đổi owner, không tạo phiên cho người đó). Sau khi đổi, tạo thử một ticket và xem cột người tạo trên ERP; nếu ERP không cho đổi owner, trang hiện cảnh báo.
 3. Hoặc tắt *Deny Multiple Sessions* trong ERP; hoặc dùng một tài khoản dành riêng cho tool (không ai dùng trên trình duyệt) làm `ERP_USER`.
-4. Nếu chưa làm được: log server có dòng `[erp] Đăng nhập ERP bằng ... (tạo phiên mới)` cho biết đúng thời điểm tool đăng nhập (khi khởi động lại hoặc phiên hết hạn).
+4. Nếu chưa làm được: log server có dòng `[erp] Đăng nhập ERP kiểu thường/LDAP bằng ... (tạo phiên mới)` cho biết đúng thời điểm tool đăng nhập (khi khởi động lại hoặc phiên hết hạn).
 
 #### Khi chưa có quyền tạo API key (chỉ đăng nhập ERP bằng tài khoản thường)
 

@@ -721,7 +721,7 @@ async function fetchTickets(projects, statuses, openingFrom, openingTo, limit){
   return Array.isArray(data.data) ? data.data : [];
 }
 
-/* ABI: ticket lấy từ Jira HQ (cùng nguồn với Health-Check), kết quả SLA theo Jira. Lỗi → trả error, dashboard dùng tạm ticket ABI trên ERP. */
+/* ABI DMS + ABI PG ([BPA] trong tiêu đề): ticket lấy từ Jira HQ (cùng nguồn với Health-Check), kết quả SLA theo Jira. Lỗi → trả error, dashboard dùng tạm ticket ABI trên ERP. */
 async function fetchAbiJira(from, updatedFrom){
   try{
     const qs = new URLSearchParams({ from }); if (updatedFrom) qs.set('updated_from', updatedFrom);
@@ -830,7 +830,7 @@ async function loadDashboard(){
     ]);
     const openedIn = (r, a, b) => { const d = r.opening_date ? new Date(r.opening_date) : null; return d && d >= a && d <= b; };
     const abiRows = abi.error ? [] : abi.rows;
-    const noAbi = (rows) => abi.error ? rows : rows.filter(r => r.project !== abi.project); // có Jira thì bỏ ticket ABI của ERP
+    const noAbi = (rows) => abi.error ? rows : rows.filter(r => !abi.projects.includes(r.project)); // có Jira thì bỏ ticket ABI (DMS + PG) của ERP
     const slaRows = [...noAbi(erpSla), ...abiRows.filter(r => openedIn(r, period.trendStart, period.trendEnd))];
     const openRows = period.mode === 'all' ? [...noAbi(erpOpen), ...abiRows.filter(r => r.jira.open)] : slaRows.filter(r => openedIn(r, period.start, period.end));
     let wowRows = null;

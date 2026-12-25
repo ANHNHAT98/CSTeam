@@ -27,40 +27,69 @@ function assertConfigured() {
   }
 }
 
-/** Đăng nhập ERP bằng 1 cặp tài khoản bất kỳ, trả về chuỗi cookie phiên. */
-async function loginRequest(usr, pwd) {
-  assertConfigured();
-  const res = await fetch(`${ERP_BASE_URL}/api/method/login`, {
+/* Kiểu đăng nhập ERP_USER/ERP_PASS (ERP_LOGIN_MODE):
+   auto (mặc định) = thử đăng nhập thường, ERP từ chối thì thử LDAP; ldap = chỉ LDAP (nút "Login with LDAP"); password = chỉ đăng nhập thường.
+   ERP_LDAP_USER: tên đăng nhập LDAP nếu khác ERP_USER (ERP_USER vẫn là email tài khoản trên ERP). */
+const LOGIN_MODE = ['ldap', 'password'].includes((process.env.ERP_LOGIN_MODE || '').trim().toLowerCase()) ? process.env.ERP_LOGIN_MODE.trim().toLowerCase() : 'auto';
+const ERP_LDAP_USER = (process.env.ERP_LDAP_USER || '').trim() || ERP_USER;
+const LOGIN_KINDS = {
+  password: { label: 'thường', method: 'login', usr: ERP_USER },
+  ldap: { label: 'LDAP', method: 'frappe.integrations.doctype.ldap_settings.ldap_settings.login', usr: ERP_LDAP_USER },
+};
+let loginBlock = null; // { until, err }: ERP vừa từ chối tài khoản → nghỉ 10 phút, tránh thử sai liên tục làm khoá tài khoản LDAP
+let goodLoginKind = null; // kiểu đã đăng nhập được → lần sau dùng luôn, không thử lại kiểu bị từ chối
+
+/** Đăng nhập ERP theo 1 kiểu, trả về chuỗi cookie phiên. */
+async function loginRequest(kind) {
+  const k = LOGIN_KINDS[kind];
+  const res = await fetch(`${ERP_BASE_URL}/api/method/${k.method}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ usr, pwd }).toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: new URLSearchParams({ usr: k.usr, pwd: ERP_PASS }).toString(),
   });
+  const text = await res.text().catch(() => '');
 
   if (!res.ok) {
-    const err = new Error(`Đăng nhập ERP thất bại cho "${usr}" (HTTP ${res.status}) — kiểm tra lại tài khoản/mật khẩu.`);
+    let why = ''; try { why = extractFrappeError(text); } catch (_) { /* không đọc được lý do */ }
+    const err = new Error(`Đăng nhập ERP kiểu ${k.label} thất bại cho "${k.usr}" (HTTP ${res.status})${why ? ': ' + String(why).slice(0, 200) : ''}`);
     err.code = 'LOGIN_FAILED';
+    err.rejected = res.status >= 400 && res.status < 500 && res.status !== 429; // ERP từ chối (không phải ERP lỗi / quá tải)
     throw err;
   }
 
-  let cookies = [];
-  if (typeof res.headers.getSetCookie === 'function') {
-    cookies = res.headers.getSetCookie();
-  } else {
-    const raw = res.headers.get('set-cookie');
-    if (raw) cookies = [raw];
-  }
-  if (!cookies.length) {
-    const err = new Error('Đăng nhập ERP không trả về cookie phiên — kiểm tra lại địa chỉ ERP_BASE_URL.');
+  const cookie = getSetCookies(res).map((c) => c.split(';')[0]).join('; ');
+  if (!/(^|; )sid=(?!Guest(;|$))[^;]+/.test(cookie)) { // không có phiên thật (vd ERP đòi mã xác thực 2 lớp)
+    const otp = /"verification"|"tmp_id"/.test(text);
+    const err = new Error(otp ? `ERP yêu cầu mã xác thực 2 lớp cho "${k.usr}" nên tool không tự đăng nhập được — dùng ERP_API_KEY/ERP_API_SECRET.` : `Đăng nhập ERP kiểu ${k.label} không trả về phiên — kiểm tra lại ERP_BASE_URL.`);
     err.code = 'NO_COOKIE';
     throw err;
   }
-  return cookies.map((c) => c.split(';')[0]).join('; ');
+  return cookie;
 }
 
 async function erpLogin() {
-  console.log(`[erp] Đăng nhập ERP bằng ${ERP_USER} (tạo phiên mới)`);
-  cachedCookie = await loginRequest(ERP_USER, ERP_PASS);
-  return cachedCookie;
+  assertConfigured();
+  if (loginBlock && Date.now() < loginBlock.until) throw loginBlock.err;
+  const kinds = LOGIN_MODE !== 'auto' ? [LOGIN_MODE] : goodLoginKind ? [goodLoginKind] : ['password', 'ldap'];
+  const errors = [];
+  for (const kind of kinds) {
+    try {
+      console.log(`[erp] Đăng nhập ERP kiểu ${LOGIN_KINDS[kind].label} bằng ${LOGIN_KINDS[kind].usr} (tạo phiên mới)`);
+      cachedCookie = await loginRequest(kind);
+      goodLoginKind = kind;
+      return cachedCookie;
+    } catch (e) {
+      errors.push(e); console.warn(`[erp] ${e.message}`);
+      if (e.rejected && goodLoginKind === kind) goodLoginKind = null; // ERP vừa đổi kiểu đăng nhập → lần sau thử lại cả 2
+      if (!e.rejected) break;
+    }
+  }
+  const err = new Error(errors.map((e) => e.message).join(' · ')); err.code = errors[errors.length - 1].code;
+  if (errors.every((e) => e.rejected) && !(LOGIN_MODE === 'auto' && kinds.length === 1)) {
+    err.message += ' — tool tạm ngưng đăng nhập 10 phút để không làm khoá tài khoản; sửa ERP_USER / ERP_PASS trên Render thì có hiệu lực ngay.';
+    loginBlock = { until: Date.now() + 10 * 60 * 1000, err };
+  }
+  throw err;
 }
 
 function ensureLoggedIn() {

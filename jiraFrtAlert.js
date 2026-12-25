@@ -15,6 +15,7 @@ const jira = require('./jiraClient');
 const { createListStore } = require('./listStore');
 const { postWebhook } = require('./slaReminder');
 const zalo = require('./zaloBot');
+const { isPg } = require('./abiProject');
 
 const configStore = createListStore({ repoFilePath: 'data/jira-frt-alert.json', localFile: 'data/jira-frt-alert.json' });
 const stateStore = createListStore({ repoFilePath: 'data/jira-frt-alert-state.json', localFile: 'data/jira-frt-alert-state.json' });
@@ -203,7 +204,7 @@ function buildMail(items, cfg, base, sla = 'frt') {
     const isLate = i.kind === 'late';
     const remain = isLate ? badge('Trễ ' + fmtMin(i.remainingMin), '#FDECEC', '#B42318') : badge('Còn ' + fmtMin(i.remainingMin), '#FFF4E5', '#B54708');
     return `<tr>`
-      + `<td ${td}><a href="${esc(base)}/browse/${encodeURIComponent(i.key)}" style="color:#1A56DB;font-weight:700;text-decoration:none">${esc(i.key)}</a><br>${badge(i.priority || '—', PCOL[i.priority] || '#5F6B7A')}${i.hqTicketId ? `<div style="color:#8792A2;font-size:11.5px;margin-top:4px">${esc(i.hqTicketId)}</div>` : ''}</td>`
+      + `<td ${td}><a href="${esc(base)}/browse/${encodeURIComponent(i.key)}" style="color:#1A56DB;font-weight:700;text-decoration:none">${esc(i.key)}</a><br>${badge(i.priority || '—', PCOL[i.priority] || '#5F6B7A')}${isPg(i.summary) ? ' ' + badge('ABI PG', '#E4EBF3', '#1F4E79') : ''}${i.hqTicketId ? `<div style="color:#8792A2;font-size:11.5px;margin-top:4px">${esc(i.hqTicketId)}</div>` : ''}</td>`
       + `<td ${td}><div style="font-weight:600">${esc(i.summary)}</div><div style="color:#6B7685;font-size:12px;margin-top:3px">${esc(i.status)} · ${esc(i.assignee || 'chưa giao')}</div></td>`
       + `<td ${td} nowrap>${remain}${i.elapsedMin != null ? `<div style="color:#6B7685;font-size:12px;margin-top:4px">${sla === 'res' ? 'Đã xử lý' : 'Đã chờ'} ${fmtMin(i.elapsedMin)}</div>` : ''}</td>`
       + `<td ${td} nowrap><b>${esc(fmtVN(i.dueIso))}</b></td></tr>`;
@@ -235,7 +236,7 @@ const zaloIds = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split
 function buildZaloText(items, cfg, base, sla = 'frt') {
   const T = TXT[sla];
   const near = items.filter((i) => i.kind === 'near'); const late = items.filter((i) => i.kind === 'late');
-  const line = (i) => `• ${i.key} [${i.priority || '—'}] ${i.kind === 'late' ? 'TRỄ ' + fmtMin(i.remainingMin) : 'còn ' + fmtMin(i.remainingMin)} · hạn ${fmtVN(i.dueIso)}\n   ${String(i.summary || '').slice(0, 90)} — ${i.assignee || 'chưa giao'}\n   ${base}/browse/${i.key}`;
+  const line = (i) => `• ${i.key} [${i.priority || '—'}]${isPg(i.summary) ? ' ABI PG ·' : ''} ${i.kind === 'late' ? 'TRỄ ' + fmtMin(i.remainingMin) : 'còn ' + fmtMin(i.remainingMin)} · hạn ${fmtVN(i.dueIso)}\n   ${String(i.summary || '').slice(0, 90)} — ${i.assignee || 'chưa giao'}\n   ${base}/browse/${i.key}`;
   return [`⏰ CẢNH BÁO SLA ${T.name.toUpperCase()} · JIRA ABI`, [near.length ? `${near.length} sắp trễ` : '', late.length ? `${late.length} đã trễ` : ''].filter(Boolean).join(' · ') + ' — ' + T.act, '',
     ...(near.length ? ['🟠 SẮP TRỄ', ...near.map(line), ''] : []),
     ...(late.length ? ['🔴 ĐÃ TRỄ', ...late.map(line), ''] : []),

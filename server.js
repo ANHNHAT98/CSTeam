@@ -340,8 +340,8 @@ app.get('/bao-cao/tuan-erp', requirePageAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'protected', 'kpiteam-bao-cao-tuan.html'));
 });
 /* ---------- Báo cáo Penalty L2 – ABI theo quý (abiPenalty.js, skill abi-penalty-l2-tracking) ----------
-   GET  /api/bao-cao/penalty-abi?quarter=YYYY-Qn   → ticket Jira HQ P1–P4 + tính Resolution / System Stability / tiền phạt + tracking theo ngày
-   POST /api/bao-cao/penalty-abi {quarter, fee, feeSource, quarterIndex, cap, tickets:{key:{excl,exclReason,p1Flag,crCode,crDate,csNote}}, stability:[...]} */
+   GET  /api/bao-cao/penalty-abi?quarter=YYYY-Qn&project=ABI_eSales_Support|ABI_PG_Support   → ticket Jira HQ P1–P4 của dự án (abiProject.js) + tính Resolution / System Stability / tiền phạt + tracking theo ngày
+   POST /api/bao-cao/penalty-abi {quarter, project, fee, feeSource, quarterIndex, cap, tickets:{key:{excl,exclReason,p1Flag,crCode,crDate,csNote}}, stability:[...]} */
 const abiPenalty = require('./abiPenalty');
 app.get('/bao-cao/penalty-abi', requirePageAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -352,6 +352,8 @@ app.get('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const key = abiPenalty.quarterOf(req.query.quarter) ? String(req.query.quarter) : abiPenalty.currentQuarterKey();
   const qq = abiPenalty.quarterOf(key);
+  const abiPrj = req.query.project ? String(req.query.project) : abiProject.DMS;
+  if (!abiProject.isAbiJira(abiPrj)) return res.status(400).json({ error: 'Dự án không hợp lệ.' });
   if (!jira.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối Jira (JIRA_BASE_URL / JIRA_EMAIL / JIRA_API_TOKEN).' });
   try {
     let hit = penaltyCache.get(key);
@@ -381,12 +383,12 @@ app.get('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
       }
       hit = { at: Date.now(), rows }; penaltyCache.set(key, hit);
     }
-    const valid = (r) => /^P[1-4]$/.test(r.prio) && !/cancel|won.?t do/i.test(r.status); // chỉ P1–P4 (điều khoản phạt không có S), bỏ ticket Canceled
+    const valid = (r) => r.project === abiPrj && /^P[1-4]$/.test(r.prio) && !/cancel|won.?t do/i.test(r.status); // chỉ P1–P4 (điều khoản phạt không có S), bỏ ticket Canceled
     const inScope = hit.rows.filter((r) => valid(r) && (!r.resolved || r.resolved.slice(0, 10) >= qq.start));
     const history = hit.rows.filter((r) => valid(r) && r.resolved && r.resolved.slice(0, 10) < qq.start);
-    const saved = await abiPenalty.getSaved(key);
+    const saved = await abiPenalty.getSaved(key, abiPrj, Object.fromEntries(hit.rows.map((r) => [r.key, r.project])));
     const out = abiPenalty.computeQuarter(inScope, history, saved, qq);
-    res.json({ ...out, edits: saved.tickets || {}, dismissed: saved.dismissed || [], saved: { savedAt: saved.savedAt || null, savedBy: saved.savedBy || '', hasStability: Array.isArray(saved.stability) }, jiraBase: String(process.env.JIRA_BASE_URL || '').replace(/\/+$/, ''), fetchedAt: new Date(hit.at).toISOString() });
+    res.json({ ...out, project: abiPrj, projectLabel: abiProject.labelOf(abiPrj), edits: saved.tickets || {}, dismissed: saved.dismissed || [], saved: { savedAt: saved.savedAt || null, savedBy: saved.savedBy || '', hasStability: Array.isArray(saved.stability) }, jiraBase: String(process.env.JIRA_BASE_URL || '').replace(/\/+$/, ''), fetchedAt: new Date(hit.at).toISOString() });
   } catch (e) { console.error('[penalty-abi] lỗi:', e.message); res.status(502).json({ error: 'Không lấy được dữ liệu Jira: ' + e.message }); }
 });
 app.post('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
@@ -398,6 +400,7 @@ app.post('/api/bao-cao/penalty-abi', requireAuth, async (req, res) => {
    GET  /api/bao-cao/health-check?project=&week=YYYY-MM-DD   → số liệu ERP tuần + bản đã lưu + lịch sử 8 tuần
    POST /api/bao-cao/health-check {project, weekStart, manual, metrics} → lưu bản tuần (mục Đỏ bắt buộc owner + action) */
 const healthCheck = require('./healthCheck');
+const abiProject = require('./abiProject'); // ticket Jira HQ: [BPA] trong tiêu đề = ABI PG, còn lại = ABI DMS
 app.get('/bao-cao/health-check', requirePageAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, 'protected', 'bao-cao-health-check.html'));
@@ -439,7 +442,7 @@ async function healthJiraRows(fromDay, refresh, updatedFrom) { // updatedFrom: l
   return rows;
 }
 /* Dashboard: ticket ABI lấy từ Jira HQ, cùng nguồn và cách tính với Health-Check.
-   GET /api/dashboard/abi-jira?from=YYYY-MM-DD[&updated_from=YYYY-MM-DD] → { project, rows, warning } */
+   GET /api/dashboard/abi-jira?from=YYYY-MM-DD[&updated_from=YYYY-MM-DD] → { projects, rows, warning }; mỗi dòng đã ghi đúng dự án ABI DMS / ABI PG (abiProject.js) */
 app.get('/api/dashboard/abi-jira', requireAuth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (!jira.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối Jira.' });
@@ -447,11 +450,10 @@ app.get('/api/dashboard/abi-jira', requireAuth, async (req, res) => {
   const from = day(req.query.from);
   if (!from) return res.status(400).json({ error: 'Thiếu ngày bắt đầu (from).' });
   try {
-    const project = process.env.ABI_HC_PROJECT || 'ABI_eSales_Support';
     const rows = await healthJiraRows(from, false, day(req.query.updated_from));
     const jiraBase = String(process.env.JIRA_BASE_URL || '').replace(/\/+$/, '');
-    res.json({ project, ticketUrl: jiraBase ? jiraBase + '/browse/' : '', warning: [rows.length >= 3000 ? 'chạm giới hạn 3000 ticket' : '', rows.__slaMissing ? `${rows.__slaMissing} ticket không đọc được SLA` : ''].filter(Boolean).join(', '),
-      rows: rows.map((t) => ({ name: t.name, subject: t.subject, project, priority: t.priority, status: t.status, opening_date: t.opening_date, resolution_date: t.resolution_date, first_responded_on: t.first_responded_on, jira: { open: t._open, res: t._res, frt: t._frt } })) });
+    res.json({ projects: [abiProject.DMS, abiProject.PG], ticketUrl: jiraBase ? jiraBase + '/browse/' : '', warning: [rows.length >= 3000 ? 'chạm giới hạn 3000 ticket' : '', rows.__slaMissing ? `${rows.__slaMissing} ticket không đọc được SLA` : ''].filter(Boolean).join(', '),
+      rows: rows.map((t) => ({ name: t.name, subject: t.subject, project: abiProject.projectOf(t.subject), priority: t.priority, status: t.status, opening_date: t.opening_date, resolution_date: t.resolution_date, first_responded_on: t.first_responded_on, jira: { open: t._open, res: t._res, frt: t._frt } })) });
   } catch (e) { console.error('[dashboard/abi-jira] lỗi:', e.message); res.status(502).json({ error: e.message }); }
 });
 app.get('/api/bao-cao/health-check', requireAuth, async (req, res) => {
@@ -459,8 +461,8 @@ app.get('/api/bao-cao/health-check', requireAuth, async (req, res) => {
   const projects = loadInstructionProjects().map((p) => ({ code: p.code, name: p.name || p.label || p.code }));
   const project = String(req.query.project || 'MerapLion_eSales');
   if (!projects.some((p) => p.code === project)) return res.status(400).json({ error: 'Dự án không hợp lệ.' });
-  // ABI: ticket lấy từ Jira HQ (SLA đúng theo Jira); các dự án khác lấy từ ERP
-  const useJira = project === (process.env.ABI_HC_PROJECT || 'ABI_eSales_Support') && jira.isConfigured();
+  // ABI DMS và ABI PG: ticket lấy từ Jira HQ (SLA đúng theo Jira); các dự án khác lấy từ ERP
+  const useJira = abiProject.isAbiJira(project) && jira.isConfigured();
   if (!useJira && !erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.', projects });
   const nowVN = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
   const week = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.week || '')) ? String(req.query.week) : nowVN;
@@ -474,14 +476,15 @@ app.get('/api/bao-cao/health-check', requireAuth, async (req, res) => {
   };
   if (useJira) {
     try {
-      const rows = await healthJiraRows(fromDay, Boolean(req.query.refresh));
+      const allRows = await healthJiraRows(fromDay, Boolean(req.query.refresh));
+      const rows = allRows.filter((t) => abiProject.projectOf(t.subject) === project);
       const cs03Week = await cs03Of();
       const metrics = healthCheck.compute(rows, { weekStart: ws, complaints: cs03Week, source: 'jira' });
       const compact = rows.map((t) => ({ name: t.name, subject: t.subject, status: t.status, priority: t.priority, opening: t.opening_date }));
       const jiraBase = String(process.env.JIRA_BASE_URL || '').replace(/\/+$/, '');
       return res.json({ project, projects, weekStart: ws, weekEnd: we, metrics, cs03: cs03Week, saved: await healthCheck.getSaved(project, ws), history: await healthCheck.history(project), compact,
         source: 'jira', ticketUrl: jiraBase ? jiraBase + '/browse/' : '', erpUrl: '',
-        warnings: [rows.length >= 3000 ? 'Chạm giới hạn 3000 ticket Jira — số liệu có thể thiếu.' : '', rows.__slaMissing ? `${rows.__slaMissing} ticket không đọc được SLA Jira.` : ''].filter(Boolean) });
+        warnings: [allRows.length >= 3000 ? 'Chạm giới hạn 3000 ticket Jira — số liệu có thể thiếu.' : '', allRows.__slaMissing ? `${allRows.__slaMissing} ticket không đọc được SLA Jira.` : ''].filter(Boolean) });
     } catch (e) { console.error('[health-check] lỗi Jira:', e.message); return res.status(502).json({ error: 'Không lấy được dữ liệu Jira: ' + e.message, projects }); }
   }
   try {

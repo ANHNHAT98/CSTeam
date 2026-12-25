@@ -6,10 +6,13 @@
    - System Stability = lặp lại + kéo theo + miss build (mỗi release 1 lần) + room 1/2 vượt room + P1 do HQSOFT vượt room;
      2 kịch bản: chính thức (đã có căn cứ) và xấu nhất. Bậc thang breach: <4 → 0%, 4–6 → 30%, 7–9 → 60%, ≥10 → 100%.
    - Tiền phạt = Σ(Breach × Tỷ trọng) × Chi phí L2 (30% phí user quý), trần 50% Chi phí L2 (có thể tắt).
-   - Phần CS nhập (loại trừ, CR, trách nhiệm P1, phân loại stability, phí user) lưu theo quý ở data/abi-penalty.json. */
+   - Phần CS nhập (loại trừ, CR, trách nhiệm P1, phân loại stability, phí user) lưu theo quý ở data/abi-penalty.json.
+   - Tính RIÊNG từng dự án ABI DMS / ABI PG (abiProject.js): ticket, room, stability, phí user, quý thứ mấy đều tách.
+     Bản lưu: ABI DMS id "2026-Q4" (như trước khi tách), ABI PG id "2026-Q4@PG". */
 
 const { createListStore } = require('./listStore');
 const { HOLIDAYS } = require('./ticketDefaults');
+const abiProject = require('./abiProject');
 
 const store = createListStore({ repoFilePath: 'data/abi-penalty.json', localFile: 'data/abi-penalty.json' });
 
@@ -106,7 +109,7 @@ function rowFromIssue(i, opts = {}) {
   return {
     key: i.key, created: fmtTs(f.created), resolved: fmtTs(f.resolutiondate), status: (f.status && f.status.name) || '',
     prio, module: textOf(f.customfield_11228), goalH: goal == null ? null : goal / 3600000, elH: (cc.length || on) ? el / 3600000 : null,
-    summary: clean(f.summary).slice(0, 160), ss: clean(textOf(f.customfield_11233)), note: clean(textOf(f.customfield_11230)).slice(0, 200),
+    project: abiProject.projectOf(f.summary), summary: clean(f.summary).slice(0, 160), ss: clean(textOf(f.customfield_11233)), note: clean(textOf(f.customfield_11230)).slice(0, 200),
     assignee: (f.assignee && f.assignee.displayName) || '', hasSla: Boolean(f.customfield_10120),
     cause: causeOf(f, opts.causeField),
   };
@@ -328,11 +331,30 @@ function computeQuarter(rawRows, history, saved, qq, now = new Date(Date.now() +
 function addDays(iso, n) { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
 /* ---------- lưu phần CS nhập theo quý ---------- */
-async function getSaved(key) { const all = await store.readAll(); return (Array.isArray(all) ? all : []).find((x) => x.id === key) || { id: key }; }
+const docId = (key, project) => (project === abiProject.PG ? `${key}@PG` : key);
+/* Bản lưu trước khi tách dự án gồm ticket của cả ABI DMS và ABI PG → giữ lại ở `legacy` để ABI PG dùng cho tới khi PG có bản lưu riêng. */
+const legacyOf = (doc) => (!doc ? null : doc.legacy || (doc.project ? null : { tickets: doc.tickets || {}, stability: doc.stability, dismissed: doc.dismissed || [] }));
+/** Phần CS đã nhập của 1 dự án. projByKey: { 'HQ-1': dự án } theo ticket Jira đang có, để không lẫn ticket của dự án kia. */
+async function getSaved(key, project = abiProject.DMS, projByKey = {}) {
+  const all = await store.readAll(); const list = Array.isArray(all) ? all : [];
+  const own = list.find((x) => x.id === docId(key, project));
+  const old = own || project !== abiProject.PG ? null : legacyOf(list.find((x) => x.id === key));
+  const src = own || old; if (!src) return { id: docId(key, project) };
+  const mine = (k) => (own ? !projByKey[k] || projByKey[k] === project : projByKey[k] === project);
+  const stability = Array.isArray(src.stability) ? src.stability.filter((c) => mine(c.ticket)) : undefined;
+  return {
+    ...(own || { id: docId(key, project) }), // phí user + quý thứ mấy KHÔNG lấy từ bản cũ vì mỗi dự án 1 phí
+    tickets: Object.fromEntries(Object.entries(src.tickets || {}).filter(([k]) => mine(k))),
+    stability: own || (stability && stability.length) ? stability : undefined,
+    dismissed: (src.dismissed || []).filter(mine),
+  };
+}
 const s = (v, n) => String(v == null ? '' : v).slice(0, n);
 async function save(key, input, by) {
   const qq = quarterOf(key); if (!qq) throw new Error('Quý không hợp lệ.');
   const i = input || {};
+  const project = i.project || abiProject.DMS; if (!abiProject.isAbiJira(project)) throw new Error('Dự án không hợp lệ.');
+  const id = docId(key, project);
   const tickets = {};
   Object.entries(i.tickets || {}).slice(0, 2000).forEach(([k, e]) => {
     if (!/^[A-Z]+-\d+$/.test(k)) return;
@@ -346,11 +368,15 @@ async function save(key, input, by) {
     official: okClass(c.official), worst: okClass(c.worst), release: s(c.release, 60), todo: s(c.todo, 300), inPeriod: ['Y', 'N'].includes(c.inPeriod) ? c.inPeriod : '',
   })).filter((c) => c.ticket);
   const doc = {
-    id: key, fee: Math.max(0, Math.round(Number(i.fee) || 0)), feeSource: s(i.feeSource, 300), quarterIndex: Math.max(1, Math.min(40, Math.round(Number(i.quarterIndex) || quarterIndexDefault(key)))),
+    id, project, fee: Math.max(0, Math.round(Number(i.fee) || 0)), feeSource: s(i.feeSource, 300), quarterIndex: Math.max(1, Math.min(40, Math.round(Number(i.quarterIndex) || quarterIndexDefault(key)))),
     cap: i.cap !== false, tickets, stability, dismissed: (Array.isArray(i.dismissed) ? i.dismissed : []).map((x) => s(x, 20)).slice(0, 300),
     savedAt: new Date().toISOString(), savedBy: by || '',
   };
-  await store.mutate((all) => ({ list: [doc, ...(Array.isArray(all) ? all : []).filter((x) => x.id !== key)], result: {} }), `abi-penalty: lưu ${qq.label}`);
+  await store.mutate((all) => {
+    const list = Array.isArray(all) ? all : [];
+    const legacy = project === abiProject.DMS ? legacyOf(list.find((x) => x.id === id)) : null;
+    return { list: [legacy ? { ...doc, legacy } : doc, ...list.filter((x) => x.id !== id)], result: {} };
+  }, `abi-penalty: lưu ${abiProject.labelOf(project)} ${qq.label}`);
   return doc;
 }
 

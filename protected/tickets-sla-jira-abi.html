@@ -127,7 +127,7 @@ else if (location.hash === '#canh-bao') location.replace('/cai-dat#frt');
 </div>
 
 <div class="wrap">
-  <h1>SLA Jira — Dự án ABI</h1>
+  <h1>SLA Jira — ABI DMS và ABI PG</h1>
   <a class="cfg-link" href="/cai-dat#frt">⚙ Cảnh báo First Response (gửi mail/Zalo) → Cài đặt</a>
   <div class="tabs pg-tabs" style="margin-bottom:20px;flex-wrap:wrap">
     <style>.pg-tabs .tab-btn{white-space:nowrap}</style>
@@ -255,6 +255,8 @@ else if (location.hash === '#canh-bao') location.replace('/cai-dat#frt');
   </div>
 
   <div id="resultBlock" style="display:none;">
+    <div class="tabs" id="prjTabs" style="margin-bottom:6px"></div>
+    <div class="panel-sub" id="prjNote" style="margin-bottom:14px"></div>
     <div class="kpi-grid">
       <div class="kpi"><div class="label">Tổng issue</div><div class="value" id="kpiTotal">—</div></div>
       <div class="kpi"><div class="label">First Response — % Pass</div><div class="value" id="kpiFrtRate">—</div></div>
@@ -346,7 +348,12 @@ else if (location.hash === '#canh-bao') location.replace('/cai-dat#frt');
 </div>
 
 <script>
-const PROJECT_LABEL = 'ABI'; // nhãn hiển thị (Jira project key thật là "HQ")
+/* Jira HQ chứa 2 dự án: tiêu đề có [BPA] = ABI PG, còn lại = ABI DMS (giữ giống PG_RE trong abiProject.js). */
+const PG_RE = /\[\s*BPA\s*\]/i;
+const projectLabelOf = summary => PG_RE.test(String(summary||'')) ? 'ABI PG' : 'ABI DMS';
+let PROJECT_LABEL = new URLSearchParams(location.search).get('project') === 'ABI_PG_Support' ? 'ABI PG' : 'ABI DMS'; // dự án đang xem
+const shownRows = () => calcRows.filter(r => r.project === PROJECT_LABEL);
+let hasSummary = true; // file import không có cột tiêu đề thì không tách được
 
 // Ngưỡng SLA (phút) theo đúng "Bảng cam kết SLA — tính từ thời điểm ticket được tạo".
 // Priority lấy từ field custom "Ticket priority[dropdown]" của Jira (mã P1-P4 / S1-S3),
@@ -573,7 +580,7 @@ function buildSlaRow(opts){
   const { key, hqTicketId, status, statusCategoryKey, summary, priority, createdDisplay,
           frtW, frtResult, frtDisplay, resW, resResult, resDisplay, frtSlaTime, resSlaTime } = opts;
   return {
-    key,
+    key, project: projectLabelOf(summary),
     hqTicketId: hqTicketId || '',
     status: status || '',
     statusCategoryKey: statusCategoryKey || null,
@@ -653,9 +660,9 @@ calcBtn.addEventListener('click', async () => {
       });
     });
 
-    renderResult(calcRows);
+    hasSummary = true; renderProject();
     setStatus(
-      `Xong — ${issues.length} issue.` + (errorCount ? ` (${errorCount} issue không lấy được SLA — có thể không phải service desk request hoặc tài khoản không đủ quyền, xem console.)` : ''),
+      `Xong — ${issues.length} issue (${prjCount()}).` + (errorCount ? ` (${errorCount} issue không lấy được SLA — có thể không phải service desk request hoặc tài khoản không đủ quyền, xem console.)` : ''),
       errorCount ? 'err' : 'ok'
     );
     if (errorCount) console.warn('Lỗi lấy SLA cho các issue:', slaErrors);
@@ -736,6 +743,18 @@ function buildPriorityTable(bodyId, rows, resultKey, thresholdFn){
 function issueLink(key){
   const label = escapeHtml(key);
   return jiraBaseUrl ? `<a class="issue-link" href="${jiraBaseUrl}/browse/${encodeURIComponent(key)}" target="_blank" rel="noopener">${label}</a>` : label;
+}
+
+const prjCount = () => ['ABI DMS','ABI PG'].map(p => `${p}: ${calcRows.filter(r => r.project === p).length}`).join(' · ');
+/* 2 dự án tính riêng: mọi chỉ số, bảng, nút copy và Excel theo dự án đang chọn */
+function renderProject(){
+  document.getElementById('prjTabs').innerHTML = ['ABI DMS','ABI PG'].map(p =>
+    `<button class="tab-btn${p===PROJECT_LABEL?' active':''}" type="button" data-prj="${p}">${p} (${calcRows.filter(r => r.project === p).length})</button>`).join('');
+  document.querySelectorAll('#prjTabs [data-prj]').forEach(b => b.onclick = () => { PROJECT_LABEL = b.dataset.prj; renderProject(); });
+  document.getElementById('prjNote').innerHTML = hasSummary
+    ? 'Số liệu bên dưới chỉ tính dự án đang chọn. Ticket có <code class="tag">[BPA]</code> trong tiêu đề là ABI PG, còn lại là ABI DMS.'
+    : '⚠ File không có cột Summary nên không tách được dự án: tất cả đang nằm ở ABI DMS.';
+  renderResult(shownRows());
 }
 
 function renderResult(rows){
@@ -1066,7 +1085,7 @@ fileInput.addEventListener('change', (e) => {
 
       if (!calcRows.length) throw new Error('Không đọc được dòng dữ liệu hợp lệ nào (kiểm tra lại cột Key).');
 
-      renderResult(calcRows);
+      hasSummary = summaryIdx >= 0; renderProject();
       const methodNote = useDirectSlaCols
         ? 'Đọc thẳng kết quả Met/Breached từ file (khớp chính xác với Jira/khách hàng).'
         : '⚠ File không có cột "First Response SLA"/"Resolution SLA" — đang tự tính lại từ ngày giờ thô (có thể lệch nhẹ so với Jira thật).';
@@ -1081,7 +1100,7 @@ fileInput.addEventListener('change', (e) => {
       const cancelledNote = statusIdx>=0
         ? (cancelledCount ? ` Đã loại ${cancelledCount} dòng status Cancel.` : '')
         : ' ⚠ File không có cột Status nên không lọc được ticket Cancel.';
-      setImportStatus(`✅ Đã import ${calcRows.length} issue. ${methodNote} Cột nhận diện: ${cols}${cancelledNote}`, useDirectSlaCols ? 'ok' : 'err');
+      setImportStatus(`✅ Đã import ${calcRows.length} issue (${prjCount()}). ${methodNote} Cột nhận diện: ${cols}${cancelledNote}`, useDirectSlaCols ? 'ok' : 'err');
     }catch(err){
       console.error(err);
       setImportStatus('Lỗi: ' + err.message, 'err');
@@ -1091,9 +1110,10 @@ fileInput.addEventListener('change', (e) => {
 });
 
 exportBtn.addEventListener('click', () => {
-  if (!calcRows.length) return;
+  const rows = shownRows();
+  if (!rows.length) return;
   const aoa = [['Ticket','HQ Ticket ID','Work','Status','Project','Priority','Created','Time to First Response','FRT W (phút)','FRT Kết quả','Sum First Response (Jira)','Time to Resolution','RES W (phút)','RES Kết quả','Sum Resolution Response (Jira)']];
-  calcRows.forEach(r => aoa.push([
+  rows.forEach(r => aoa.push([
     r.key, r.hqTicketId || '', r.summary || '', r.status || '', PROJECT_LABEL, r.priority, r.created,
     r.frtStop, (r.frtW===null||r.frtW===undefined)?'':Math.round(r.frtW*100)/100, r.frtResult, (r.frtSlaTime && r.frtSlaTime.text) || '',
     r.resStop, (r.resW===null||r.resW===undefined)?'':Math.round(r.resW*100)/100, r.resResult, (r.resSlaTime && r.resSlaTime.text) || '',
@@ -1101,8 +1121,8 @@ exportBtn.addEventListener('click', () => {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [{wch:12},{wch:16},{wch:30},{wch:14},{wch:10},{wch:12},{wch:20},{wch:20},{wch:12},{wch:8},{wch:16},{wch:20},{wch:12},{wch:8},{wch:16}];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'SLA Jira ABI');
-  XLSX.writeFile(wb, 'SLA_Jira_ABI.xlsx');
+  XLSX.utils.book_append_sheet(wb, ws, 'SLA Jira ' + PROJECT_LABEL);
+  XLSX.writeFile(wb, `SLA_Jira_${PROJECT_LABEL.replace(' ','_')}.xlsx`);
 });
 
 </script>

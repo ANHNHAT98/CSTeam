@@ -11,6 +11,7 @@
 const jira = require('./jiraClient');
 const zalo = require('./zaloBot');
 const { createListStore } = require('./listStore');
+const { isPg } = require('./abiProject');
 const { PRIOS, priorityOf, zaloIds } = require('./jiraFrtAlert');
 
 const configStore = createListStore({ repoFilePath: 'data/abi-status-digest.json', localFile: 'data/abi-status-digest.json' });
@@ -122,8 +123,8 @@ async function compute(cfg, now = Date.now()) {
     const def = (results[i.key] || []).find((v) => /resolution/i.test(String(v.name || ''))); const cyc = def && def.ongoingCycle;
     const rem = cyc && cyc.remainingTime && typeof cyc.remainingTime.millis === 'number' ? cyc.remainingTime.millis : null;
     const last = replies.last[i.key]; const quiet = Boolean(last && last.hq && now - last.at >= cfg.closeDays * DAY);
-    return { key: i.key, group: quiet ? 'close' : groupOf(cfg.groups, status), status, priority: priorityOf(f), created: Date.parse(f.created),
-      summary: String(f.summary || '').replace(/\[\s*(ABI|[PS]\d)\s*\]\s*[-–]?\s*/gi, '').replace(/\s+/g, ' ').trim() || String(f.summary || ''),
+    return { key: i.key, pg: isPg(f.summary), group: quiet ? 'close' : groupOf(cfg.groups, status), status, priority: priorityOf(f), created: Date.parse(f.created),
+      summary: String(f.summary || '').replace(/\[\s*(ABI|BPA|[PS]\d)\s*\]\s*[-–]?\s*/gi, '').replace(/\s+/g, ' ').trim() || String(f.summary || ''),
       remMin: rem === null ? null : Math.round(rem / 60000), late: Boolean(cyc && (cyc.breached || (rem !== null && rem < 0))), paused: Boolean(cyc && cyc.paused), slaError: Boolean(errors[i.key]) };
   });
   const rank = (p) => { const n = PRIOS.indexOf(p); return n < 0 ? 99 : n; };
@@ -144,7 +145,7 @@ function buildText(d) {
   const cut = (v, n) => (v.length > n ? v.slice(0, n - 1).trimEnd() + '…' : v);
   // Cần phản hồi + tracking: kèm hạn Resolution. Nhóm còn lại chỉ mã · tiêu đề (🔴 = đã trễ Resolution)
   const line = (i) => { const timed = i.group === 'reply' || i.group === 'track';
-    return `• ${!timed && i.late ? '🔴 ' : ''}${i.key} ${i.priority || '—'} · ${cut(i.summary, 45)}${timed ? ` · ${remainText(i)}` : i.group === 'other' ? ` · ${i.status}` : ''}`; };
+    return `• ${!timed && i.late ? '🔴 ' : ''}${i.key} ${i.priority || '—'} · ${i.pg ? 'ABI PG: ' : ''}${cut(i.summary, 45)}${timed ? ` · ${remainText(i)}` : i.group === 'other' ? ` · ${i.status}` : ''}`; };
   const late = d.items.filter((i) => i.late).length;
   const out = [`📋 TICKET ABI · ${DOW[t.getUTCDay()]} ${dm(d.now)} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`,
     d.items.length ? `${d.items.length} ticket đang mở${late ? ` · 🔴 ${late} trễ Resolution` : ''}` : 'Không còn ticket nào đang mở 🎉'];

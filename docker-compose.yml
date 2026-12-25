@@ -24,6 +24,9 @@ services:
       # - ERP_API_SECRET=api-secret
       # Cach 2: dang nhap email/mat khau (tao phien; neu ERP chi cho 1 phien/nguoi dung thi tai khoan nay bi dang xuat o trinh duyet)
       - ERP_PASS=mat-khau-erp-that
+      # Dang nhap LDAP: auto (mac dinh, thu thuong roi LDAP) | ldap | password. ERP_LDAP_USER chi dat khi ten LDAP khac ERP_USER.
+      # - ERP_LOGIN_MODE=ldap
+      # - ERP_LDAP_USER=ten-dang-nhap-ldap
       # Neu nguoi tao ticket (thay mat) bi dang xuat khoi ERP khi tao ticket, dung cach ghi owner khong tao phien:
       # - ERP_ONBEHALF_MODE=set-owner
 
