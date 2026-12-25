@@ -6,7 +6,7 @@
 
 const ERP_BASE_URL = (process.env.ERP_BASE_URL || '').replace(/\/+$/, '');
 const ERP_USER = process.env.ERP_USER || '';
-const ERP_PASS = process.env.ERP_PASS || '';
+const ERP_PASS = (process.env.ERP_PASS || '').replace(/[\r\n]+$/, ''); // bỏ xuống dòng dính theo khi dán vào Render
 const ERP_API_KEY = (process.env.ERP_API_KEY || '').trim();
 const ERP_API_SECRET = (process.env.ERP_API_SECRET || '').trim();
 const TOKEN_AUTH = Boolean(ERP_API_KEY && ERP_API_SECRET);
@@ -36,6 +36,15 @@ const LOGIN_KINDS = {
   password: { label: 'thường', method: 'login', usr: ERP_USER },
   ldap: { label: 'LDAP', method: 'frappe.integrations.doctype.ldap_settings.ldap_settings.login', usr: ERP_LDAP_USER },
 };
+/** Dấu hiệu ERP_PASS bị nhập lệch (không ghi ra mật khẩu). */
+function passHints() {
+  const h = [];
+  if (/^\s|\s$/.test(ERP_PASS)) h.push('có dấu cách ở đầu/cuối');
+  if (/^(["'`]).*\1$/.test(ERP_PASS)) h.push('đang bọc trong dấu nháy');
+  if (/[^\x20-\x7e]/.test(ERP_PASS)) h.push('có chữ có dấu / ký tự ẩn (bộ gõ tiếng Việt?)');
+  if (ERP_PASS === ERP_USER || ERP_PASS === ERP_LDAP_USER) h.push('trùng với tên đăng nhập');
+  return h.length ? `ERP_PASS ${h.join(', ')}` : '';
+}
 let loginBlock = null; // { until, err }: ERP vừa từ chối tài khoản → nghỉ 10 phút, tránh thử sai liên tục làm khoá tài khoản LDAP
 let goodLoginKind = null; // kiểu đã đăng nhập được → lần sau dùng luôn, không thử lại kiểu bị từ chối
 
@@ -86,7 +95,9 @@ async function erpLogin() {
   }
   const err = new Error(errors.map((e) => e.message).join(' · ')); err.code = errors[errors.length - 1].code;
   if (errors.every((e) => e.rejected) && !(LOGIN_MODE === 'auto' && kinds.length === 1)) {
-    err.message += ' — tool tạm ngưng đăng nhập 10 phút để không làm khoá tài khoản; sửa ERP_USER / ERP_PASS trên Render thì có hiệu lực ngay.';
+    const hint = passHints();
+    console.warn(`[erp] Kiểm tra cấu hình: ERP_PASS dài ${ERP_PASS.length} ký tự${hint ? ' · ' + hint : ', không thấy dấu cách / dấu nháy / ký tự lạ'}`);
+    err.message += (hint ? ` · ⚠ ${hint}` : '') + ' — tool tạm ngưng đăng nhập 10 phút để không làm khoá tài khoản; sửa ERP_USER / ERP_PASS trên Render thì có hiệu lực ngay.';
     loginBlock = { until: Date.now() + 10 * 60 * 1000, err };
   }
   throw err;
