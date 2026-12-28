@@ -592,7 +592,7 @@ async function embedImagesInDescription(ticketName, urls) {
   } else {
     html = cur + '<h4>Ảnh đính kèm</h4>' + imgs;
   }
-  await erpPost(`/api/resource/Ticket/${enc}`, { [df.fieldname]: html }, { method: 'PUT' });
+  await updateDoc('Ticket', ticketName, { [df.fieldname]: html });
   return urls.length;
 }
 
@@ -657,8 +657,9 @@ async function createDoc(doctype, fields) {
   return r.data || r;
 }
 async function updateDoc(doctype, name, fields) {
-  const r = await erpPost(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, fields, { method: 'PUT' });
-  return r.data || r;
+  // Cổng (nginx) của ERP trả 403 cho mọi lệnh PUT, nên cập nhật bằng POST qua hàm chuẩn của Frappe (quyền kiểm tra như nhau).
+  const r = await erpPost('/api/method/frappe.client.set_value', { doctype, name, fieldname: JSON.stringify(fields) });
+  return r.message || r;
 }
 /** Submit bản ghi (docstatus 0 → 1). Trả về true nếu đã Submit. */
 async function submitDoc(doctype, name) {
@@ -749,7 +750,7 @@ async function setAssignStatus(ticketName) {
     const sf = meta.fields.find((f) => f.fieldname === 'status' || f.label.trim().toLowerCase() === 'status');
     const options = sf ? String(sf.options || '').split('\n').map((x) => x.trim()) : [];
     if (sf && options.includes(ASSIGN_STATUS)) {
-      await erpPost(`/api/resource/Ticket/${encodeURIComponent(ticketName)}`, { [sf.fieldname]: ASSIGN_STATUS }, { method: 'PUT' });
+      await updateDoc('Ticket', ticketName, { [sf.fieldname]: ASSIGN_STATUS });
       return ASSIGN_STATUS;
     }
   } catch (e) {
