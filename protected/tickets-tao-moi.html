@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
 <script src="/beer-loader.js"></script>
+<script src="/ticket-files.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ticket dự án — Tạo Ticket ERP</title>
@@ -89,6 +90,14 @@
   .aic-imgs img{height:58px;max-width:110px;object-fit:cover;border:1px solid var(--grid-line-strong);border-radius:6px;display:block;}
   .aic-imgs button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:20px;height:20px;line-height:18px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;padding:0;}
   .aic textarea{min-height:110px;}
+  .aic-pack{border:1px solid var(--grid-line-strong);border-radius:8px;background:#fff;padding:10px 12px;margin-top:10px;font-size:13px;}
+  .aic-pack .hd{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;}
+  .aic-pack .hd b{flex:1;min-width:180px;}
+  .aic-pack .lnk{font:inherit;font-size:12px;border:0;background:none;color:var(--blueprint);text-decoration:underline;cursor:pointer;padding:0;}
+  .aic-pack .its{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;margin-top:8px;max-height:190px;overflow:auto;}
+  .aic-pack .its label{display:flex;gap:6px;align-items:center;margin:0;font-weight:400;font-size:13px;color:var(--ink);min-width:0;}
+  .aic-pack .its label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .aic-pack input[type=checkbox]{width:auto;flex:none;}
   .aic.over{outline:2px dashed var(--amber);outline-offset:-2px;background:#FFF8EA;}
   .sh-row{display:flex;gap:8px;max-width:640px;}
   .sh-row input{flex:1;}
@@ -508,6 +517,7 @@ async function send(dry, force){
     if(dry){
       show('info','Dữ liệu hợp lệ — <b>chưa tạo ticket</b>. Payload sẽ gửi sang ERP:<pre>'+esc(JSON.stringify(r.payload,null,2))+'</pre>'+(r.rejected&&r.rejected.length?'<br>Trường bị bỏ qua: '+esc(r.rejected.join(', ')):'')+autoText(r.autofilled));
     }else{
+      const q = queue.includes(FORM_Q) ? FORM_Q : null; if(q){ formSave(); q.status='created'; q.name=r.name; q.msg='✓ đã tạo '+r.name+' (từ form)'; FORM_Q=null; renderBulk(); }
       const hadFiles = attachments.length;
       show((r.warning||r.assign_warning)?'info':'ok',`Đã tạo ticket <b>${esc(r.name)}</b>${r.method?` — người tạo trên ERP: <b>${esc(r.creator)}</b> (${esc(r.method)})`:''}. <a href="${esc(r.url)}" target="_blank" rel="noopener">Mở trên ERP ↗</a>${r.warning?'<br><b>Lưu ý:</b> '+esc(r.warning):''}${(r.assigned_to&&r.assigned_to.length)?'<br>Đã giao cho <b>'+esc([].concat(r.assigned_to).join(', '))+'</b> — trạng thái <b>'+esc(r.status_set||'Open')+'</b>':''}${r.assign_warning?'<br><b>Giao ticket:</b> '+esc(r.assign_warning):''}${autoText(r.autofilled)}`);
       if(hadFiles){
@@ -516,6 +526,7 @@ async function send(dry, force){
         box.innerHTML = box.innerHTML.replace(/<br>Đang tải [^<]*…/, '') + '<br>Đính kèm: đã tải <b>'+u.ok+'/'+hadFiles+'</b> file lên ticket' + (u.embedded?', đã chèn <b>'+u.embedded+'</b> ảnh vào nội dung.':'.') + (u.fail.length?'<br><b>Chưa tải được:</b> '+u.fail.map(esc).join('; ')+' (ticket đã tạo, hãy đính kèm tay file lỗi).':'');
         if(u.fail.length) box.className='msg info';
       }
+      if(q && q.sendVid && q.media && q.media.videos.length){ q.msg += await sendMedia('erp', r.name, q, q.media.videos); renderBulk(); }
     }
   }catch(e){
     if(e.status===409 && confirm(e.message+'\n\nVẫn tạo ticket mới?')) { btns.forEach(b=>$(b).disabled=false); return send(dry,true); }
@@ -526,7 +537,7 @@ async function send(dry, force){
 
 $('btnCheck').onclick = ()=>send(true);
 $('btnCreate').onclick = ()=>{ if(confirm('Tạo ticket thật trên ERP?')) send(false); };
-$('btnReset').onclick = ()=>{ $('result').innerHTML=''; $('form').innerHTML=''; Object.keys(state.multi).forEach(k=>delete state.multi[k]); build(state.meta); };
+$('btnReset').onclick = ()=>{ FORM_Q=null; dropAutoAtt(); $('result').innerHTML=''; $('form').innerHTML=''; Object.keys(state.multi).forEach(k=>delete state.multi[k]); build(state.meta); };
 
 
 /* ================= Nhập từ AI (JSON) ================= */
@@ -538,7 +549,8 @@ const JSON_KEYS = {
   raised_by:'Raised By (Email)', region:'Region', contact_role:'Contact Role',
   estimated_deadline:'Estimated Deadline', first_responded_on:'First Responded On', description:'Description'
 };
-let queue = []; // [{data, status, msg}]
+let queue = []; // [{data, status, msg, src?, media?:{images,videos}, sendMedia?, id?}] — media: ảnh/video riêng của ticket (gen từ file)
+let FORM_Q = null; // dòng trong bảng đang mở trên form: tạo từ form xong thì đánh dấu đã tạo
 
 function fieldForKey(k){
   const lk = String(k).trim().toLowerCase();
@@ -692,42 +704,110 @@ function parseAiJson(text){
   return tickets;
 }
 
+/* Ảnh/video riêng của từng ticket (gen từ file): ô chọn trong bảng + gửi lên sau khi tạo. */
+function mediaCell(q, i, shared, video){
+  const off = q.status==='created'?' disabled':''; const m = q.media; const st='display:flex;gap:4px;align-items:center;margin:0;font-weight:400;white-space:nowrap';
+  let h='';
+  if(m && m.images.length) h += `<label style="${st}" title="${esc(m.images.map(x=>x.name).join('\n'))}"><input type="checkbox" style="width:auto" data-mi="${i}"${q.sendImg!==false?' checked':''}${off}> ${m.images.length} ảnh riêng</label>`;
+  if(video && m && m.videos.length) h += `<label style="${st}" title="${esc(m.videos.map(x=>x.name+' · '+fmtSize(x.size)).join('\n'))}"><input type="checkbox" style="width:auto" data-mv="${i}"${q.sendVid?' checked':''}${off}> ${m.videos.length} video</label>`;
+  if(shared || !m) h += `<label style="${st}"><input type="checkbox" style="width:auto" data-att="${i}"${q.attach?' checked':''}${off}> ${m?'ảnh chung':'gửi kèm'}</label>`;
+  if(q.left && q.left.length) h += `<button class="btn sec" type="button" style="padding:3px 8px;font-size:12px" data-mr="${i}">Gửi lại ${q.left.length} file</button>`;
+  return h || '<span class="hint">—</span>';
+}
+function wireMedia(tbl, list, retry){
+  tbl.querySelectorAll('input[data-mi]').forEach(c=>c.onchange=()=>{ list[Number(c.dataset.mi)].sendImg = c.checked; });
+  tbl.querySelectorAll('input[data-mv]').forEach(c=>c.onchange=()=>{ list[Number(c.dataset.mv)].sendVid = c.checked; });
+  tbl.querySelectorAll('button[data-mr]').forEach(b=>b.onclick=()=>{ b.disabled=true; retry(list[Number(b.dataset.mr)]); });
+}
+const hasMedia = q => Boolean(q.media && ((q.sendImg!==false && q.media.images.length) || (q.sendVid && q.media.videos.length)));
+/** Gửi ảnh/video riêng (hoặc phần còn lỗi q.left) lên bản ghi vừa tạo. Trả về dòng thông báo. */
+async function sendMedia(kind, name, q, list){
+  const todo = list || q.left || [...(q.sendImg!==false?q.media.images:[]), ...(kind==='erp' && q.sendVid?q.media.videos:[])];
+  const left=[], warn=[]; let ok=0; const url = kind==='erp' ? '/api/erp/attachments' : '/api/synergyhub/attachments';
+  const post = async (items, video)=>{
+    try{
+      const fd = new FormData(); fd.append(kind==='erp'?'ticket':'task', name); if(kind==='erp') fd.append('embed', !$('attEmbed') || $('attEmbed').checked ? '1' : '0');
+      for(const m of items) fd.append('files', await m.file(), m.name);
+      const r = await api(url+(video?'?video=1':''),{method:'POST',body:fd});
+      items.forEach((m,k)=>{ const x=r.results[k]; if(x && x.ok) ok++; else { left.push(m); warn.push(m.name+': '+((x&&x.error)||'không gửi được')); } });
+      if(r.embed_warning) warn.push(r.embed_warning);
+    }catch(e){ left.push(...items); warn.push(e.message); }
+  };
+  const big = todo.filter(m=>!m.video && m.size>ATT_MAX_BYTES), imgs = todo.filter(m=>!m.video && m.size<=ATT_MAX_BYTES);
+  big.forEach(m=>warn.push(m.name+' quá 8 MB, bỏ qua'));
+  for(let k=0;k<imgs.length;k+=4) await post(imgs.slice(k,k+4), false);
+  for(const v of todo.filter(m=>m.video)) await post([v], true);
+  q.left = left;
+  return ` · file ${ok}/${todo.length}`+(warn.length?' ⚠ '+[...new Set(warn)].join('; '):'');
+}
+async function retryMedia(q){ const m = await sendMedia('erp', q.name, q); q.msg = '✓ đã tạo '+q.name+m; renderBulk(); }
+function dropAutoAtt(){ const a=attachments.filter(x=>x.auto); if(!a.length) return; a.forEach(x=>x.url&&URL.revokeObjectURL(x.url)); attachments=attachments.filter(x=>!x.auto); renderAttachments(); }
+/* Dòng đang mở trên form: giữ lại phần sửa tay để "Tạo tất cả" dùng đúng nội dung đã sửa. */
+function formSave(){
+  const q=FORM_Q; if(!q || q.status==='created' || !queue.includes(q)) return;
+  const vals={}, multi={};
+  Object.values(state.fields).forEach(f=>{ const el=$(fid(f)); if(!el) return; vals[f.fieldname]=el.value; if(state.multi[f.fieldname]) multi[f.fieldname]=[...state.multi[f.fieldname].values]; });
+  q.form = { vals, multi, fields: collect() };
+  const g=l=>state.fields[l] && vals[state.fields[l].fieldname]; if(g('Subject')) q.data.subject=g('Subject'); if(g('Priority')) q.data.priority=g('Priority');
+}
+function formOpen(q){
+  if(q===FORM_Q) formSave(); else { formSave(); loadIntoForm(q.data); }
+  if(q.form) Object.values(state.fields).forEach(f=>{ const el=$(fid(f)); if(!el || q.form.vals[f.fieldname]===undefined) return; el.value=q.form.vals[f.fieldname]; if(state.multi[f.fieldname]){ state.multi[f.fieldname].values=[...(q.form.multi[f.fieldname]||[])]; renderChips(f); } });
+  const again = FORM_Q===q; FORM_Q = q.status==='created' ? null : q;
+  $('result').innerHTML = q.status==='created' ? '<div class="msg info">Ticket này đã tạo rồi. Bấm Tạo ticket sẽ tạo thêm một ticket mới.</div>' : `<div class="msg info">Đang sửa ticket số ${queue.indexOf(q)+1} trong bảng. Sửa xong có thể tạo riêng tại đây, hoặc quay lại bảng bấm <b>Tạo tất cả</b> (tool dùng nội dung đã sửa).</div>`;
+  if(!again && q.media && q.sendImg!==false && q.status!=='created') formImages(q);
+  applyAutofill();
+}
+async function formImages(q){
+  for(const m of q.media.images){ if(m.size>ATT_MAX_BYTES) continue; let f; try{ f = await m.file(); }catch(_){ continue; }
+    if(FORM_Q!==q) return; if(attachments.length>=ATT_MAX_FILES) break; attachments.push({ file:f, url:URL.createObjectURL(f), auto:true }); }
+  renderAttachments();
+}
 function renderBulk(){
   const tbl = $('bulkTbl');
-  tbl.innerHTML = '<tr style="text-align:left;color:var(--muted)"><th style="padding:6px">#</th><th>Project</th><th>Subject</th><th>Priority</th><th>Ảnh</th><th>Trạng thái</th><th></th></tr>' +
+  const vids = queue.filter(q=>q.status!=='created' && q.media && q.media.videos.length);
+  tbl.innerHTML = '<tr style="text-align:left;color:var(--muted)"><th style="padding:6px">#</th><th>Project</th><th>Subject</th><th>Priority</th><th>Ảnh / video'+(vids.length?'<label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400;white-space:nowrap"><input type="checkbox" style="width:auto" id="bulkVid"'+(vids.every(q=>q.sendVid)?' checked':'')+'> kèm mọi video</label>':'')+'</th><th>Trạng thái</th><th></th></tr>' +
     queue.map((q,i)=>{
       const d = q.data;
       const col = q.status==='created'?'var(--success)':(q.status==='error'||q.status==='dup')?'var(--danger)':'var(--muted)';
-      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.project||'')}</td><td>${esc(d.subject||'')}</td><td>${esc(d.priority||'')}</td><td><label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" style="width:auto" data-att="${i}"${q.attach?' checked':''}${q.status==='created'?' disabled':''}> gửi kèm</label></td><td style="color:${col}">${esc(q.msg||'chưa gửi')}</td><td><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button></td></tr>`;
+      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.project||'')}</td><td>${esc(d.subject||'')}${q.src?`<div class="hint">${esc(q.src)}</div>`:''}</td><td>${esc(d.priority||'')}</td><td>${mediaCell(q,i,attachments.some(a=>!a.auto),true)}</td><td style="color:${col}">${esc(q.msg||'chưa gửi')}</td><td style="white-space:nowrap"><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button>${q.status==='created'?'':` <button class="btn sec" type="button" style="padding:4px 9px;font-size:12px" data-rm="${i}" title="Bỏ khỏi bảng, không tạo ticket này">×</button>`}</td></tr>`;
     }).join('');
-  tbl.querySelectorAll('button').forEach(b=>b.onclick=()=>loadIntoForm(queue[Number(b.dataset.i)].data));
+  tbl.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>formOpen(queue[Number(b.dataset.i)]));
+  tbl.querySelectorAll('button[data-rm]').forEach(b=>b.onclick=()=>{ if(BULK_BUSY) return; const q=queue.splice(Number(b.dataset.rm),1)[0]; if(q===FORM_Q) $('btnReset').click(); renderBulk(); });
+  if($('bulkVid')) $('bulkVid').onchange = e=>{ vids.forEach(q=>{ q.sendVid=e.target.checked; }); renderBulk(); };
+  wireMedia(tbl, queue, retryMedia);
   tbl.querySelectorAll('input[data-att]').forEach(c=>c.onchange=()=>{ queue[Number(c.dataset.att)].attach = c.checked; });
 }
 
+let BULK_BUSY = false;
 async function bulkRun(dry){
-  if(!dry && attachments.length && !queue.some(q=>q.attach && q.status!=='created') && !confirm('Có '+attachments.length+' file đính kèm nhưng chưa tick "gửi kèm" ở ticket nào nên sẽ KHÔNG đính kèm vào ticket nào. Vẫn tạo các ticket?')) return;
+  if(BULK_BUSY) return;
+  formSave(); renderBulk();
+  const shared = attachments.filter(a=>!a.auto);
+  if(!dry && shared.length && !queue.some(q=>q.attach && q.status!=='created') && !confirm('Có '+shared.length+' file đính kèm chung nhưng chưa tick "gửi kèm" / "ảnh chung" ở ticket nào nên sẽ KHÔNG đính kèm vào ticket nào. Vẫn tạo các ticket?')) return;
   if(!$('creator').value){ $('aiMsg').innerHTML='<div class="msg err">Chọn người tạo ticket.</div>'; return; }
-  const btns=['btnBulkCheck','btnBulkCreate','btnLoadJson']; btns.forEach(b=>$(b).disabled=true);
+  const btns=['btnBulkCheck','btnBulkCreate','btnLoadJson','btnCreate']; btns.forEach(b=>$(b).disabled=true); BULK_BUSY = true;
   let allAttached = true, anyAttach = false;
-  for(const q of queue){
+  for(const q of [...queue]){
     if(q.status==='created') continue;
-    const {fields} = jsonToPayload(q.data);
+    const fields = q.form ? q.form.fields : jsonToPayload(q.data).fields;
     try{
       const r = await api('/api/erp/tickets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields,dry_run:dry,creator_email:$('creator').value,assign_to:assignList,assign_group:assignGroupParam()})});
       if(dry){ q.status='checked'; q.msg='✓ hợp lệ'; } else {
-        q.status='created'; q.msg='✓ đã tạo '+r.name+((r.assigned_to&&r.assigned_to.length)?' → giao '+[].concat(r.assigned_to).join(', ')+(r.status_set?' ('+r.status_set+')':''):'')+(r.warning?' ⚠ '+r.warning:'')+(r.assign_warning?' ⚠ '+r.assign_warning:'');
-        if(q.attach && attachments.length){
+        q.status='created'; q.name=r.name; if(q===FORM_Q) $('btnReset').click(); q.msg='✓ đã tạo '+r.name+((r.assigned_to&&r.assigned_to.length)?' → giao '+[].concat(r.assigned_to).join(', ')+(r.status_set?' ('+r.status_set+')':''):'')+(r.warning?' ⚠ '+r.warning:'')+(r.assign_warning?' ⚠ '+r.assign_warning:'');
+        if(hasMedia(q)){ renderBulk(); q.msg += await sendMedia('erp', r.name, q); }
+        if(q.attach && shared.length){
           anyAttach = true;
-          const u = await uploadAttachments(r.name, {keep:true});
-          q.msg += ' · ảnh '+u.ok+'/'+attachments.length+(u.fail.length?' ⚠ '+u.fail.join('; '):'');
+          const u = await uploadAttachments(r.name, {keep:true, list:shared});
+          q.msg += ' · ảnh chung '+u.ok+'/'+shared.length+(u.fail.length?' ⚠ '+u.fail.join('; '):'');
           if(u.fail.length) allAttached = false;
         }
       }
     }catch(e){ q.status = e.status===409?'dup':'error'; q.msg = '✗ '+e.message; }
     renderBulk();
   }
-  btns.forEach(b=>$(b).disabled=false);
-  if(!dry && anyAttach && allAttached){ attachments.forEach(a=>a.url&&URL.revokeObjectURL(a.url)); attachments=[]; renderAttachments(); }
+  btns.forEach(b=>$(b).disabled=false); BULK_BUSY = false; renderBulk();
+  if(!dry && anyAttach && allAttached){ shared.forEach(a=>a.url&&URL.revokeObjectURL(a.url)); attachments=attachments.filter(a=>!shared.includes(a)); renderAttachments(); }
 }
 
 $('btnLoadJson').onclick = ()=>{
@@ -808,7 +888,7 @@ $('attFile').addEventListener('change', e=>{ addAttachments(e.target.files); e.t
 /** Tải các file đính kèm lên ERP cho ticket vừa tạo. Trả về {ok, fail:[...]}; thành công thì xoá khỏi danh sách. */
 async function uploadAttachments(ticketName, opts){
   const fd = new FormData(); fd.append('ticket', ticketName); fd.append('embed', $('attEmbed') && $('attEmbed').checked ? '1' : '0');
-  attachments.forEach(a=>fd.append('files', a.file, a.file.name));
+  ((opts&&opts.list)||attachments).forEach(a=>fd.append('files', a.file, a.file.name));
   try{
     const r = await api('/api/erp/attachments',{method:'POST',body:fd});
     const ok=r.results.filter(x=>x.ok).length, fail=r.results.filter(x=>!x.ok).map(x=>x.name+': '+x.error);
@@ -1097,8 +1177,8 @@ function shCollect(){
     sh_epic: $('shEpic').value, sh_sprint: $('shSprint').value, story_points: $('shPoints').value, expected_time: $('shHours').value, assignees: [...SH.picked] };
 }
 /** Tải ảnh lên task vừa tạo. Ảnh nào lên được thì bỏ khỏi danh sách (trừ khi keep: còn task khác cần). */
-async function shUpload(task, keep){
-  const list = [...shImgs]; const fd = new FormData(); fd.append('task', task); list.forEach(a=>fd.append('files', a.file, a.file.name));
+async function shUpload(task, keep, only){
+  const list = only || [...shImgs]; const fd = new FormData(); fd.append('task', task); list.forEach(a=>fd.append('files', a.file, a.file.name));
   try{
     const r = await api('/api/synergyhub/attachments',{method:'POST',body:fd});
     const good = list.filter((a,i)=>r.results[i] && r.results[i].ok), fail = r.results.filter(x=>!x.ok).map(x=>x.name+': '+x.error);
@@ -1124,6 +1204,7 @@ async function shSend(dry, force){
     else{
       const warn = (j.warnings||[]).map(w=>'<br>⚠ '+esc(w)).join('');
       const done = up => shMsg(warn||(up&&up.fail.length)?'info':'ok', `Đã tạo task <b>${esc(j.name)}</b> — ${esc(j.subject)}<br><a href="${esc(j.url)}" target="_blank" rel="noopener">Mở task trên SynergyHub</a> · <a href="${esc(j.projectUrl)}" target="_blank" rel="noopener">Mở dự án</a>${warn}${up?shUpText(up):(shImgs.length?`<br>Đang tải ${shImgs.length} ảnh lên SynergyHub…`:'')}`);
+      if(shQueue.includes(SH_FORM_Q)){ const q=SH_FORM_Q; shFormSave(); q.status='created'; q.name=j.name; q.url=j.url; q.msg='✓ đã tạo '+j.name+' (từ form)'; shRenderBulk(); } SH_FORM_Q=null;
       done(); $('shSubject').value = ''; $('shDesc').value = '';
       if(shImgs.length){
         const send = async()=>{ const up = await shUpload(j.name); done(up); if(up.retry && $('shImgRetry')) $('shImgRetry').onclick = async()=>{ if(SH.busy) return; SH.busy = true; $('shCreate').disabled = true; $('shImgRetry').disabled = true; try{ await send(); }finally{ SH.busy = false; $('shCreate').disabled = false; } }; };
@@ -1139,7 +1220,7 @@ async function shSend(dry, force){
 }
 $('shCheck').onclick = ()=>shSend(true);
 $('shCreate').onclick = ()=>shSend(false);
-$('shReset').onclick = ()=>{ ['shSubject','shDesc','shStart','shEnd','shHours'].forEach(i=>$(i).value=''); $('shPoints').value='0'; $('shType').value=''; $('shPriority').value='Medium'; $('shStatus').value='Open'; $('shEpic').value=''; shRenderSprints(); SH.picked=new Set(); shRenderMembers(); shDropImgs([...shImgs]); $('shResult').innerHTML=''; };
+$('shReset').onclick = ()=>{ SH_FORM_Q=null; ['shSubject','shDesc','shStart','shEnd','shHours'].forEach(i=>$(i).value=''); $('shPoints').value='0'; $('shType').value=''; $('shPriority').value='Medium'; $('shStatus').value='Open'; $('shEpic').value=''; shRenderSprints(); SH.picked=new Set(); shRenderMembers(); shDropImgs([...shImgs]); $('shResult').innerHTML=''; };
 /* ===== AI gen task: hướng dẫn dựng theo dự án + nạp JSON (1 task → form, nhiều task → bảng) ===== */
 function shPrefix(f){ const id = String(f.project.id||''); const k = LOCKED ? PROJECT_LABELS[LOCKED] : id.split(/[_\s-]/)[0]; return '['+String(k||'TASK').toUpperCase()+']'; }
 function shInstructions(f){
@@ -1241,36 +1322,47 @@ function shFill(d){
   SH.picked = new Set(d.assignees); shRenderMembers(); $('shResult').innerHTML='';
   $('shFormPanel').scrollIntoView({behavior:'smooth', block:'start'});
 }
-let shQueue = [];
+let shQueue = [], SH_FORM_Q = null;
+function shFormSave(){ const q=SH_FORM_Q; if(!q || q.status==='created' || !shQueue.includes(q)) return; const c=shCollect(); delete c.project; q.data={ ...q.data, ...c }; }
+async function shFormOpen(q){
+  shFormSave(); SH_FORM_Q = null; shDropImgs(shImgs.filter(a=>a.auto)); shFill(q.data); if(q.status==='created'){ shMsg('info','Task này đã tạo rồi. Bấm Tạo task sẽ tạo thêm một task mới.'); return; }
+  SH_FORM_Q = q; shMsg('info', `Đang sửa task số ${shQueue.indexOf(q)+1} trong bảng. Tạo riêng tại đây, hoặc quay lại bảng bấm <b>Tạo tất cả</b> (tool dùng nội dung đã sửa).`);
+  if(q.media && q.sendImg!==false) for(const m of q.media.images){ if(m.size>ATT_MAX_BYTES) continue; let f; try{ f=await m.file(); }catch(_){ continue; } if(SH_FORM_Q!==q || shImgs.length>=ATT_MAX_FILES) break; shImgs.push({ file:f, url:URL.createObjectURL(f), auto:true }); }
+  shRenderImgs();
+}
+async function shRetryMedia(q){ const m = await sendMedia('shub', q.name, q); q.msg='✓ đã tạo '+q.name+m; shRenderBulk(); }
 function shRenderBulk(){
   const name = u => { const mm = SH.form.members.find(x=>x.user===u); return mm ? (mm.name||u) : u; };
   const epic = id => { const e = SH.form.epics.find(x=>x.id===id); return e ? e.title : ''; };
   $('shBulkTbl').innerHTML = '<tr style="text-align:left;color:var(--muted)"><th style="padding:6px">#</th><th>Subject</th><th>Loại</th><th>Priority</th><th>SP</th><th>Giờ</th><th>Epic</th><th>Bắt đầu</th><th>Kết thúc</th><th>Giao</th><th>Ảnh</th><th>Trạng thái</th><th></th></tr>' +
     shQueue.map((q,i)=>{ const d=q.data; const col = q.status==='created'?'var(--success)':(q.status==='error'||q.status==='dup')?'var(--danger)':'var(--muted)';
-      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.subject)}</td><td>${esc(d.sh_task_type||'—')}</td><td>${esc(d.priority)}</td><td>${esc(d.story_points)}</td><td>${esc(d.expected_time||'—')}</td><td>${esc(epic(d.sh_epic)||'—')}</td><td style="white-space:nowrap">${esc(d.exp_start_date||'—')}</td><td style="white-space:nowrap">${esc(d.exp_end_date||'—')}</td><td>${esc(d.assignees.map(name).join(', ')||'—')}</td><td>${shImgs.length||q.attach?`<label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-att="${i}" style="width:auto" ${q.attach?'checked':''} ${q.status==='created'||SH.busy?'disabled':''}> gửi kèm</label>`:'—'}</td><td style="color:${col}">${esc(q.msg||(q.warn.length?'⚠ '+q.warn.join('; '):'chưa gửi'))}</td><td><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button></td></tr>`; }).join('');
-  $('shBulkTbl').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>shFill(shQueue[Number(b.dataset.i)].data));
+      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.subject)}${q.src?`<div class="hint">${esc(q.src)}</div>`:''}</td><td>${esc(d.sh_task_type||'—')}</td><td>${esc(d.priority)}</td><td>${esc(d.story_points)}</td><td>${esc(d.expected_time||'—')}</td><td>${esc(epic(d.sh_epic)||'—')}</td><td style="white-space:nowrap">${esc(d.exp_start_date||'—')}</td><td style="white-space:nowrap">${esc(d.exp_end_date||'—')}</td><td>${esc(d.assignees.map(name).join(', ')||'—')}</td><td>${mediaCell(q,i,shImgs.some(a=>!a.auto),false)}</td><td style="color:${col}">${esc(q.msg||(q.warn.length?'⚠ '+q.warn.join('; '):'chưa gửi'))}</td><td><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button></td></tr>`; }).join('');
+  $('shBulkTbl').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>shFormOpen(shQueue[Number(b.dataset.i)]));
+  wireMedia($('shBulkTbl'), shQueue, shRetryMedia);
   $('shBulkTbl').querySelectorAll('input[data-att]').forEach(c=>c.onchange=()=>{ shQueue[Number(c.dataset.att)].attach = c.checked; });
 }
 async function shBulkRun(dry){
   if(SH.busy) return;
+  shFormSave(); shRenderBulk(); const shared = shImgs.filter(a=>!a.auto);
   const todo = shQueue.filter(q=>q.status!=='created');
   if(!todo.length) return;
   if(!dry && !confirm(`Tạo ${todo.length} task thật trên SynergyHub, dự án ${SH.form.project.name}?`)) return;
-  if(!dry && shImgs.length && !todo.some(q=>q.attach) && !confirm(`Có ${shImgs.length} ảnh nhưng chưa tick "gửi kèm" ở task nào nên sẽ KHÔNG đính kèm. Vẫn tạo?`)) return;
+  if(!dry && shared.length && !todo.some(q=>q.attach) && !confirm(`Có ${shared.length} ảnh chung nhưng chưa tick "gửi kèm" / "ảnh chung" ở task nào nên sẽ KHÔNG đính kèm. Vẫn tạo?`)) return;
   SH.busy = true; ['shBulkCheck','shBulkCreate','shAiLoad','shCreate'].forEach(b=>$(b).disabled=true);
   let sentAll = !dry && todo.some(q=>q.attach);
   for(const q of todo){
     try{
       const r = await api('/api/synergyhub/task',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...q.data, project:SH.form.project.id, dry_run:dry })});
       if(dry){ q.status='checked'; q.msg='✓ hợp lệ'+(q.warn.length?' · ⚠ '+q.warn.join('; '):''); } else {
-        q.status='created'; q.msg='✓ đã tạo '+r.name+(r.warnings||[]).map(w=>' · ⚠ '+w).join(''); q.url=r.url;
-        if(q.attach && shImgs.length){ shRenderBulk(); const u = await shUpload(r.name, true); if(u.fail.length) sentAll=false; q.msg += ` · ảnh ${u.ok}/${u.total}`+u.fail.map(x=>' ⚠ '+x).join(''); }
+        q.status='created'; q.msg='✓ đã tạo '+r.name+(r.warnings||[]).map(w=>' · ⚠ '+w).join(''); q.url=r.url; q.name=r.name; if(q===SH_FORM_Q) $('shReset').click();
+        if(hasMedia(q)){ shRenderBulk(); q.msg += await sendMedia('shub', r.name, q); }
+        if(q.attach && shared.length){ shRenderBulk(); const u = await shUpload(r.name, true, shared); if(u.fail.length) sentAll=false; q.msg += ` · ảnh ${u.ok}/${u.total}`+u.fail.map(x=>' ⚠ '+x).join(''); }
       }
     }catch(e){ q.status = e.status===409?'dup':'error'; q.msg = '✗ '+e.message; if(q.attach) sentAll=false; }
     shRenderBulk();
   }
   SH.busy = false; ['shBulkCheck','shBulkCreate','shAiLoad','shCreate'].forEach(b=>$(b).disabled=false);
-  if(sentAll) shDropImgs([...shImgs]); else shRenderBulk();
+  if(sentAll) shDropImgs(shared); else shRenderBulk();
 }
 $('shBulkCheck').onclick = ()=>shBulkRun(true);
 $('shBulkCreate').onclick = ()=>shBulkRun(false);
@@ -1314,33 +1406,142 @@ function dragKind(e){
 function aicChat(cfg){
   const box = $(cfg.box); const id = n=>cfg.box+n;
   box.innerHTML = `<h2>✨ Gen ${cfg.what} bằng AI</h2>
-    <p class="hint" style="margin:0 0 10px">Dán mail, tin Zalo hoặc mô tả lỗi, kèm ảnh nếu có (Ctrl+V hoặc kéo ảnh vào khung này). AI điền vào form bên dưới, bạn xem lại rồi mới bấm tạo. Chưa đúng thì nhắn tiếp để sửa. ${cfg.note}</p>
+    <p class="hint" style="margin:0 0 10px">Dán mail, tin Zalo hoặc mô tả lỗi, kèm ảnh nếu có (Ctrl+V hoặc kéo ảnh vào khung này). <b>Nhiều test case hoặc log:</b> kéo file <code>.zip</code>, <code>.md</code>, <code>.txt</code> vào đây, mỗi mục thành một ${cfg.what}. AI điền vào form bên dưới, bạn xem lại rồi mới bấm tạo. Chưa đúng thì nhắn tiếp để sửa. ${cfg.note}</p>
     ${cfg.pick||''}
     <div class="aic-log" id="${id('Log')}" aria-live="polite"></div>
     <textarea id="${id('Txt')}" placeholder="VD: dán nguyên mail của khách vào đây…"></textarea>
     <div class="aic-imgs" id="${id('Imgs')}"></div>
+    <div class="aic-pack" id="${id('Pack')}" hidden></div>
     <div class="actions" style="margin-top:10px">
       <button class="btn" type="button" id="${id('Go')}" disabled>Gen ${cfg.what}</button>
-      <button class="btn sec" type="button" id="${id('Add')}">📎 Thêm ảnh</button><input type="file" id="${id('File')}" accept="image/*" multiple hidden>
+      <button class="btn sec" type="button" id="${id('Add')}">📎 Thêm ảnh / file</button><input type="file" id="${id('File')}" accept="image/*,.zip,.md,.markdown,.txt,.log,.csv,.json,.xml,.sql" multiple hidden>
       <button class="btn sec" type="button" id="${id('New')}" hidden>Làm lại từ đầu</button>
       <span class="hint" id="${id('Info')}"></span>
     </div>`;
   const el = n=>$(id(n)); let msgs=[], sent=new Set(), last=null, ctl=null, enabled=false, gen=0;
+  let pack=null, fileMode=false; // pack: file test/log đã đọc; fileMode: bảng đang chứa ticket gen từ file
   const say = (cls, html)=>{ const d=document.createElement('div'); d.className='aic-m '+cls; d.innerHTML=html; el('Log').appendChild(d); el('Log').scrollTop=el('Log').scrollHeight; return d; };
   const strip = t => String(t).replace(/```[a-zA-Z]*[ \t]*\r?\n[\s\S]*?(```|$)/g,'').trim();
-  const ui = ()=>{ el('Go').textContent = ctl ? 'Dừng' : (msgs.length ? 'Gửi' : 'Gen '+cfg.what); el('Go').disabled = !enabled; el('New').hidden = !msgs.length && !ctl;
+  const picked = ()=>pack ? pack.groups.filter(g=>g.on && !g.done) : [];
+  const ui = ()=>{ const n=picked().length; el('Go').textContent = ctl ? 'Dừng' : n ? `Gen ${n} ${cfg.what}` : (msgs.length||fileMode ? 'Gửi' : 'Gen '+cfg.what); el('Go').disabled = !enabled; el('New').hidden = !msgs.length && !ctl && !pack && !fileMode;
+    if(n){ el('Txt').placeholder = 'Có thể để trống, hoặc ghi yêu cầu thêm, VD: tất cả để Medium…'; return; }
+    if(fileMode){ el('Txt').placeholder = `Nhắn tiếp để sửa, VD: đổi TC9 thành Critical, bỏ TC6…`; return; }
     el('Txt').placeholder = msgs.length ? 'Nhắn tiếp để sửa, VD: đổi thành High, tách làm 2 '+cfg.what+'…' : 'VD: dán nguyên mail của khách vào đây…'; };
+  const renderPack = ()=>{
+    const p = el('Pack'); p.hidden = !pack; if(!pack) return ui();
+    const sum=k=>pack.groups.reduce((n,g)=>n+g[k].length,0);
+    p.innerHTML = `<div class="hd"><b>📦 ${esc(pack.name)}: ${pack.groups.length} mục · ${sum('images')} ảnh · ${sum('videos')} video</b><button type="button" class="lnk" data-a="all">Chọn hết</button><button type="button" class="lnk" data-a="none">Bỏ chọn</button><button type="button" class="lnk" data-a="x">Gỡ file</button></div>
+      <div class="its">${pack.groups.map((g,i)=>`<label title="${esc(g.texts.map(t=>t.name).join(', '))}"><input type="checkbox" data-g="${i}"${g.on||g.done?' checked':''}${g.done||ctl?' disabled':''}><span>${esc(g.key)} <span class="hint">${g.done?'✓ đã gen':g.images.length+' ảnh'+(g.texts.length?'':' · không có chữ')}</span></span></label>`).join('')}</div>
+      ${pack.shared.length?`<div class="hint" style="margin-top:6px">Ghi chú chung cho AI: ${esc(pack.shared.map(t=>t.name).join(', '))}</div>`:''}${pack.skipped.length?`<div class="hint" style="margin-top:4px">Không đọc: ${esc(pack.skipped.slice(0,8).join(', '))}${pack.skipped.length>8?'…':''}</div>`:''}`;
+    p.querySelectorAll('input[data-g]').forEach(c=>c.onchange=()=>{ pack.groups[Number(c.dataset.g)].on=c.checked; ui(); });
+    p.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{ if(ctl) return; if(b.dataset.a==='x') pack=null; else pack.groups.forEach(g=>{ if(!g.done) g.on = b.dataset.a==='all'; }); renderPack(); });
+    ui();
+  };
+  /** Gọi AI một lượt, trả { text, truncated }. Server đang bận thì tự đợi rồi thử lại. */
+  const ask = async (body, signal, onN)=>{
+    for(let t=0;;t++){
+      const r = await fetch('/api/ticket-ai',{method:'POST',headers:{'Content-Type':'application/json'},body,signal});
+      if(r.status===429 && t<6){ await new Promise((ok,no)=>{ const h=setTimeout(ok,10000); signal.addEventListener('abort',()=>{ clearTimeout(h); no(new DOMException('stop','AbortError')); },{once:true}); }); continue; }
+      if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(j.error||('HTTP '+r.status)); }
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf='', n=0, fin=null;
+      for(;;){
+        const {value,done} = await rd.read(); if(done) break;
+        buf += dec.decode(value,{stream:true}); let k;
+        while((k=buf.indexOf('\n'))>=0){
+          const line=buf.slice(0,k); buf=buf.slice(k+1); if(!line) continue;
+          const o=JSON.parse(line);
+          if(o.error) throw new Error(o.error);
+          if(o.t){ n+=o.t.length; onN(n); }
+          if(o.done) fin=o;
+        }
+      }
+      if(!fin) throw new Error('Mất kết nối giữa chừng, bấm gửi lại.');
+      return fin;
+    }
+  };
+  /* Tiêu đề trùng nhau thì ERP coi là tạo trùng → thêm mã mục vào sau. */
+  const uniq = ()=>{ const seen=new Set(); cfg.rows().forEach(q=>{ let t=cfg.subject(q).trim().toLowerCase(); if(t && seen.has(t) && q.status!=='created' && q.src){ cfg.rename(q, cfg.subject(q).trim()+' ('+q.src.split('/').pop().slice(0,30)+')'); t=cfg.subject(q).toLowerCase(); } seen.add(t); }); };
+  const toRow = (o, only)=>{ const g = pack && (pack.groups.find(x=>TicketFiles.same(x.key,o.source)) || only); const d={...o}; ['source','images','id','remove'].forEach(k=>delete d[k]);
+    const same = g ? 1 : 0; return { ...cfg.toRow(d), src:g?g.key:String(o.source||''), media: g ? TicketFiles.mediaFor(o, g, pack, same) : null, rid:++rowSeq, status:'new', msg:'' }; };
+  let rowSeq=0;
+  async function genFiles(note){
+    let ctx; try{ cfg.ready(); ctx = cfg.context(); }catch(e){ say('e', esc(e.message)); return; }
+    const todo = picked(), my = ++gen; ctl = new AbortController(); const sig = ctl.signal;
+    if(!fileMode) cfg.setRows([]); fileMode = true;
+    say('u', `Gen ${todo.length} mục từ ${esc(pack.name)}${note?'<br>'+esc(note):''}`); el('Txt').value=''; renderPack();
+    const wait = say('a',''); const work = TicketFiles.batches(todo, 5), errs=[], notes=[], cuts=new Set(), chars={}; let ok=0, stopped=false;
+    const show = ()=>{ if(my===gen) wait.innerHTML = `<span class="hint">AI đang viết… xong ${todo.filter(g=>g.done).length}/${todo.length} mục · ${Object.values(chars).reduce((a,b)=>a+b,0)} ký tự</span>`; };
+    show(); let seq=0;
+    const run = async batch=>{
+      const no=++seq; const p = TicketFiles.prompt(batch, pack, note); p.cut.forEach(x=>cuts.add(x)); const images=[];
+      for(const g of batch) if(!g.texts.length) for(const m of g.images){ if(images.length>=12) break; if(m.size<=ATT_MAX_BYTES) images.push({ ...(await aicShrink(await m.file())), name:g.key+'/'+m.name }); }
+      const fin = await ask(JSON.stringify({ ...ctx, files:true, messages:[{ role:'user', text:p.text, images }] }), sig, n=>{ chars[no]=n; show(); });
+      if(my!==gen) return;
+      if(fin.truncated){ if(batch.length<2) throw new Error('nội dung quá dài, AI viết chưa xong'); const h=batch.length>>1; work.push(batch.slice(0,h), batch.slice(h)); return; }
+      let items=[]; if(/```|"(tickets|tasks)"\s*:/.test(fin.text)) items = cfg.parse(fin.text);
+      const rows = items.map(o=>toRow(o, batch.length===1?batch[0]:null)); const n = strip(fin.text); if(n) notes.push(n);
+      const order = q=>{ const i=pack.groups.findIndex(g=>g.key===q.src); return i<0?1e9:i; };
+      batch.forEach(g=>{ if(rows.some(q=>q.src===g.key)) g.done=true; });
+      const miss = batch.filter(g=>!g.done); if(miss.length) errs.push(`Không có ${cfg.what} cho: ${miss.map(g=>g.key).join(', ')} (xem ghi chú của AI, hoặc bấm gen lại các mục này)`);
+      ok += rows.length; cfg.setRows([...cfg.rows(), ...rows].map((q,i)=>[q,i]).sort((a,b)=>order(a[0])-order(b[0])||a[1]-b[1]).map(x=>x[0])); uniq(); cfg.show(); renderPack(); show();
+    };
+    const worker = async ()=>{ while(work.length && !stopped && my===gen){ const b=work.shift(); try{ await run(b); }catch(e){ if(e.name==='AbortError'){ stopped=true; return; } errs.push(`${b.map(g=>g.key).join(', ')}: ${e.message}`); if(/API key|credit|Billing/i.test(e.message)) stopped=true; } } };
+    // Nhánh 2 vào sau một chút; nhánh nào hết việc thì kiểm tra lại (phần bị cắt được chia nhỏ và đưa vào lại hàng đợi)
+    await Promise.all([worker(), worker()]); if(work.length && !stopped && my===gen) await worker();
+    if(my!==gen) return;
+    ctl = null; renderPack(); cfg.show();
+    const left = picked().length;
+    wait.innerHTML = (ok?`<div class="ok">✓ Đã nạp ${ok} ${cfg.what} vào bảng bên dưới</div>`:'') + (sig.aborted?'<div>Đã dừng.</div>':'') + (errs.length?`<div style="color:var(--danger)">⚠ ${errs.map(esc).join('<br>⚠ ')}</div>`:'') + (cuts.size?`<div>⚠ Quá dài nên đã cắt bớt trước khi gửi AI: ${esc([...cuts].join(', '))}</div>`:'') + (left?`<div>Còn ${left} mục chưa gen, bấm nút để gen tiếp.</div>`:'') + (notes.length?mdInline(notes.join('\n')):'');
+    el('Log').scrollTop = el('Log').scrollHeight;
+  }
+  /** Sửa các ticket gen từ file bằng chat: gửi bảng hiện tại, AI chỉ trả ticket thay đổi. */
+  async function editFiles(text){
+    let ctx; try{ cfg.ready(); ctx = cfg.context(); }catch(e){ say('e', esc(e.message)); return; }
+    const rows = cfg.rows().filter(q=>q.status!=='created'); const fresh = cfg.images().filter(a=>!sent.has(a.file) && !a.auto);
+    const key = cfg.what==='task'?'tasks':'tickets';
+    const my = ++gen; ctl = new AbortController(); ui(); let bubble=null, wait=null;
+    try{
+      const images=[]; for(const a of fresh) images.push(await aicShrink(a.file)); if(my!==gen) return;
+      bubble = say('u', esc(text)+(images.length?`<div class="hint">📎 ${images.length} ảnh</div>`:'')); el('Txt').value=''; wait = say('a','<span class="hint">AI đang đọc…</span>');
+      const cur = rows.map(q=>({ id:q.rid, source:q.src, images:q.media?q.media.images.map(x=>x.name):[], ...cfg.rowData(q) }));
+      const fin = await ask(JSON.stringify({ ...ctx, files:true, messages:[{ role:'user', images, text:`<${key}_hien_tai>\n${JSON.stringify(cur)}\n</${key}_hien_tai>\n\nYêu cầu của người dùng: ${text}` }] }), ctl.signal, n=>{ if(my===gen) wait.innerHTML=`<span class="hint">AI đang viết… ${n} ký tự</span>`; });
+      if(my!==gen) return; if(fin.truncated) throw new Error('Nội dung quá dài nên AI viết chưa xong. Yêu cầu sửa ít ticket hơn mỗi lần.');
+      fresh.forEach(a=>sent.add(a.file)); let up=0, add=0, del=0;
+      if(/```|"(tickets|tasks)"\s*:/.test(fin.text)) cfg.parse(fin.text, true).forEach(o=>{
+        const q = cfg.rows().find(x=>x.rid===Number(o.id) && x.status!=='created');
+        if(q && o.remove){ cfg.setRows(cfg.rows().filter(x=>x!==q)); del++; }
+        else if(q){ const r = toRow({ ...o, source:o.source||q.src }); if(Array.isArray(o.images) && r.media && q.media) q.media = r.media; cfg.update(q, r); if(q.status!=='created'){ q.status='new'; q.msg=''; } up++; }
+        else if(!o.id){ cfg.setRows([...cfg.rows(), toRow(o)]); add++; }
+      });
+      uniq(); cfg.show(); self.renderImgs();
+      const sum = [up&&`sửa ${up}`, add&&`thêm ${add}`, del&&`bỏ ${del}`].filter(Boolean).join(', ');
+      wait.innerHTML = (sum?`<div class="ok">✓ Đã ${sum} ${cfg.what}</div>`:'') + mdInline(strip(fin.text));
+    }catch(e){ if(wait) wait.remove(); if(my===gen){ if(bubble) bubble.remove(); if(!el('Txt').value) el('Txt').value=text; say('e', e.name==='AbortError'?'Đã dừng.':esc(e.message)); } }
+    finally{ if(my===gen){ ctl=null; ui(); el('Log').scrollTop=el('Log').scrollHeight; } }
+  }
   const self = {
+    async addDocs(files){
+      if(ctl){ say('e','Đợi AI viết xong rồi thêm file.'); return; }
+      try{
+        const p = await TicketFiles.read(files); p.groups.forEach(g=>{ g.on=true; }); const name = files.map(f=>f.name).join(', ');
+        if(pack){ p.groups.forEach(g=>{ while(pack.groups.some(x=>x.key===g.key)) g.key+=' (2)'; }); ['groups','shared','loose','skipped'].forEach(k=>pack[k].push(...p[k])); pack.name += ', '+name; }
+        else pack = { ...p, name };
+        renderPack();
+      }catch(e){ say('e', esc(e.message)); }
+    },
     renderImgs(){
-      const list = cfg.images();
+      const list = cfg.images().filter(a=>!a.auto);
       el('Imgs').innerHTML = list.map((a,i)=>`<figure><img src="${a.url}" alt=""><button type="button" data-i="${i}" title="Bỏ ảnh">×</button>${sent.has(a.file)?'đã gửi AI':'ảnh mới'}</figure>`).join('');
       el('Imgs').querySelectorAll('button').forEach(b=>b.onclick=()=>{ cfg.removeImage(list[Number(b.dataset.i)]); self.renderImgs(); });
     },
-    addImages(files){ cfg.addImages([...files]); self.renderImgs(); },
-    reset(){ if(!enabled) return; gen++; if(ctl) ctl.abort(); ctl=null; msgs=[]; sent=new Set(); last=null; el('Log').innerHTML=''; el('Info').textContent=''; self.renderImgs(); ui(); },
+    addImages(files){ files=[...files]; const docs=files.filter(TicketFiles.isDoc), im=files.filter(f=>!docs.includes(f)); if(docs.length) self.addDocs(docs); if(im.length) cfg.addImages(im); self.renderImgs(); },
+    reset(){ if(!enabled) return; gen++; if(ctl) ctl.abort(); ctl=null; msgs=[]; sent=new Set(); last=null; pack=null; fileMode=false; el('Log').innerHTML=''; renderPack(); el('Info').textContent=''; self.renderImgs(); ui(); },
     async send(){
       if(ctl){ ctl.abort(); return; }
-      const text = el('Txt').value.trim(); const fresh = cfg.images().filter(a=>!sent.has(a.file));
+      const text = el('Txt').value.trim();
+      if(picked().length) return genFiles(text);
+      if(fileMode && cfg.rows().some(q=>q.status!=='created')){ if(!text){ el('Txt').focus(); return; } return editFiles(text); }
+      const fresh = cfg.images().filter(a=>!sent.has(a.file) && !a.auto);
       if(!text && !fresh.length){ el('Txt').focus(); return; }
       let ctx; try{ ctx = cfg.context(); }catch(e){ say('e', esc(e.message)); return; }
       const my = ++gen; ctl = new AbortController(); ui();
@@ -1353,26 +1554,12 @@ function aicChat(cfg){
         if(my!==gen) return;
         bubble = say('u', esc(text||'(chỉ gửi ảnh)')+(images.length?`<div class="hint">📎 ${images.length} ảnh</div>`:'')); el('Txt').value='';
         wait = say('a','<span class="hint">AI đang đọc…</span>');
-        const r = await fetch('/api/ticket-ai',{method:'POST',headers:{'Content-Type':'application/json'},body,signal:ctl.signal});
-        if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(j.error||('HTTP '+r.status)); }
-        const rd = r.body.getReader(), dec = new TextDecoder(); let buf='', n=0, fin=null;
-        for(;;){
-          const {value,done} = await rd.read(); if(done) break;
-          buf += dec.decode(value,{stream:true}); let k;
-          while((k=buf.indexOf('\n'))>=0){
-            const line=buf.slice(0,k); buf=buf.slice(k+1); if(!line) continue;
-            const o=JSON.parse(line);
-            if(o.error) throw new Error(o.error);
-            if(o.t){ n+=o.t.length; if(my===gen) wait.innerHTML=`<span class="hint">AI đang viết… ${n} ký tự</span>`; }
-            if(o.done) fin=o;
-          }
-        }
+        const fin = await ask(body, ctl.signal, n=>{ if(my===gen) wait.innerHTML=`<span class="hint">AI đang viết… ${n} ký tự</span>`; });
         if(my!==gen) return;
-        if(!fin) throw new Error('Mất kết nối giữa chừng, bấm gửi lại.');
         if(fin.truncated) throw new Error('Nội dung quá dài nên AI viết chưa xong. Chia nhỏ rồi gửi lại.');
         if(!fin.text.trim()) throw new Error('AI không trả nội dung, thử gửi lại.');
         msgs.push(turn, {role:'assistant', text:fin.text}); fresh.forEach(a=>sent.add(a.file)); self.renderImgs();
-        const note = strip(fin.text); let applied='';
+        fileMode=false; const note = strip(fin.text); let applied='';
         if(/```|"(tickets|tasks)"\s*:/.test(fin.text)){
           try{ const res = cfg.apply(fin.text, last); last = res.items; applied = `<div class="ok">✓ ${esc(res.msg)}</div>`; }
           catch(e){ applied = `<div style="color:var(--danger)">Không nạp được: ${esc(e.message)}</div>`; }
@@ -1394,11 +1581,12 @@ function aicChat(cfg){
   box.addEventListener('dragleave', e=>{ if(!box.contains(e.relatedTarget)) box.classList.remove('over'); });
   box.addEventListener('drop', e=>{
     box.classList.remove('over'); const kind = dragKind(e); if(!kind) return; e.preventDefault();
-    const files = [...e.dataTransfer.files], imgs = files.filter(f=>/^image\/(png|jpe?g|gif|webp|bmp)$/i.test(f.type));
+    const all = [...e.dataTransfer.files], docs = all.filter(TicketFiles.isDoc); if(docs.length) self.addDocs(docs);
+    const files = all.filter(f=>!docs.includes(f)), imgs = files.filter(f=>/^image\/(png|jpe?g|gif|webp|bmp)$/i.test(f.type)); if(docs.length && !files.length) return;
     if(!files.length){ say('e','Nguồn này không cho kéo ảnh trực tiếp. Chuột phải vào ảnh, chọn Sao chép hình ảnh rồi bấm Ctrl+V vào đây.'); return; }
     const before = cfg.images().length; if(imgs.length) self.addImages(imgs);
     const added = cfg.images().length - before;
-    if(imgs.length < files.length) say('e','AI chỉ đọc ảnh PNG, JPG, GIF, WEBP, BMP. Đã bỏ qua: '+esc(files.filter(f=>!imgs.includes(f)).map(f=>f.name).join(', ')));
+    if(imgs.length < files.length) say('e','AI đọc được ảnh và file .zip, .md, .txt, .log, .csv, .json (thư mục thì nén thành .zip). Đã bỏ qua: '+esc(files.filter(f=>!imgs.includes(f)).map(f=>f.name).join(', ')));
     if(added < imgs.length) say('e',`Chỉ thêm được ${added}/${imgs.length} ảnh (tối đa ${ATT_MAX_FILES} file, mỗi file 8 MB).`);
   });
   el('Txt').addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && !ctl){ e.preventDefault(); if(enabled) self.send(); } });
@@ -1409,6 +1597,8 @@ function aicChat(cfg){
 }
 /** Các khoá AI vừa đổi so với lần trước (kể cả khoá bị bỏ → rỗng). */
 function aicDiff(prev, next){ const d={}; new Set([...Object.keys(prev),...Object.keys(next)]).forEach(k=>{ if(JSON.stringify(prev[k])!==JSON.stringify(next[k])) d[k] = next[k]===undefined ? '' : next[k]; }); return d; }
+/** JSON trả về khi sửa: có thể chỉ gồm {"id":3,"remove":true} nên không lọc theo trường ticket. */
+function aicParse(text, key){ const out=[]; extractJsonCandidates(String(text)).forEach(c=>{ let j; try{ j=JSON.parse(c); }catch(_){ return; } (Array.isArray(j)?j:Array.isArray(j&&j[key])?j[key]:[j]).forEach(o=>{ if(o && typeof o==='object') out.push(o); }); }); if(!out.length) throw new Error('AI trả JSON lỗi, thử gửi lại.'); return out; }
 const aicKeepCreated = (oldQ, newQ, subj)=>newQ.forEach(q=>{ const o=oldQ.find(x=>x.status==='created' && subj(x)===subj(q)); if(o) Object.assign(q,{status:o.status,msg:o.msg,url:o.url}); });
 
 AIC.erp = aicChat({
@@ -1417,6 +1607,16 @@ AIC.erp = aicChat({
   init: self=>{ if(LOCKED) return; api('/api/ticket-instructions').then(l=>{ $('aicProj').innerHTML += l.map(p=>`<option value="${esc(p.code)}">${esc(p.name)}</option>`).join(''); }).catch(()=>{}); $('aicProj').onchange = ()=>self.reset(); },
   context: ()=>{ const project = LOCKED || $('aicProj').value; if(!project) throw new Error('Chọn dự án trước.'); return { kind:'erp', project }; },
   images: ()=>attachments.filter(a=>a.url),
+  ready: ()=>{ if($('btnLoadJson').disabled) throw new Error('Form ERP chưa sẵn sàng (hoặc đang tạo hàng loạt). Đợi xong rồi bấm lại.'); },
+  parse: (t, edit)=>edit ? aicParse(t, 'tickets') : parseAiJson(t),
+  rows: ()=>queue, setRows: a=>{ queue=a; }, toRow: d=>({ data:d }), subject: q=>String(q.data.subject||''),
+  rename: (q,v)=>{ q.data.subject=v; const f=state.fields['Subject']; if(q.form && f){ q.form.vals[f.fieldname]=v; q.form.fields[f.fieldname]=v; } },
+  rowData: q=>q.data,
+  update(q, r){ // chỉ đổi trường AI vừa đổi, giữ phần đã sửa tay trên form
+    if(FORM_Q===q) formSave(); const d = aicDiff(q.data, r.data); q.data = r.data;
+    if(q.form){ if(FORM_Q!==q) formOpen(q); loadIntoForm(d, true); formSave(); }
+  },
+  show(){ $('bulk').style.display = queue.length?'block':'none'; $('aiMsg').innerHTML = queue.length?'<div class="msg ok">Xem từng ticket bằng <b>Mở trên form</b>, bấm <b>Kiểm tra tất cả</b>, rồi <b>Tạo tất cả</b>. Ảnh riêng của từng mục được đính kèm đúng ticket đó.</div>':''; renderBulk(); },
   addImages: addAttachments,
   removeImage: a=>{ const i=attachments.indexOf(a); if(i>=0){ attachments.splice(i,1); URL.revokeObjectURL(a.url); renderAttachments(); } },
   apply(text, prev){
@@ -1462,6 +1662,13 @@ AIC.shub = aicChat({
   box:'aicShub', what:'task', note:'Ảnh dùng chung với ô <b>Ảnh đính kèm</b> của form nên được chèn luôn vào task.',
   context: ()=>{ if(!SH.form) throw new Error('Mở dự án trước.'); return { kind:'shub', instructions: shInstructions(SH.form) }; },
   images: ()=>shImgs,
+  ready: ()=>{ if($('shAiLoad').disabled) throw new Error('Đang tạo hàng loạt. Đợi xong rồi bấm lại.'); },
+  parse: (t, edit)=>edit ? aicParse(t, 'tasks') : shParseAi(t),
+  rows: ()=>shQueue, setRows: a=>{ shQueue=a; }, toRow: d=>({ raw:d, ...shFromAi(d) }), subject: q=>String(q.data.subject||''),
+  rename: (q,v)=>{ q.data.subject=v; q.raw={ ...q.raw, subject:v }; if(q===SH_FORM_Q) $('shSubject').value=v; },
+  rowData: q=>q.raw,
+  update(q, r){ if(SH_FORM_Q===q) shFormSave(); const d = aicDiff(shFromAi(q.raw).data, r.data); q.raw=r.raw; q.warn=r.warn; q.data={ ...q.data, ...d }; if(SH_FORM_Q===q) shFill(q.data); },
+  show(){ $('shBulk').style.display = shQueue.length?'block':'none'; $('shAiMsg').innerHTML = shQueue.length?'<div class="msg ok">Xem từng task bằng <b>Mở trên form</b>, bấm <b>Kiểm tra tất cả</b>, rồi <b>Tạo tất cả</b>. Ảnh riêng của từng mục được chèn đúng task đó.</div>':''; shRenderBulk(); },
   addImages: shAddImgs,
   removeImage: a=>shDropImgs([a]),
   apply(text, prev){

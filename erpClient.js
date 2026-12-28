@@ -582,7 +582,7 @@ async function embedImagesInDescription(ticketName, urls) {
   const attr = (u) => String(u).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const imgs = urls.map((u) => `<p><img src="${attr(u)}"></p>`).join('');
   let html;
-  const h = cur.search(/<h4>\s*Ảnh chụp màn hình[^<]*<\/h4>/i);
+  const h = cur.search(/<h4>\s*Ảnh (?:chụp màn hình|đính kèm)[^<]*<\/h4>/i);
   if (h >= 0) {
     const afterHead = cur.indexOf('</h4>', h) + 5;
     const next = cur.indexOf('<h4>', afterHead);

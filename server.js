@@ -2125,6 +2125,7 @@ app.get('/api/ticket-instructions/:code', requireAuth, async (req, res) => {
 /* ---------- Gen ticket/task bằng AI ngay trên trang (ticketAi.js, key ANTHROPIC_API_KEY trong env) ----------
    GET  /api/ticket-ai/status → { enabled, reason, model }
    POST /api/ticket-ai { kind:'erp', project } hoặc { kind:'shub', instructions } + messages:[{role,text,images}]
+        files:true = gen từ file test/log (mỗi mục 1 ticket, có thêm khoá source/images)
         → trả từng dòng JSON: {t:'chữ'} … {done:true,text,truncated} hoặc {error}. AI không tạo ticket, chỉ trả nội dung. */
 const ticketAi = require('./ticketAi');
 app.get('/api/ticket-ai/status', requireAuth, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(ticketAi.status()); });
@@ -2148,7 +2149,7 @@ app.post('/api/ticket-ai', requireAuth, async (req, res) => {
     res.write(JSON.stringify(o) + '\n');
   };
   try {
-    const r = await ticketAi.generate({ kind, instructions, messages: b.messages, user: req.session.username, signal: ctl.signal, onText: (t) => send({ t }) });
+    const r = await ticketAi.generate({ kind, instructions, messages: b.messages, files: b.files === true, user: req.session.username, signal: ctl.signal, onText: (t) => send({ t }) });
     send({ done: true, ...r });
     res.end();
   } catch (e) {
@@ -2308,6 +2309,12 @@ const attachUpload = multer({
   limits: { fileSize: 8 * 1024 * 1024, files: 8 },
   fileFilter: (req, file, cb) => cb(null, ATTACH_OK.test(file.mimetype || '')),
 });
+/* Video bằng chứng test: gửi từng file một (?video=1), tối đa 25 MB; ERP có thể giới hạn nhỏ hơn. */
+const videoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => cb(null, /^video\/(webm|mp4|quicktime)$/i.test(file.mimetype || '')),
+});
 /** Tải lần lượt các file lên 1 bản ghi ERP. Trả về kết quả từng file và link các ảnh đã lên. */
 async function uploadAllTo(doctype, docname, files) {
   const results = []; const imageUrls = [];
@@ -2353,8 +2360,9 @@ app.post('/api/synergyhub/attachments', requireAuth, (req, res) => {
   });
 });
 app.post('/api/erp/attachments', requireAuth, (req, res) => {
-  attachUpload.array('files', 8)(req, res, async (err) => {
-    if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'File quá lớn (tối đa 8 MB mỗi file).' : `Lỗi nhận file: ${err.message}` });
+  const video = req.query.video === '1';
+  (video ? videoUpload : attachUpload).array('files', video ? 1 : 8)(req, res, async (err) => {
+    if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? `File quá lớn (tối đa ${video ? 25 : 8} MB mỗi file).` : `Lỗi nhận file: ${err.message}` });
     if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
     const ticket = String((req.body && req.body.ticket) || '').trim();
     if (!/^[A-Za-z0-9._-]+$/.test(ticket)) return res.status(400).json({ error: 'Mã ticket không hợp lệ.' });
