@@ -3,6 +3,7 @@
 // gui kem moi request qua header Authorization: Basic base64(email:token).
 // Tao token tai: https://id.atlassian.com/manage-profile/security/api-tokens
 
+const fetch = require('./netFetch')('Jira'); // báo rõ hệ thống nào mất kết nối thay cho "fetch failed"
 const JIRA_BASE_URL = (process.env.JIRA_BASE_URL || '').replace(/\/+$/, '');
 const JIRA_EMAIL = process.env.JIRA_EMAIL || '';
 const JIRA_API_TOKEN = process.env.JIRA_API_TOKEN || '';

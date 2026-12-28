@@ -3,6 +3,7 @@
 // Dung de luu du lieu "Case Ho Tro" truc tiep vao code -> khi ghi file se tao 1
 // commit moi -> Render (dang auto-deploy tu GitHub) se tu dong deploy lai.
 
+const fetch = require('./netFetch')('GitHub'); // báo rõ hệ thống nào mất kết nối thay cho "fetch failed"
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const GITHUB_REPO = process.env.GITHUB_REPO || ''; // dang "owner/repo"
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH || 'main';

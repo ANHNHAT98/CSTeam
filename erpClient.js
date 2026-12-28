@@ -4,6 +4,8 @@
 //  2) API key/secret (ERP_API_KEY/ERP_API_SECRET) -> header "Authorization: token key:secret", KHONG tao phien dang nhap
 //     nen khong lam ai bi dang xuat. Uu tien dung cach nay neu co the (key tao trong ERP: User > API Access > Generate Keys).
 
+const relay = require('./erpRelay'); // có ERP_RELAY_KEY: gọi ERP qua máy đang bật VPN
+const fetch = relay.enabled() ? relay.relayFetch : require('./netFetch')('ERP'); // báo rõ hệ thống nào mất kết nối thay cho "fetch failed"
 const ERP_BASE_URL = (process.env.ERP_BASE_URL || '').replace(/\/+$/, '');
 const ERP_USER = process.env.ERP_USER || '';
 const ERP_PASS = (process.env.ERP_PASS || '').replace(/[\r\n]+$/, ''); // bỏ xuống dòng dính theo khi dán vào Render

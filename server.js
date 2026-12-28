@@ -84,6 +84,9 @@ function requireAuth(req, res, next) {
   next();
 }
 
+/* Trung chuyển ERP qua máy có VPN (erpRelay.js) — chỉ hoạt động khi đặt ERP_RELAY_KEY */
+require('./erpRelay').mount(app, requireAuth);
+
 /* Nơi lưu dữ liệu (PostgreSQL/Supabase, SQL Server, GitHub hoặc local) — trang Cài đặt → 🗄 Lưu trữ dữ liệu */
 app.get('/api/store/status', requireAuth, async (req, res) => {
   res.set('Cache-Control', 'no-store');
