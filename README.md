@@ -326,6 +326,13 @@ trình duyệt, gọi script Python build file, rồi trả file về cho ngư�
 tải xuống. Nếu deploy không qua Docker (chạy thẳng `node server.js`), cần
 tự cài `python3` + `pip install openpyxl` trên máy đó.
 
+- **Chọn sheet:** file có nhiều sheet tên chứa "PAKD" thì lấy sheet đang hiện (sheet ẩn thường là
+  bản báo giá cũ); cùng hiện thì ưu tiên tên đúng `PAKD`. Trang ghi tên sheet cạnh "Doanh thu thuần".
+- **File giờ công (Bước 1):** nhận Detail Timesheet Report (ERP) và Detail Time Log Report (SynergyHub, ngày ở
+  cột "Time Log Date"). Dòng Approval Status = Cancelled / Rejected không được tính. Nạp nhầm file PAKD thì báo rõ.
+- **Cột E luôn là "Thực tế" đã tính.** File theo dõi nhiều tháng (D = T9, E = T10, F = T11...) thì file
+  xuất bỏ các cột từ E tới trước cột Ghi chú, chỉ còn 1 cột E. File gốc không bị đổi.
+
 ## Kết nối ERP (đăng nhập bằng email/mật khẩu, không cần API key)
 
 Module "Ticket dự án → Tra cứu ERP" gọi thẳng erp.hqsoft.vn bằng phiên đăng

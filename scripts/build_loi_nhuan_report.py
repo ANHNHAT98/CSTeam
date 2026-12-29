@@ -28,7 +28,7 @@ import copy
 
 from openpyxl import load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-from openpyxl.utils import get_column_letter
+from openpyxl.utils import column_index_from_string, get_column_letter
 
 
 def find_row_by_col_a_letter(ws, letter, max_row=80):
@@ -99,6 +99,70 @@ def flatten_cross_sheet_formulas(ws_formula, ws_value, max_row=80, max_col=10):
                 cell.value = cached if cached is not None else 0
 
 
+def pick_profit_sheet(wb):
+    """Chọn sheet PAKD — CÙNG quy tắc với findProfitSheet() ở crs-loi-nhuan-du-an.html:
+    ưu tiên sheet đang hiện (sheet ẩn thường là bản báo giá cũ), rồi tới tên đúng "PAKD"."""
+    names = [n for n in wb.sheetnames if 'PAKD' in n.upper()]
+    if not names:
+        raise ValueError('Không tìm thấy sheet PAKD trong file.')
+    shown = [n for n in names if wb[n].sheet_state == 'visible'] or names
+    return 'PAKD' if 'PAKD' in shown else shown[0]
+
+
+def find_month_columns(ws, max_row=30, max_col=40):
+    """Trả (dòng tiêu đề, cột cuối trước cột Ghi chú). File theo dõi nhiều tháng có
+    D, E, F... là T9, T10, T11...; mẫu chuẩn chỉ có D (Kế hoạch) và E (Thực tế)."""
+    for r in range(1, max_row + 1):
+        if 'khoản mục' in str(ws.cell(row=r, column=2).value or '').lower():
+            last = 4
+            for c in range(5, max_col + 1):
+                h = str(ws.cell(row=r, column=c).value or '').strip().lower()
+                if not h or 'ghi chú' in h:
+                    break
+                last = c
+            return r, last
+    return None, 5
+
+
+def drop_columns(ws, ws_value, first, count):
+    """Xoá `count` cột từ cột `first`. openpyxl chỉ dời ô, nên tự dời thêm ô gộp và độ
+    rộng cột; công thức có trỏ tới các cột từ E trở đi được đóng băng thành giá trị trước."""
+    for row in ws.iter_rows():
+        for cell in row:
+            f = cell.value
+            if cell.column == 5 or not (isinstance(f, str) and f.startswith('=')):
+                continue
+            if cell.column > 5 or re.search(r'\$?\b(?:[E-Z]|[A-Z]{2})\$?\d+', f):
+                cell.value = ws_value[cell.coordinate].value
+
+    last = first + count - 1
+    widths = {}
+    for dim in ws.column_dimensions.values():
+        lo = dim.min or column_index_from_string(dim.index)
+        for c in range(lo, min(dim.max or lo, 60) + 1):
+            widths[c] = (dim.width if dim.customWidth else None, dim.hidden)
+    merges = [(m.min_col, m.min_row, m.max_col, m.max_row) for m in ws.merged_cells.ranges]
+    for m in list(ws.merged_cells.ranges):
+        ws.unmerge_cells(str(m))
+
+    ws.delete_cols(first, count)
+
+    left = lambda c: c if c < first else c - count if c > last else first      # mép trái ô gộp
+    right = lambda c: c if c < first else c - count if c > last else first - 1  # mép phải ô gộp
+    for c1, r1, c2, r2 in merges:
+        c1, c2 = left(c1), right(c2)
+        if c2 > c1 or (c2 == c1 and r2 > r1):
+            ws.merge_cells(start_row=r1, start_column=c1, end_row=r2, end_column=c2)
+    ws.column_dimensions.clear()
+    for c, (w, hidden) in sorted(widths.items()):
+        if first <= c <= last:
+            continue
+        dim = ws.column_dimensions[get_column_letter(left(c))]
+        if w:
+            dim.width = w
+        dim.hidden = hidden
+
+
 def set_formula(ws, ref, formula, keep_style_from=None):
     cell = ws[ref]
     cell.value = '=' + formula if not formula.startswith('=') else formula
@@ -128,13 +192,7 @@ def main():
     wb_f = load_workbook(input_path, data_only=False)
     wb_v = load_workbook(input_path, data_only=True)
 
-    if 'PAKD' in wb_f.sheetnames:
-        profit_sheet_name = 'PAKD'
-    else:
-        candidates = [n for n in wb_f.sheetnames if 'PAKD' in n.upper()]
-        if not candidates:
-            raise ValueError('Không tìm thấy sheet PAKD trong file.')
-        profit_sheet_name = candidates[0]
+    profit_sheet_name = pick_profit_sheet(wb_f)
 
     ws_f = wb_f[profit_sheet_name]
     ws_v = wb_v[profit_sheet_name]
@@ -167,6 +225,16 @@ def main():
 
     # ---- Đóng băng công thức liên-sheet (vd Quotation!) thành giá trị, TRƯỚC khi mirror ----
     flatten_cross_sheet_formulas(ws_f, ws_v, max_row=60, max_col=8)
+
+    # ---- File có nhiều cột theo tháng (T9, T10, T11...): chỉ giữ 1 cột E = Thực tế ----
+    header_row, last_col = find_month_columns(ws_f)
+    multi_month = last_col > 5
+    if multi_month:
+        drop_columns(ws_f, ws_v, 6, last_col - 5)
+        ws_f.cell(row=header_row, column=5).value = 'Thực tế'
+        for r in range(header_row + 1, rows_map['profitPct'] + 1):
+            d = ws_f[f'D{r}'].value
+            ws_f[f'E{r}'].value = f'=D{r}' if d not in (None, '') else None
 
     # ---------- Sheet "Chi tiết theo tháng" ----------
     month_sheet_name = 'Chi tiết theo tháng'
@@ -251,14 +319,24 @@ def main():
         f = ws_f[f'D{r}'].value
         if isinstance(f, str) and f.startswith('='):
             set_formula(ws_f, f'E{r}', mirror_formula_to_actual(f))
+        elif isinstance(f, (int, float)) and f and ws_f[f'E{r}'].value in (None, ''):
+            set_formula(ws_f, f'E{r}', f'D{r}')  # Kế hoạch gõ số sẵn → vẫn phải tính vào Thực tế
 
     set_formula(ws_f, f'E{rows_map["labor"]}', f"'{month_sheet_name}'!{total_cost_ref_for_link}")
 
-    for key in ('cost', 'profitBeforeTax', 'tax', 'profitAfterTax', 'profitPct'):
+    m = rows_map
+    standard = {  # dùng khi cột D gõ số sẵn thay vì công thức
+        'cost': f'SUM(E{sum_range[0]}:E{sum_range[1]})',
+        'profitBeforeTax': f'E{m["revenue"]}-E{m["cost"]}',
+        'tax': f'E{m["profitBeforeTax"]}*20%',
+        'profitAfterTax': f'E{m["profitBeforeTax"]}-E{m["tax"]}',
+        'profitPct': f'E{m["profitAfterTax"]}/E{m["revenue"]}',
+    }
+    for key, fallback in standard.items():
         r = rows_map[key]
         f = ws_f[f'D{r}'].value
-        if isinstance(f, str) and f.startswith('='):
-            set_formula(ws_f, f'E{r}', mirror_formula_to_actual(f))
+        is_formula = isinstance(f, str) and f.startswith('=')
+        set_formula(ws_f, f'E{r}', mirror_formula_to_actual(f) if is_formula else fallback)
 
     # Sheet PAKD trong file gốc có thể đang ở trạng thái ẩn (state=hidden) — vì đây
     # là sheet DUY NHẤT còn lại nên phải hiện lên, nếu không Excel sẽ mở file trắng.

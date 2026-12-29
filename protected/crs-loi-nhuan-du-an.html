@@ -134,7 +134,7 @@
 
   <div class="panel">
     <h2>Bước 1 — Lấy Timesheet</h2>
-    <div class="panel-sub">Upload file Detail Timesheet Report (.xlsx, sheet "Query Report") hoặc lấy trực tiếp từ ERP / SynergyHub theo dự án + khoảng ngày.</div>
+    <div class="panel-sub">Upload file Detail Timesheet Report (ERP) hoặc Detail Time Log Report (SynergyHub), .xlsx, hoặc lấy trực tiếp từ ERP / SynergyHub theo dự án + khoảng ngày.</div>
     <div class="ts-tabs">
       <button type="button" class="ts-tab active" id="tsTabUpload">📁 Upload file</button>
       <button type="button" class="ts-tab" id="tsTabErp">🔌 Lấy trực tiếp từ ERP</button>
@@ -143,7 +143,7 @@
 
     <div class="ts-pane" id="tsPaneUpload">
       <div class="dropzone" id="dzTs">
-        <div class="ic">🕒</div><b>Detail Timesheet Report (từ ERP)</b><p>.xlsx — sheet "Query Report"</p>
+        <div class="ic">🕒</div><b>File giờ công (từ ERP hoặc SynergyHub)</b><p>.xlsx — Detail Timesheet Report / Detail Time Log Report</p>
         <input type="file" id="fTs" accept=".xlsx">
       </div>
       <div class="file-pill" id="pillTs"><span class="name" id="nameTs"></span><span class="x" id="xTs">Xóa ✕</span></div>
@@ -226,7 +226,7 @@
     </table>
 
     <div class="summary-grid">
-      <div class="summary-card"><div class="label">Doanh thu thuần</div><div class="value" id="sumRevenue">—</div></div>
+      <div class="summary-card"><div class="label">Doanh thu thuần <span id="sumSheet"></span></div><div class="value" id="sumRevenue">—</div></div>
       <div class="summary-card"><div class="label">Chi phí nhân công (ERP)</div><div class="value" id="sumLabor">—</div></div>
       <div class="summary-card"><div class="label">Tổng chi phí</div><div class="value" id="sumCost">—</div></div>
       <div class="summary-card highlight"><div class="label">Lợi nhuận sau thuế</div><div class="value" id="sumProfit">—</div><div class="note" id="sumProfitPct">—</div></div>
@@ -281,8 +281,11 @@ function updateParseBtn(){
   const hasTimesheet = !!tsWb || !!(tsRows && tsRows.length);
   document.getElementById('parseBtn').disabled = !(pakdWb && hasTimesheet);
 }
+let tsSkipped = 0, tsCancelled = 0; // số dòng thiếu chức danh / giờ / ngày; số giờ đã huỷ
 function readTimesheetRows(){
-  return tsWb ? readTimesheet(tsWb).rows : (tsRows || []);
+  if (!tsWb){ tsSkipped = tsCancelled = 0; return tsRows || []; }
+  const r = readTimesheet(tsWb); tsSkipped = r.skipped; tsCancelled = r.cancelledHours;
+  return r.rows;
 }
 
 /* ---------- chuyển tab Upload file / Lấy từ ERP / SynergyHub ---------- */
@@ -637,32 +640,49 @@ function findHeaderRow(aoa){
   return -1;
 }
 
+/* Đọc file giờ công, nhận 2 mẫu:
+   - ERP "Detail Timesheet Report": From Time là ngày + giờ.
+   - SynergyHub "Detail Time Log Report": From Time chỉ có giờ (hoặc trống), ngày nằm ở "Time Log Date" (MM/DD/YYYY). */
 function readTimesheet(wb){
-  const sheetName = wb.SheetNames.includes('Query Report') ? 'Query Report' : wb.SheetNames[0];
-  const ws = wb.Sheets[sheetName];
-  const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:true});
-  const headerRowIdx = findHeaderRow(aoa);
-  if (headerRowIdx === -1) throw new Error('Không tìm thấy dòng tiêu đề có cột "Designation" và "Hours" trong file Timesheet.');
+  if (wb.SheetNames.some(n => n.toUpperCase().includes('PAKD'))){
+    throw new Error('File ở ô Timesheet (Bước 1) là file PAKD. Hãy nạp file này ở Bước 2, còn Bước 1 cần file giờ công xuất từ ERP / SynergyHub.');
+  }
+  const toAoa = n => XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:null, raw:true});
+  const names = ['Query Report', ...wb.SheetNames.filter(n => n !== 'Query Report')].filter(n => wb.SheetNames.includes(n));
+  let aoa = [], headerRowIdx = -1;
+  for (const n of names){
+    aoa = toAoa(n); headerRowIdx = findHeaderRow(aoa);
+    if (headerRowIdx !== -1) break;
+  }
+  if (headerRowIdx === -1) throw new Error('Không tìm thấy dòng tiêu đề có cột "Designation" và "Hours" trong file Timesheet (Bước 1) — kiểm tra lại có nạp đúng file giờ công xuất từ ERP / SynergyHub không.');
   const header = aoa[headerRowIdx].map(v => String(v||'').trim());
   const idx = {
     designation: header.indexOf('Designation'),
     hours: header.indexOf('Hours'),
-    fromTime: header.indexOf('From Time'),
+    status: header.indexOf('Approval Status'),
+    date: header.indexOf('Time Log Date') >= 0 ? header.indexOf('Time Log Date') : header.indexOf('From Time'),
+  };
+  if (idx.date === -1) throw new Error('File Timesheet không có cột ngày ("From Time" hoặc "Time Log Date").');
+  const body = aoa.slice(headerRowIdx+1).filter(r => r && r[0] != null && String(r[0]).trim() !== 'Total'); // bỏ dòng tổng cuối report
+  const SLASH = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/;
+  // SynergyHub xuất MM/DD/YYYY; nếu có dòng mà số đầu > 12 thì cả file là DD/MM/YYYY.
+  const dayFirst = body.some(r => { const m = SLASH.exec(String(r[idx.date] ?? '')); return m && Number(m[1]) > 12; });
+  const monthOf = v => {
+    const m = v instanceof Date ? null : SLASH.exec(String(v).trim());
+    if (m){ const mm = Number(dayFirst ? m[2] : m[1]); return mm >= 1 && mm <= 12 ? `${m[3]}-${String(mm).padStart(2,'0')}` : null; }
+    const d = v instanceof Date ? v : new Date(v);
+    return isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
   };
   const rows = [];
-  for (let r = headerRowIdx+1; r < aoa.length; r++){
-    const row = aoa[r];
-    if (!row || row[0] == null) continue;
-    if (String(row[0]).trim() === 'Total') continue; // dòng tổng cuối report
-    const desig = idx.designation>=0 ? row[idx.designation] : null;
-    const hours = idx.hours>=0 ? Number(row[idx.hours])||0 : 0;
-    const ft = idx.fromTime>=0 ? row[idx.fromTime] : null;
-    if (!desig || !hours || !ft) continue;
-    const d = (ft instanceof Date) ? ft : new Date(ft);
-    if (isNaN(d.getTime())) continue;
-    rows.push({ designation: String(desig).trim(), hours, monthKey: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` });
-  }
-  return { rows };
+  let skipped = 0, cancelledHours = 0;
+  body.forEach(row => {
+    const desig = row[idx.designation], hours = Number(row[idx.hours]) || 0, v = row[idx.date];
+    if (idx.status >= 0 && /^(cancel|reject)/i.test(String(row[idx.status] || '').trim())){ cancelledHours += hours; return; } // giờ đã huỷ / bị từ chối không phải chi phí
+    const monthKey = v == null || v === '' ? null : monthOf(v);
+    if (!desig || !hours || !monthKey){ skipped++; return; }
+    rows.push({ designation: String(desig).trim(), hours, monthKey });
+  });
+  return { rows, skipped, cancelledHours };
 }
 
 function detectTiers(rows){
@@ -813,10 +833,14 @@ function runCalculation(rows){
 }
 
 function findProfitSheet(wb){
-  if (wb.SheetNames.includes('PAKD')) return 'PAKD';
-  const found = wb.SheetNames.find(n => n.toUpperCase().includes('PAKD'));
-  if (found) return found;
-  throw new Error('Không tìm thấy sheet "PAKD" trong file — kiểm tra lại file PAKD đã nạp đúng chưa.');
+  // Ưu tiên sheet đang HIỆN: file có thể còn 1 sheet "PAKD" ẩn là bản báo giá cũ.
+  // Cùng quy tắc với pick_profit_sheet() trong scripts/build_loi_nhuan_report.py.
+  const names = wb.SheetNames.filter(n => n.toUpperCase().includes('PAKD'));
+  const meta = (wb.Workbook && wb.Workbook.Sheets) || [];
+  const visible = names.filter(n => !(meta[wb.SheetNames.indexOf(n)] || {}).Hidden);
+  const shown = visible.length ? visible : names;
+  if (shown.length) return shown.includes('PAKD') ? 'PAKD' : shown[0];
+  throw new Error(`Không tìm thấy sheet "PAKD" trong file ở Bước 2 (${wb.SheetNames.slice(0,3).join(', ')}) — kiểm tra lại có nạp nhầm file giờ công không.`);
 }
 
 function renderResult(res){
@@ -831,6 +855,7 @@ function renderResult(res){
   const foot = document.getElementById('breakdownFoot');
   foot.innerHTML = `<td>Tổng</td>${res.tiersUsed.map(()=>'<td></td>').join('')}<td class="num">${formatVnd(res.totalLabor)}</td>`;
 
+  document.getElementById('sumSheet').textContent = `· sheet ${res.profitSheetName}`;
   document.getElementById('sumRevenue').textContent = formatVnd(res.revenue);
   document.getElementById('sumLabor').textContent = formatVnd(res.totalLabor);
   document.getElementById('sumCost').textContent = formatVnd(res.totalCost);
@@ -848,7 +873,7 @@ function renderResult(res){
   }
 
   document.getElementById('resultPanel').style.display = 'block';
-  setStatus('Tính xong.', 'ok');
+  setStatus('Tính xong.' + (tsSkipped ? ` ⚠ ${tsSkipped} dòng trong file giờ công bị bỏ qua (thiếu chức danh / giờ / ngày).` : '') + (tsCancelled ? ` Không tính ${tsCancelled} giờ đã huỷ / bị từ chối.` : ''), 'ok');
 }
 
 function formatVnd(n){
