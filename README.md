@@ -392,6 +392,19 @@ Render trả phí (không bị "ngủ") hoặc tự host trên máy/server luôn
 - Chỉ nhận trường có trong DocType Ticket, bỏ qua trường chỉ-đọc/hệ thống; kiểm tra trường bắt buộc; chặn tạo trùng (cùng Project + Subject trong 2 phút).
 - Cần tài khoản ERP có quyền **Create** trên DocType Ticket. Mặc định ticket ghi người tạo là `ERP_USER`.
 
+### Mở form ERP đã điền sẵn (không cần API)
+
+- Nút **Mở trên ERP ↗** (ở form và ở từng dòng của bảng nhiều ticket) mở `/app/ticket/new?<trường>=<giá trị>` ở tab mới; người dùng kiểm tra rồi tự bấm **Save**, ticket đứng tên tài khoản ERP của họ. Tool không ghi gì vào ERP.
+- Không truyền được qua link: **Products**, ảnh / file, người xử lý → làm tay trên ERP. Customer do ERP tự lấy theo Project.
+- ERP từ chối link khoảng 5.000 ký tự; mô tả dài thì tool chép vào clipboard (giữ định dạng) để dán vào ô Description.
+- Phải đăng nhập ERP trước; ERP bỏ mất nội dung điền sẵn khi chuyển qua trang đăng nhập.
+- Khi không kết nối được ERP, trang dùng bản chụp `erp-ticket-form.json` (cấu trúc form + danh sách Request Type, Products, Region...). ERP đổi trường hoặc danh sách chọn thì cập nhật file này.
+
+**Tab Task SynergyHub** cũng có nút này, mở form chuẩn `/app/sh-task/new` vì popup của SynergyHub không nhận dữ liệu qua link:
+
+- Không gửi Task Type (form ERP báo lỗi `get_task_type_info`); Priority trên form ERP về `Medium`. Tool nhắc chọn tay hai ô này, người được giao và ảnh.
+- Mất kết nối ERP: dán link dự án để mở form tối thiểu; loại task lấy từ `SH_TYPES_OFFLINE` trong `server.js`; epic, sprint chọn trên ERP.
+
 ### Ghi nhận người tạo thay mặt (không cần mật khẩu)
 
 Chọn email người tạo trên trang Tạo Ticket (danh sách trong `ticket-creators.json`).

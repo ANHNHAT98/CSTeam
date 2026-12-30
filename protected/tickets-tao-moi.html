@@ -135,6 +135,7 @@
   </div>
 
   <div id="tabErp">
+  <div id="offline"></div>
 
   <div class="panel aic" id="aicErp"></div>
 
@@ -161,6 +162,7 @@
       <div class="actions" style="margin-top:12px">
         <button class="btn sec" id="btnBulkCheck">Kiểm tra tất cả</button>
         <button class="btn" id="btnBulkCreate">Tạo tất cả</button>
+        <span class="hint" style="align-self:center">Hoặc bấm <b>Mở trên ERP ↗</b> ở từng dòng.</span>
       </div>
     </div>
   </div>
@@ -195,8 +197,10 @@
     <div class="actions" style="margin-top:20px">
       <button class="btn sec" id="btnCheck" disabled>Kiểm tra (không gửi)</button>
       <button class="btn" id="btnCreate" disabled>Tạo ticket</button>
+      <button class="btn sec" id="btnErpOpen" disabled title="Mở form tạo ticket của ERP đã điền sẵn, bạn kiểm tra rồi tự bấm Save">Mở trên ERP ↗</button>
       <button class="btn sec" id="btnReset" disabled>Xoá form</button>
     </div>
+    <div class="hint" style="margin-top:8px"><b>Mở trên ERP</b>: form ticket của ERP mở ở tab mới, đã điền sẵn. Bạn chọn Products, kiểm tra rồi bấm Save. Cần đăng nhập ERP trước trong trình duyệt này; người tạo là tài khoản ERP của bạn.</div>
     <div id="result"></div>
   </div>
   </div><!-- /tabErp -->
@@ -214,6 +218,7 @@
       </div>
       <div class="hint" id="shProjHint">Đang tải danh sách dự án từ SynergyHub…</div>
       <div class="sh-proj" id="shProjInfo"></div>
+      <div id="shOffline"></div>
     </div>
 
     <div class="panel aic" id="aicShub" hidden></div>
@@ -267,6 +272,7 @@
       <div class="actions" style="margin-top:20px">
         <button class="btn sec" id="shCheck">Kiểm tra (không gửi)</button>
         <button class="btn" id="shCreate">Tạo task</button>
+        <button class="btn sec" id="shErpOpen" type="button" title="Mở form SH Task của ERP đã điền sẵn, bạn kiểm tra rồi tự bấm Save">Mở trên ERP ↗</button>
         <button class="btn sec" id="shReset">Xoá form</button>
       </div>
       <p class="hint" style="margin:10px 0 0">Task được tạo bằng tài khoản ERP của server (giống khi bấm tạo trên SynergyHub), người tạo trên SynergyHub là tài khoản đó.</p>
@@ -448,7 +454,7 @@ function build(meta){
     inp.addEventListener('blur', addPending);
     inp.addEventListener('change', ()=>{ /* chọn từ datalist */ });
   });
-  ['btnCheck','btnCreate','btnReset'].forEach(b=>$(b).disabled=false);
+  ['btnCheck','btnCreate','btnReset','btnErpOpen'].forEach(b=>$(b).disabled=false);
   if(LOCKED) applyAutofill();
 }
 
@@ -533,6 +539,84 @@ async function send(dry, force){
     if(e.data && Array.isArray(e.data.missing) && e.data.missing.some(m=>/customer/i.test(m))) revealCustomer('Server không tự lấy được Customer — chọn Customer bên dưới.');
     show('err', esc(e.message));
   }finally{ btns.forEach(b=>$(b).disabled=false); }
+}
+
+/* ===== Mở form tạo ticket của ERP đã điền sẵn (không cần API): /app/ticket/new?<trường>=<giá trị> =====
+   ERP từ chối link dài khoảng 5.000 ký tự → mô tả dài thì chép vào clipboard (giữ định dạng) để dán.
+   Products là bảng chọn nhiều, link không truyền được → nhắc chọn tay. Customer do ERP tự lấy theo Project. */
+const ERP_URL_MAX = 3800;
+const ERP_SKIP = new Set(['naming_series','status','customer','description']);
+function copyRich(html){   // chép ngay trong lúc bấm, trước khi mở tab mới (mở tab rồi thì trình duyệt không cho chép nữa)
+  const box = document.createElement('div'); box.innerHTML = html.replace(/<\/(p|li|h4)>/g,'$&\n').replace(/<br>/g,'');
+  const text = box.textContent.trim();
+  const on = e=>{ e.preventDefault(); e.stopImmediatePropagation(); e.clipboardData.setData('text/html',html); e.clipboardData.setData('text/plain',text); };
+  document.addEventListener('copy', on, true);
+  try{ return document.execCommand('copy'); }catch(_){ return false; }finally{ document.removeEventListener('copy', on, true); }
+}
+function erpNewUrl(fields){
+  const p = [];
+  Object.entries(fields).forEach(([k,v])=>{ if(!ERP_SKIP.has(k) && !Array.isArray(v) && v!=='' && v!=null) p.push(encodeURIComponent(k)+'='+encodeURIComponent(v)); });
+  return erpFitUrl(state.meta.erpUrl+'/app/ticket/new?'+p.join('&'), fields.description);
+}
+/** Mô tả ngắn thì đi theo link, dài quá giới hạn của ERP thì trả riêng để chép. */
+function erpFitUrl(base, html){
+  const desc = String(html||'').replace(/^<div class="ql-editor read-mode">([\s\S]*)<\/div>$/,'$1');
+  const full = desc ? base+'&description='+encodeURIComponent(desc) : base;
+  return full.length<=ERP_URL_MAX ? { url:full, desc:'' } : { url:base, desc };
+}
+function erpOpenTab({ url, desc }){
+  if(url.length>ERP_URL_MAX) throw new Error('Nội dung các ô (chưa kể mô tả) quá dài để mở bằng link, hãy rút ngắn bớt.');
+  const copied = desc ? copyRich(desc) : false;
+  const w = window.open(url, '_blank');
+  if(!w) throw new Error('Trình duyệt chặn mở tab mới. Hãy cho phép cửa sổ bật lên cho trang này rồi bấm lại.');
+  w.opener = null;
+  return { desc, copied };
+}
+const erpDescTodo = copied => copied ? 'Bấm vào ô <b>Description</b> rồi dán (Ctrl+V / Cmd+V), mô tả dài nên đã được chép sẵn' : '<b>Mô tả quá dài và trình duyệt không cho chép tự động</b>, hãy chép tay từ form bên trên sang ô Description';
+const erpTodoHtml = (what, todo) => 'Đã mở form trên ERP, <b>chưa tạo '+what+'</b>. Còn lại:<ol style="margin:6px 0 6px 20px;padding:0">'+todo.map(x=>'<li>'+x+'</li>').join('')+'</ol>Nếu ERP hiện trang đăng nhập: đăng nhập xong hãy bấm lại nút này, vì ERP làm mất nội dung điền sẵn.';
+/** Trả về lời nhắc các bước còn lại (HTML), hoặc ném lỗi. */
+function openOnErp(fields, files){
+  if(!state.meta.erpUrl) throw new Error('Server chưa cấu hình địa chỉ ERP (ERP_BASE_URL).');
+  const { desc, copied } = erpOpenTab(erpNewUrl(fields));
+  const prods = Object.entries(fields).filter(([,v])=>Array.isArray(v)).flatMap(([,v])=>v.map(r=>Object.values(r)[0]));
+  const todo = [];
+  if(desc) todo.push(erpDescTodo(copied));
+  todo.push('Chọn <b>Products</b>'+(prods.length?': <b>'+prods.map(esc).join(', ')+'</b>':''));
+  if(files) todo.push('Kéo '+files+' ảnh / file vào ticket');
+  todo.push('Kiểm tra rồi bấm <b>Save</b>');
+  return { html:erpTodoHtml('ticket', todo), prods };
+}
+$('btnErpOpen').onclick = ()=>{
+  const badTime = document.querySelector('.dt-t.bad');
+  if(badTime){ badTime.focus(); show('err','Giờ không hợp lệ — nhập dạng 24 giờ HH:mm, ví dụ 17:30 (hoặc để trống).'); return; }
+  try{
+    const r = openOnErp(collect(), attachments.length); show('info', r.html);
+    const q = queue.includes(FORM_Q) ? FORM_Q : null; if(q){ formSave(); q.status='opened'; q.msg='↗ đã mở trên ERP, nhớ bấm Save'; renderBulk(); }
+  }catch(e){ show('err', esc(e.message)); }
+};
+/** Lấy sẵn giá trị mặc định theo dự án cho từng dòng (lúc bấm mở ERP không kịp hỏi server vì trình duyệt sẽ chặn tab mới). */
+async function prepDefaults(list){
+  for(const q of list){
+    if(q.auto || !queue.includes(q)) continue;
+    try{
+      const r = await api('/api/erp/ticket-defaults',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:jsonToPayload(q.data).fields})});
+      q.auto = {}; (r.autofilled||[]).forEach(a=>{ q.auto[a.fieldname] = a.value; });
+    }catch(_){ /* không có mặc định thì người dùng điền trên ERP */ }
+  }
+}
+function openRowOnErp(q){
+  formSave();
+  try{
+    const m = q.media ? q.media.images.length + q.media.videos.length : 0;
+    const r = openOnErp(q.form ? q.form.fields : { ...(q.auto||{}), ...jsonToPayload(q.data).fields }, m);
+    q.status='opened'; q.msg='↗ đã mở trên ERP, nhớ bấm Save'; $('aiMsg').innerHTML='<div class="msg info"><b>'+esc(q.data.subject||'')+'</b><br>'+r.html+'</div>';
+  }catch(e){ q.status='error'; q.msg='✗ '+e.message; }
+  renderBulk();
+}
+function offlineNote(){
+  if(!state.meta.offline) return;
+  $('offline').innerHTML = `<div class="msg info"><b>Tool chưa kết nối được ERP</b>, nên nút Tạo ticket tạm thời không chạy. Soạn ticket như bình thường rồi bấm <b>Mở trên ERP ↗</b>: form ERP mở ra đã điền sẵn, bạn bấm Save.<div class="hint" style="margin-top:4px">Lý do: ${esc(String(state.meta.offlineReason||'').slice(0,240))}</div></div>`;
+  ['btnErpOpen','btnCreate'].forEach((b,i)=>$(b).classList.toggle('sec', i===1));
 }
 
 $('btnCheck').onclick = ()=>send(true);
@@ -669,6 +753,7 @@ function updateCustomerUi(){
   const v = $(fid(cf)).value.trim();
   const ph=$('projHint'); if(!ph) return;
   if(v){ ph.textContent = 'Cố định theo dự án '+PROJECT_LABELS[LOCKED]+' — Customer tự động: '+v; }
+  else if(state.meta.offline) ph.textContent = 'Cố định theo dự án '+PROJECT_LABELS[LOCKED]+' — Customer: ERP tự điền theo dự án khi bấm Mở trên ERP';
   else revealCustomer('Chưa lấy được Customer theo dự án — chọn Customer bên dưới (hoặc cấu hình customer cho dự án trong ERP_TICKET_DEFAULTS).');
 }
 /** Gợi ý Contact theo email / tên người báo (mục "Người liên hệ"). Chỉ hiện khi ô Contact còn trống. */
@@ -770,9 +855,10 @@ function renderBulk(){
     queue.map((q,i)=>{
       const d = q.data;
       const col = q.status==='created'?'var(--success)':(q.status==='error'||q.status==='dup')?'var(--danger)':'var(--muted)';
-      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.project||'')}</td><td>${esc(d.subject||'')}${q.src?`<div class="hint">${esc(q.src)}</div>`:''}</td><td>${esc(d.priority||'')}</td><td>${mediaCell(q,i,attachments.some(a=>!a.auto),true)}</td><td style="color:${col}">${esc(q.msg||'chưa gửi')}</td><td style="white-space:nowrap"><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button>${q.status==='created'?'':` <button class="btn sec" type="button" style="padding:4px 9px;font-size:12px" data-rm="${i}" title="Bỏ khỏi bảng, không tạo ticket này">×</button>`}</td></tr>`;
+      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.project||'')}</td><td>${esc(d.subject||'')}${q.src?`<div class="hint">${esc(q.src)}</div>`:''}</td><td>${esc(d.priority||'')}</td><td>${mediaCell(q,i,attachments.some(a=>!a.auto),true)}</td><td style="color:${col}">${esc(q.msg||'chưa gửi')}</td><td style="white-space:nowrap"><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button>${q.status==='created'?'':` <button class="btn sec" type="button" style="padding:4px 10px;font-size:12px" data-erp="${i}">Mở trên ERP ↗</button> <button class="btn sec" type="button" style="padding:4px 9px;font-size:12px" data-rm="${i}" title="Bỏ khỏi bảng, không tạo ticket này">×</button>`}</td></tr>`;
     }).join('');
   tbl.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>formOpen(queue[Number(b.dataset.i)]));
+  tbl.querySelectorAll('button[data-erp]').forEach(b=>b.onclick=()=>{ if(!BULK_BUSY) openRowOnErp(queue[Number(b.dataset.erp)]); });
   tbl.querySelectorAll('button[data-rm]').forEach(b=>b.onclick=()=>{ if(BULK_BUSY) return; const q=queue.splice(Number(b.dataset.rm),1)[0]; if(q===FORM_Q) $('btnReset').click(); renderBulk(); });
   if($('bulkVid')) $('bulkVid').onchange = e=>{ vids.forEach(q=>{ q.sendVid=e.target.checked; }); renderBulk(); };
   wireMedia(tbl, queue, retryMedia);
@@ -786,10 +872,12 @@ async function bulkRun(dry){
   const shared = attachments.filter(a=>!a.auto);
   if(!dry && shared.length && !queue.some(q=>q.attach && q.status!=='created') && !confirm('Có '+shared.length+' file đính kèm chung nhưng chưa tick "gửi kèm" / "ảnh chung" ở ticket nào nên sẽ KHÔNG đính kèm vào ticket nào. Vẫn tạo các ticket?')) return;
   if(!$('creator').value){ $('aiMsg').innerHTML='<div class="msg err">Chọn người tạo ticket.</div>'; return; }
+  const opened = queue.filter(q=>q.status==='opened').length;   // đã mở form trên ERP: có thể người dùng đã Save → không tự tạo lần nữa
+  const skipOpened = !dry && opened && !confirm(opened+' ticket đã được mở trên ERP. Nếu bạn đã bấm Save ở đó thì tạo nữa sẽ bị trùng.\n\nBấm OK để tạo cả các ticket đó, Cancel để bỏ qua chúng.');
   const btns=['btnBulkCheck','btnBulkCreate','btnLoadJson','btnCreate']; btns.forEach(b=>$(b).disabled=true); BULK_BUSY = true;
   let allAttached = true, anyAttach = false;
   for(const q of [...queue]){
-    if(q.status==='created') continue;
+    if(q.status==='created' || (q.status==='opened' && (dry || skipOpened))) continue;
     const fields = q.form ? q.form.fields : jsonToPayload(q.data).fields;
     try{
       const r = await api('/api/erp/tickets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields,dry_run:dry,creator_email:$('creator').value,assign_to:assignList,assign_group:assignGroupParam()})});
@@ -827,7 +915,7 @@ $('btnLoadJson').onclick = ()=>{
     applyAutofill().then(done=>{ refreshContactSuggest(); if(done.length) $('aiMsg').innerHTML = `<div class="msg ok">Đã nạp 1 ticket vào form bên dưới — xem lại rồi bấm Kiểm tra / Tạo ticket.${note}${autoText(done)}</div>`; });
   }else{
     queue = arr.map(d=>({data:d,status:'new',msg:''}));
-    $('bulk').style.display='block'; renderBulk();
+    $('bulk').style.display='block'; renderBulk(); prepDefaults([...queue]);
     $('aiMsg').innerHTML = `<div class="msg ok">Đã nạp ${arr.length} ticket. Bấm <b>Kiểm tra tất cả</b> trước, rồi <b>Tạo tất cả</b>.${note}</div>`;
   }
 };
@@ -1064,7 +1152,7 @@ async function initCreators(){
 }
 initCreators().then(restoreGroup);
 
-api('/api/erp/ticket-meta').then(m=>{ build(m); $('btnLoadJson').disabled=false; }).catch(e=>{
+api('/api/erp/ticket-meta').then(m=>{ build(m); offlineNote(); $('btnLoadJson').disabled=false; }).catch(e=>{
   $('loading').innerHTML = `<div class="msg err">Không tải được cấu trúc form: ${esc(e.message)}</div>`;
 });
 
@@ -1082,6 +1170,9 @@ function showTab(which){
 $('tabBtnErp').onclick = ()=>showTab('erp');
 $('tabBtnShub').onclick = ()=>showTab('shub');
 function shMsg(kind, html){ $('shResult').innerHTML = `<div class="msg ${kind}">${html}</div>`; }
+const SH_KNOWN = 'shTaskKnown';
+function shKnown(){ try{ const l = JSON.parse(localStorage.getItem(SH_KNOWN)||'[]'); return Array.isArray(l) ? l.filter(p=>p&&p.id&&p.label) : []; }catch(_){ return []; } }
+function shRemember(p){ if(!p.id) return; const old = shKnown(); const was = old.find(x=>x.id===p.id); const label = p.name!==p.id ? p.name : (was ? was.label : p.id); try{ localStorage.setItem(SH_KNOWN, JSON.stringify([{ id:p.id, label }, ...old.filter(x=>x.id!==p.id)].slice(0,40))); }catch(_){} }
 async function shLoadProjects(){
   SH.projects = [];
   try{
@@ -1090,7 +1181,7 @@ async function shLoadProjects(){
     SH.projects = all.filter(p=>!/^completed$/i.test(String(p.status||'').trim())); // bỏ dự án đã Completed
     $('shProjHint').textContent = `${SH.projects.length} dự án đang chạy trên SynergyHub (đã ẩn ${all.length-SH.projects.length} dự án Completed). Gõ để lọc, hoặc dán link dự án.`;
     if(document.activeElement===$('shProject')) shListOpen();
-  }catch(e){ $('shProjHint').innerHTML = `Không tải được danh sách dự án (${esc(e.message)}). Vẫn có thể dán link/ID dự án rồi bấm Mở.`; }
+  }catch(e){ SH.projects = shKnown(); $('shProjHint').innerHTML = `Không tải được danh sách dự án (${esc(String(e.message).slice(0,200))}). Hãy dán link dự án SynergyHub rồi bấm Mở${SH.projects.length?', hoặc chọn dự án đã mở trước đây trên máy này':''}.`; }
 }
 /* Combobox dự án: dự án của khách hàng đang mở (theo menu) lên nhóm đầu, gõ để lọc (không phân biệt dấu/hoa thường) */
 const shNorm = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
@@ -1137,7 +1228,7 @@ function shRenderSprints(){
 }
 function shRenderMembers(){
   const f = SH.form;
-  $('shMembers').innerHTML = f.members.length ? f.members.map(m=>`<button type="button" data-u="${esc(m.user)}" class="${SH.picked.has(m.user)?'on':''}" title="${esc(m.user)}">${esc(m.name||m.user)}${m.role?` <small>${esc(m.role)}</small>`:''}</button>`).join('') : '<span class="hint">Dự án chưa có thành viên nào trên SynergyHub.</span>';
+  $('shMembers').innerHTML = f.members.length ? f.members.map(m=>`<button type="button" data-u="${esc(m.user)}" class="${SH.picked.has(m.user)?'on':''}" title="${esc(m.user)}">${esc(m.name||m.user)}${m.role?` <small>${esc(m.role)}</small>`:''}</button>`).join('') : `<span class="hint">${f.offline?'Chưa đọc được thành viên dự án. Chọn người được giao trên ERP / SynergyHub.':'Dự án chưa có thành viên nào trên SynergyHub.'}</span>`;
 }
 $('shMembers').onclick = e=>{ const b = e.target.closest('button[data-u]'); if(!b) return; const u=b.dataset.u; SH.picked.has(u)?SH.picked.delete(u):SH.picked.add(u); shRenderMembers(); };
 $('shEpic').onchange = shRenderSprints;
@@ -1149,11 +1240,12 @@ async function shOpen(){
   try{
     const f = await api('/api/synergyhub/task-form?project='+encodeURIComponent(id));
     if(SH.form && SH.form.project.id!==f.project.id) shDropImgs([...shImgs]); // ảnh của dự án trước
-    SH.form = f; SH.picked = new Set();
+    SH.form = f; SH.picked = new Set(); SH.want = [];
     $('shProject').value = f.project.id;
     try{ localStorage.setItem(SH_KEY, f.project.id); }catch(_){}
+    shRemember(f.project); shOfflineNote();
     const u = new URL(location.href); u.searchParams.set('tab','shub'); u.searchParams.set('shproject', f.project.id); history.replaceState(null,'',u);
-    $('shProjInfo').innerHTML = `Dự án: <b>${esc(f.project.name)}</b>${f.project.name!==f.project.id?` <code>${esc(f.project.id)}</code>`:''}${f.project.type?' · '+esc(f.project.type):''}${f.project.status?' · '+esc(f.project.status):''} · ${f.members.length} thành viên · ${f.epics.length} epic · ${f.sprints.length} sprint đang mở`;
+    $('shProjInfo').innerHTML = f.offline ? `Dự án: <b>${esc(f.project.id)}</b> · chưa kiểm tra được với SynergyHub, hãy chắc chắn ID đúng như trong link dự án` : `Dự án: <b>${esc(f.project.name)}</b>${f.project.name!==f.project.id?` <code>${esc(f.project.id)}</code>`:''}${f.project.type?' · '+esc(f.project.type):''}${f.project.status?' · '+esc(f.project.status):''} · ${f.members.length} thành viên · ${f.epics.length} epic · ${f.sprints.length} sprint đang mở`;
     $('shType').innerHTML = opt('','— Chọn loại —') + f.types.map(t=>opt(t,t,false)).join('');
     $('shPriority').innerHTML = f.priorities.map(p=>opt(p,p,p==='Medium')).join('');
     $('shStatus').innerHTML = f.statuses.map(s=>opt(s,s,s==='Open')).join('');
@@ -1218,9 +1310,56 @@ async function shSend(dry, force){
     } else shMsg('err', esc(e.message));
   }finally{ SH.busy = false; $('shCheck').disabled = $('shCreate').disabled = false; }
 }
+/* ===== Mở form SH Task của ERP đã điền sẵn (không cần API). Popup của SynergyHub không nhận dữ liệu qua link nên dùng form chuẩn của ERP.
+   Không gửi Task Type: form ERP báo lỗi get_task_type_info khi mở kèm loại task (30/12/2026). Priority form ERP trả về Medium → nhắc chọn tay. */
+function openTaskOnErp(d, imgs){
+  const f = SH.form;
+  if(!f.erpUrl) throw new Error('Server chưa cấu hình địa chỉ ERP (ERP_BASE_URL).');
+  if(!String(d.subject||'').trim()) throw new Error('Nhập tiêu đề task (Subject).');
+  if(d.exp_start_date && d.exp_end_date && d.exp_end_date<d.exp_start_date) throw new Error('Ngày kết thúc dự kiến phải sau ngày bắt đầu.');
+  const p = { subject:d.subject.trim(), project:f.project.id, priority:d.priority, exp_start_date:d.exp_start_date, exp_end_date:d.exp_end_date, expected_time:d.expected_time, story_points:Number(d.story_points)?d.story_points:'', sh_epic:d.sh_epic, sh_sprint:d.sh_sprint };
+  const q = Object.entries(p).filter(([,v])=>v!=='' && v!=null).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+  const { desc, copied } = erpOpenTab(erpFitUrl(f.erpUrl+'/app/sh-task/new?'+q, String(d.description||'').trim() ? wrapDesc(d.description) : ''));
+  const todo = [];
+  if(desc) todo.push(erpDescTodo(copied));
+  todo.push('Chọn <b>Task Type</b>'+(d.sh_task_type?': <b>'+esc(d.sh_task_type)+'</b>':'')+' (nếu ERP báo lỗi <code>get_task_type_info</code> thì đóng thông báo)');
+  if(d.priority && d.priority!=='Medium') todo.push('Xem lại <b>Priority</b>: <b>'+esc(d.priority)+'</b> (form ERP hay tự về Medium)');
+  if(d.status && d.status!=='Open') todo.push('Chọn <b>Status</b>: <b>'+esc(d.status)+'</b>');
+  const ep = f.epics.find(e=>e.id===d.sh_epic), sp = f.sprints.find(x=>x.id===d.sh_sprint);
+  if(ep || sp) todo.push('Kiểm tra '+[ep?'Epic: <b>'+esc(ep.title)+'</b>':'', sp?'Sprint: <b>'+esc(sp.title)+'</b>':''].filter(Boolean).join(', '));
+  (d.want||[]).forEach(w=>todo.push('Chọn '+esc(w)));
+  if(f.offline && !(d.want||[]).some(w=>/^Sprint/.test(w))) todo.push('Chọn <b>Epic / Sprint</b> nếu có');
+  const who = (d.assignees||[]).map(u=>{ const m = f.members.find(x=>x.user===u); return m ? (m.name||u) : u; });
+  if(who.length) todo.push('Giao cho: <b>'+who.map(esc).join(', ')+'</b>'); else if(!(d.want||[]).some(w=>/^Người/.test(w))) todo.push('Chọn <b>người được giao</b>');
+  if(imgs) todo.push('Thêm '+imgs+' ảnh vào task');
+  todo.push('Kiểm tra ngày, Expected Time rồi bấm <b>Save</b>');
+  return erpTodoHtml('task', todo);
+}
+const SH_OPENED = '↗ đã mở trên ERP, nhớ bấm Save';
+$('shErpOpen').onclick = ()=>{
+  if(SH.busy || !SH.form) return;
+  const q = shQueue.includes(SH_FORM_Q) ? SH_FORM_Q : null;
+  try{
+    shMsg('info', openTaskOnErp({ ...shCollect(), want:q ? q.data.want : SH.want }, shImgs.length));
+    if(q){ shFormSave(); q.status='opened'; q.msg=SH_OPENED; shRenderBulk(); }
+  }catch(e){ shMsg('err', esc(e.message)); }
+};
+function shOpenRow(q){
+  if(SH.busy) return; shFormSave();
+  try{
+    const html = openTaskOnErp(q.data, (q.media && q.sendImg!==false ? q.media.images.length : 0) + (q.attach ? shImgs.filter(a=>!a.auto).length : 0));
+    q.status='opened'; q.msg=SH_OPENED; $('shAiMsg').innerHTML='<div class="msg info"><b>'+esc(q.data.subject)+'</b><br>'+html+'</div>';
+  }catch(e){ q.status='error'; q.msg='✗ '+e.message; }
+  shRenderBulk();
+}
+function shOfflineNote(){
+  const off = Boolean(SH.form && SH.form.offline);
+  $('shOffline').innerHTML = off ? `<div class="msg info"><b>Tool chưa kết nối được SynergyHub</b>, nên nút Tạo task tạm thời không chạy. Soạn task như bình thường rồi bấm <b>Mở trên ERP ↗</b>: form SH Task mở ra đã điền sẵn, bạn bấm Save.<div class="hint" style="margin-top:4px">Lý do: ${esc(String(SH.form.offlineReason||'').slice(0,240))}</div></div>` : '';
+  $('shErpOpen').classList.toggle('sec', !off); $('shCreate').classList.toggle('sec', off);
+}
 $('shCheck').onclick = ()=>shSend(true);
 $('shCreate').onclick = ()=>shSend(false);
-$('shReset').onclick = ()=>{ SH_FORM_Q=null; ['shSubject','shDesc','shStart','shEnd','shHours'].forEach(i=>$(i).value=''); $('shPoints').value='0'; $('shType').value=''; $('shPriority').value='Medium'; $('shStatus').value='Open'; $('shEpic').value=''; shRenderSprints(); SH.picked=new Set(); shRenderMembers(); shDropImgs([...shImgs]); $('shResult').innerHTML=''; };
+$('shReset').onclick = ()=>{ SH_FORM_Q=null; ['shSubject','shDesc','shStart','shEnd','shHours'].forEach(i=>$(i).value=''); $('shPoints').value='0'; $('shType').value=''; $('shPriority').value='Medium'; $('shStatus').value='Open'; $('shEpic').value=''; shRenderSprints(); SH.picked=new Set(); SH.want=[]; shRenderMembers(); shDropImgs([...shImgs]); $('shResult').innerHTML=''; };
 /* ===== AI gen task: hướng dẫn dựng theo dự án + nạp JSON (1 task → form, nhiều task → bảng) ===== */
 function shPrefix(f){ const id = String(f.project.id||''); const k = LOCKED ? PROJECT_LABELS[LOCKED] : id.split(/[_\s-]/)[0]; return '['+String(k||'TASK').toUpperCase()+']'; }
 function shInstructions(f){
@@ -1267,9 +1406,9 @@ function shInstructions(f){
   '- Luôn có đủ các khoá trên; khoá không có giá trị để `""` (hoặc `[]`, `0`). Không thêm khoá khác. Không cần khoá `project` (tool tự dùng dự án đang mở).', '',
   '## C. Giá trị hợp lệ (từ SynergyHub)', '',
   '### C1. task_type', ...f.types.map(t=>'- `'+t+'`'), '',
-  '### C2. epic (đang mở)', ...(f.epics.length ? f.epics.map(e=>'- `'+e.title+'`'+(e.status?' — '+e.status:'')) : ['- (Dự án chưa có epic đang mở — để "")']), '',
-  '### C3. sprint (đang mở)', ...(f.sprints.length ? f.sprints.map(x=>{ const ep=f.epics.find(e=>e.id===x.epic); return '- `'+x.title+'`'+(ep?' — epic '+ep.title:'')+(x.start||x.end?` (${x.start||'?'} → ${x.end||'?'})`:''); }) : ['- (Dự án chưa có sprint đang mở — để "")']), '',
-  '### C4. Thành viên (assignees)', ...(f.members.length ? f.members.map(m=>'- `'+m.user+'` — '+(m.name||'')+(m.role?' ('+m.role+')':'')) : ['- (Chưa có thành viên)']), '');
+  '### C2. epic (đang mở)', ...(f.epics.length ? f.epics.map(e=>'- `'+e.title+'`'+(e.status?' — '+e.status:'')) : [f.offline?'- (Chưa đọc được danh sách — chỉ ghi khi yêu cầu có nhắc tên epic, không thì để "")':'- (Dự án chưa có epic đang mở — để "")']), '',
+  '### C3. sprint (đang mở)', ...(f.sprints.length ? f.sprints.map(x=>{ const ep=f.epics.find(e=>e.id===x.epic); return '- `'+x.title+'`'+(ep?' — epic '+ep.title:'')+(x.start||x.end?` (${x.start||'?'} → ${x.end||'?'})`:''); }) : [f.offline?'- (Chưa đọc được danh sách — chỉ ghi khi yêu cầu có nhắc tên sprint, không thì để "")':'- (Dự án chưa có sprint đang mở — để "")']), '',
+  '### C4. Thành viên (assignees)', ...(f.members.length ? f.members.map(m=>'- `'+m.user+'` — '+(m.name||'')+(m.role?' ('+m.role+')':'')) : [f.offline?'- (Chưa đọc được danh sách — chỉ ghi tên khi yêu cầu có nhắc, không thì để [])':'- (Chưa có thành viên)']), '');
   return L.join('\n');
 }
 function shMdFile(){ const f = SH.form; return new File([shInstructions(f)], 'SynergyHub-Task-Instructions-'+String(f.project.id).replace(/[^\w.-]+/g,'_')+'.md', {type:'text/markdown'}); }
@@ -1279,9 +1418,10 @@ $('shAiCopy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(shI
 const shKey = o => { const m = {}; Object.entries(o||{}).forEach(([k,v])=>{ m[shNorm(k).replace(/[^a-z0-9]+/g,'_')] = v; }); return m; };
 const shPickV = (m, names) => { for(const n of names) if(m[n]!==undefined && m[n]!==null && m[n]!=='') return m[n]; return undefined; };
 function shDate(v){ v = String(v||'').trim(); let x = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(x) return `${x[1]}-${x[2].padStart(2,'0')}-${x[3].padStart(2,'0')}`; x = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/); return x ? `${x[3]}-${x[2].padStart(2,'0')}-${x[1].padStart(2,'0')}` : ''; }
+/* want: epic, sprint, người được giao AI ghi nhưng chưa đối chiếu được (mất ERP) → nhắc chọn tay trên ERP */
 /** 1 task do AI sinh → dữ liệu form (giá trị khớp danh sách SynergyHub) + cảnh báo những gì không khớp. */
 function shFromAi(o){
-  const f = SH.form; const m = shKey(o); const warn = [];
+  const f = SH.form; const m = shKey(o); const warn = [], want = [];
   const eqi = (a,b) => shNorm(a).trim()===shNorm(b).trim();
   const out = { subject: String(shPickV(m,['subject','title','tieu_de','name'])||'').trim(), description: '', sh_task_type:'', priority:'Medium', status:'Open', exp_start_date:'', exp_end_date:'', sh_epic:'', sh_sprint:'', story_points:'0', expected_time:'', assignees:[] };
   let d = shPickV(m,['description','mo_ta','details','content']); if(Array.isArray(d)) d = d.join('\n'); out.description = String(d||'');
@@ -1294,14 +1434,15 @@ function shFromAi(o){
   const ed = shPickV(m,['exp_end_date','end_date','end','deadline','due_date','han','ngay_ket_thuc']); if(ed){ out.exp_end_date = shDate(ed); if(!out.exp_end_date) warn.push(`ngày kết thúc "${ed}" sai dạng`); }
   const sp = shPickV(m,['story_points','points','sp','estimate']); if(sp!==undefined){ const n = Number(sp); if(Number.isFinite(n) && n>=0) out.story_points = String(n); }
   const et = shPickV(m,['expected_time','expected_time_hours','expected_hours','hours','so_gio']); if(et!==undefined && et!==null && String(et).trim()!==''){ const n = Number(String(et).trim().replace(',','.').replace(/\s*(h|giờ|hours?)$/i,'')); if(Number.isFinite(n) && n>=0) out.expected_time = n ? String(n) : ''; else warn.push(`expected time "${et}" sai dạng`); }
-  const ep = shPickV(m,['epic','sh_epic']); if(ep){ const v = f.epics.find(e=>e.id===ep || eqi(e.title,ep)); if(v) out.sh_epic = v.id; else warn.push(`epic "${ep}" không có/đã đóng`); }
-  const sr = shPickV(m,['sprint','sh_sprint']); if(sr){ const v = f.sprints.find(x=>x.id===sr || eqi(x.title,sr)); if(v){ out.sh_sprint = v.id; if(!out.sh_epic && v.epic) out.sh_epic = v.epic; } else warn.push(`sprint "${sr}" không có/đã đóng`); }
+  const ep = shPickV(m,['epic','sh_epic']); if(ep){ const v = f.epics.find(e=>e.id===ep || eqi(e.title,ep)); if(v) out.sh_epic = v.id; else if(f.offline) want.push('Epic: '+ep); else warn.push(`epic "${ep}" không có/đã đóng`); }
+  const sr = shPickV(m,['sprint','sh_sprint']); if(sr){ const v = f.sprints.find(x=>x.id===sr || eqi(x.title,sr)); if(v){ out.sh_sprint = v.id; if(!out.sh_epic && v.epic) out.sh_epic = v.epic; } else if(f.offline) want.push('Sprint: '+sr); else warn.push(`sprint "${sr}" không có/đã đóng`); }
   let as = shPickV(m,['assignees','assigned_to','assignee','giao_cho','nguoi_lam']);
   if(as){ (Array.isArray(as)?as:String(as).split(/[,;\n]/)).map(x=>String(x&&typeof x==='object'?(x.user||x.email||x.name||''):x).trim()).filter(Boolean).forEach(a=>{
       const v = f.members.find(mm=>mm.user===a.toLowerCase() || eqi(mm.name,a)) || f.members.filter(mm=>shNorm(mm.name).includes(shNorm(a))).reduce((r,x,i,arr)=>arr.length===1?x:r, null);
-      if(v){ if(!out.assignees.includes(v.user)) out.assignees.push(v.user); } else warn.push(`"${a}" không phải thành viên dự án`);
+      if(v){ if(!out.assignees.includes(v.user)) out.assignees.push(v.user); } else if(f.offline) want.push('Người được giao: '+a); else warn.push(`"${a}" không phải thành viên dự án`);
   }); }
   const pj = shPickV(m,['project','du_an']); if(pj && String(pj)!==f.project.id && !eqi(pj,f.project.name)) warn.push(`JSON ghi project "${pj}" — đã dùng dự án đang mở`);
+  out.want = want;
   return { data: out, warn };
 }
 function shLooksLikeTask(o){ return o && typeof o==='object' && !Array.isArray(o) && shPickV(shKey(o),['subject','title','tieu_de'])!==undefined; }
@@ -1319,7 +1460,7 @@ function shFill(d){
   $('shSubject').value = d.subject; $('shDesc').value = d.description; $('shType').value = d.sh_task_type; $('shPriority').value = d.priority; $('shStatus').value = d.status;
   $('shStart').value = d.exp_start_date; $('shEnd').value = d.exp_end_date; $('shPoints').value = d.story_points; $('shHours').value = d.expected_time;
   $('shEpic').value = d.sh_epic; shRenderSprints(); $('shSprint').value = d.sh_sprint;
-  SH.picked = new Set(d.assignees); shRenderMembers(); $('shResult').innerHTML='';
+  SH.want = d.want||[]; SH.picked = new Set(d.assignees); shRenderMembers(); $('shResult').innerHTML='';
   $('shFormPanel').scrollIntoView({behavior:'smooth', block:'start'});
 }
 let shQueue = [], SH_FORM_Q = null;
@@ -1336,7 +1477,8 @@ function shRenderBulk(){
   const epic = id => { const e = SH.form.epics.find(x=>x.id===id); return e ? e.title : ''; };
   $('shBulkTbl').innerHTML = '<tr style="text-align:left;color:var(--muted)"><th style="padding:6px">#</th><th>Subject</th><th>Loại</th><th>Priority</th><th>SP</th><th>Giờ</th><th>Epic</th><th>Bắt đầu</th><th>Kết thúc</th><th>Giao</th><th>Ảnh</th><th>Trạng thái</th><th></th></tr>' +
     shQueue.map((q,i)=>{ const d=q.data; const col = q.status==='created'?'var(--success)':(q.status==='error'||q.status==='dup')?'var(--danger)':'var(--muted)';
-      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.subject)}${q.src?`<div class="hint">${esc(q.src)}</div>`:''}</td><td>${esc(d.sh_task_type||'—')}</td><td>${esc(d.priority)}</td><td>${esc(d.story_points)}</td><td>${esc(d.expected_time||'—')}</td><td>${esc(epic(d.sh_epic)||'—')}</td><td style="white-space:nowrap">${esc(d.exp_start_date||'—')}</td><td style="white-space:nowrap">${esc(d.exp_end_date||'—')}</td><td>${esc(d.assignees.map(name).join(', ')||'—')}</td><td>${mediaCell(q,i,shImgs.some(a=>!a.auto),false)}</td><td style="color:${col}">${esc(q.msg||(q.warn.length?'⚠ '+q.warn.join('; '):'chưa gửi'))}</td><td><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button></td></tr>`; }).join('');
+      return `<tr style="border-top:1px solid var(--grid-line-strong)"><td style="padding:6px">${i+1}</td><td>${esc(d.subject)}${q.src?`<div class="hint">${esc(q.src)}</div>`:''}</td><td>${esc(d.sh_task_type||'—')}</td><td>${esc(d.priority)}</td><td>${esc(d.story_points)}</td><td>${esc(d.expected_time||'—')}</td><td>${esc(epic(d.sh_epic)||'—')}</td><td style="white-space:nowrap">${esc(d.exp_start_date||'—')}</td><td style="white-space:nowrap">${esc(d.exp_end_date||'—')}</td><td>${esc(d.assignees.map(name).join(', ')||'—')}</td><td>${mediaCell(q,i,shImgs.some(a=>!a.auto),false)}</td><td style="color:${col}">${esc(q.msg||(q.warn.length?'⚠ '+q.warn.join('; '):'chưa gửi'))}</td><td><button class="btn sec" style="padding:4px 10px;font-size:12px" data-i="${i}">Mở trên form</button> <button class="btn sec" style="padding:4px 10px;font-size:12px;margin-top:4px;white-space:nowrap" data-erp="${i}">Mở trên ERP ↗</button></td></tr>`; }).join('');
+  $('shBulkTbl').querySelectorAll('button[data-erp]').forEach(b=>b.onclick=()=>shOpenRow(shQueue[Number(b.dataset.erp)]));
   $('shBulkTbl').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>shFormOpen(shQueue[Number(b.dataset.i)]));
   wireMedia($('shBulkTbl'), shQueue, shRetryMedia);
   $('shBulkTbl').querySelectorAll('input[data-att]').forEach(c=>c.onchange=()=>{ shQueue[Number(c.dataset.att)].attach = c.checked; });
@@ -1344,7 +1486,9 @@ function shRenderBulk(){
 async function shBulkRun(dry){
   if(SH.busy) return;
   shFormSave(); shRenderBulk(); const shared = shImgs.filter(a=>!a.auto);
-  const todo = shQueue.filter(q=>q.status!=='created');
+  const opened = shQueue.filter(q=>q.status==='opened').length;   // đã mở form trên ERP: có thể đã Save → không tự tạo lần nữa
+  const skip = dry || (opened>0 && !confirm(`${opened} task đã mở trên ERP, có thể bạn đã Save rồi.\n\nOK = vẫn tạo cả những task đó (có thể bị trùng)\nHuỷ = bỏ qua, chỉ tạo các task còn lại`));
+  const todo = shQueue.filter(q=>q.status!=='created' && !(skip && q.status==='opened'));
   if(!todo.length) return;
   if(!dry && !confirm(`Tạo ${todo.length} task thật trên SynergyHub, dự án ${SH.form.project.name}?`)) return;
   if(!dry && shared.length && !todo.some(q=>q.attach) && !confirm(`Có ${shared.length} ảnh chung nhưng chưa tick "gửi kèm" / "ảnh chung" ở task nào nên sẽ KHÔNG đính kèm. Vẫn tạo?`)) return;
@@ -1599,7 +1743,7 @@ function aicChat(cfg){
 function aicDiff(prev, next){ const d={}; new Set([...Object.keys(prev),...Object.keys(next)]).forEach(k=>{ if(JSON.stringify(prev[k])!==JSON.stringify(next[k])) d[k] = next[k]===undefined ? '' : next[k]; }); return d; }
 /** JSON trả về khi sửa: có thể chỉ gồm {"id":3,"remove":true} nên không lọc theo trường ticket. */
 function aicParse(text, key){ const out=[]; extractJsonCandidates(String(text)).forEach(c=>{ let j; try{ j=JSON.parse(c); }catch(_){ return; } (Array.isArray(j)?j:Array.isArray(j&&j[key])?j[key]:[j]).forEach(o=>{ if(o && typeof o==='object') out.push(o); }); }); if(!out.length) throw new Error('AI trả JSON lỗi, thử gửi lại.'); return out; }
-const aicKeepCreated = (oldQ, newQ, subj)=>newQ.forEach(q=>{ const o=oldQ.find(x=>x.status==='created' && subj(x)===subj(q)); if(o) Object.assign(q,{status:o.status,msg:o.msg,url:o.url}); });
+const aicKeepCreated = (oldQ, newQ, subj)=>newQ.forEach(q=>{ const o=oldQ.find(x=>(x.status==='created'||x.status==='opened') && subj(x)===subj(q)); if(o) Object.assign(q,{status:o.status,msg:o.msg,url:o.url}); });
 
 AIC.erp = aicChat({
   box:'aicErp', what:'ticket', note:'Ảnh dùng chung với khung <b>Ảnh / file đính kèm</b> nên được đính kèm luôn vào ticket.',
@@ -1677,7 +1821,7 @@ AIC.shub = aicChat({
     const items = shParseAi(text);
     if(items.length===1 && prev && prev.length===1 && $('shSubject').value.trim()){
       const a=shFromAi(prev[0]).data, b=shFromAi(items[0]); const d=aicDiff(a, b.data); const cur=shCollect(); delete cur.project;
-      $('shBulk').style.display='none'; shQueue=[]; shFill({ ...cur, ...d });
+      $('shBulk').style.display='none'; shQueue=[]; shFill({ ...cur, ...d, want:b.data.want }); delete d.want;
       $('shAiMsg').innerHTML = b.warn.length ? `<div class="msg info">⚠ ${b.warn.map(esc).join('<br>⚠ ')}</div>` : '';
       return { items, msg: Object.keys(d).length ? 'Đã cập nhật form: '+Object.keys(d).join(', ') : 'Không có gì thay đổi' };
     }

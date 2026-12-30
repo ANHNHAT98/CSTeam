@@ -803,6 +803,8 @@ app.get('/api/synergyhub/tasks', requireAuth, async (req, res) => {
         Tạo xong đọc lại task; SynergyHub chưa lưu ngày / Expected Time thì ghi bổ sung, vẫn không được thì trả `warnings`.
    POST /api/synergyhub/attachments (multipart: task, files[]) → đính kèm ảnh vào task vừa tạo và chèn vào mô tả */
 const SH_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+// SH Task Type trên SynergyHub (chụp 12/2026), chỉ dùng khi không kết nối được ERP
+const SH_TYPES_OFFLINE = ['Bug', 'Development', 'Enhancement', 'Epic', 'Feature', 'Preparation', 'Research', 'Research & Spike', 'Review', 'Spike', 'Support'];
 const SH_NEW_STATUSES = ['Open', 'Working']; // trang SynergyHub chỉ cho 2 trạng thái này khi tạo task mới
 const shMsg = (b) => (b && b.message !== undefined ? b.message : b);
 const shRecent = new Map(); // chống bấm tạo trùng: project|subject -> thời điểm
@@ -866,11 +868,18 @@ app.get('/api/synergyhub/task-form', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   const project = shProjectId(req.query.project);
   if (!project) return res.status(400).json({ error: 'Nhập ID dự án SynergyHub hoặc dán link dạng …/synergyhub#/projects/<ID>.' });
+  const erpUrl = erp.getBaseUrl();
+  let timer;
   try {
-    const form = await shTaskForm(project);
+    const form = await Promise.race([shTaskForm(project), new Promise((_, no) => { timer = setTimeout(() => no(new Error('ERP không trả lời sau 15 giây.')), 15000); })]);
     if (!form) return res.status(404).json({ error: `Không thấy dự án "${project}" trên SynergyHub (hoặc tài khoản ERP của server không xem được).` });
-    res.json(form);
-  } catch (e) { shError(res, 'task-form', e); }
+    res.json({ ...form, erpUrl });
+  } catch (e) {
+    // Không vào được ERP: vẫn cho soạn task rồi mở form SH Task điền sẵn trên ERP (epic, sprint, thành viên chọn tay ở đó)
+    console.error('[synergyhub/task-form] dùng form tối thiểu vì:', e.message);
+    res.json({ project: { id: project, name: project, status: '', type: '' }, members: [], types: SH_TYPES_OFFLINE, epics: [], sprints: [],
+      priorities: SH_PRIORITIES, statuses: SH_NEW_STATUSES, erpUrl, offline: true, offlineReason: e.message });
+  } finally { clearTimeout(timer); }
 });
 /** Mô tả task (chữ thường hoặc markdown đơn giản do AI sinh: ### tiêu đề, - / 1. danh sách, **đậm**, `code`) → HTML cho ô soạn thảo SynergyHub. */
 function shTextToHtml(t) {
@@ -2172,6 +2181,7 @@ app.post('/api/erp/refresh-cache', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   try {
     const m = await erp.refreshCache();
+    if (m.offline) return res.status(502).json({ error: m.offlineReason });
     res.json({ ok: true, fields: m.fields.length });
   } catch (e) {
     res.status(502).json({ error: e.message });
@@ -2181,7 +2191,7 @@ app.post('/api/erp/refresh-cache', requireAuth, async (req, res) => {
 app.get('/api/erp/ticket-meta', requireAuth, async (req, res) => {
   if (!erp.isConfigured()) return res.status(501).json({ error: 'Server chưa cấu hình kết nối ERP.' });
   try {
-    res.json(await erp.getTicketMeta());
+    res.json({ ...(await erp.getTicketMeta()), erpUrl: String(erp.getBaseUrl() || '').replace(/\/+$/, '') });
   } catch (e) {
     console.error('[erp/ticket-meta] lỗi:', e.message);
     res.status(502).json({ error: e.message });
