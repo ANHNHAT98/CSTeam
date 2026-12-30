@@ -427,9 +427,35 @@ function extractFrappeError(text) {
 const LAYOUT_TYPES = new Set(['Section Break', 'Column Break', 'Tab Break', 'HTML', 'Button', 'Heading', 'Fold']);
 let metaCache = { at: 0, data: null };
 
-/** Lấy cấu trúc DocType Ticket (tên trường thật, kiểu, bắt buộc, options) — cache 10 phút. */
+/* Bản chụp form Ticket (erp-ticket-form.json): dùng khi không kết nối được ERP, để trang Tạo Ticket vẫn soạn được và mở
+   form điền sẵn trên ERP. Sau 1 lần lỗi, 3 phút tiếp theo dùng luôn bản chụp, không bắt người dùng chờ ERP báo lỗi lại. */
+let formSnapshot; let offlineUntil = 0;
+function getFormSnapshot() {
+  if (formSnapshot === undefined) {
+    try { formSnapshot = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'erp-ticket-form.json'), 'utf8')); }
+    catch (e) { console.error('[erp/meta] không đọc được erp-ticket-form.json:', e.message); formSnapshot = null; }
+  }
+  return formSnapshot;
+}
+function withTimeout(p, ms) {
+  let t;
+  return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(`ERP không trả lời sau ${ms / 1000} giây`)), ms); })]).finally(() => clearTimeout(t));
+}
+/** Cấu trúc form Ticket từ ERP (có đệm); không lấy được thì trả bản chụp kèm offline: true + lý do. */
 async function getTicketMeta() {
   if (metaCache.data && CACHE_MS > 0 && Date.now() - metaCache.at < CACHE_MS) return metaCache.data;
+  const snap = getFormSnapshot();
+  const offline = (why) => ({ fields: snap.fields, children: snap.children, offline: true, offlineReason: why });
+  if (snap && Date.now() < offlineUntil) return offline('ERP vừa báo lỗi, tool sẽ thử lại sau ít phút');
+  try { return await withTimeout(loadTicketMeta(), 15000); }
+  catch (e) {
+    if (!snap) throw e;
+    console.warn('[erp/meta] dùng bản chụp form Ticket vì:', e.message);
+    offlineUntil = Date.now() + 3 * 60 * 1000;
+    return offline(e.message);
+  }
+}
+async function loadTicketMeta() {
   const raw = await erpFetch('/api/method/frappe.desk.form.load.getdoctype?doctype=Ticket&with_parent=1');
   const docs = raw.docs || [];
   const simplify = (d) => (d.fields || [])
@@ -486,7 +512,7 @@ async function getMasterLists() {
       if (values.length) out[key] = values;
     } catch (e) { console.error(`[erp/masters] ${label}:`, e.message); }
   }
-  masterCache = { at: Date.now(), data: out };
+  if (!meta.offline) masterCache = { at: Date.now(), data: out };
   return out;
 }
 
@@ -527,6 +553,13 @@ async function suggestContacts({ doctype = 'Contact', email = '', name = '' } = 
 
 /** Gợi ý giá trị cho trường Link (cùng cơ chế ô tìm kiếm trên form ERP). */
 async function searchLink(doctype, txt = '', pageLength = 20) {
+  const saved = ((getFormSnapshot() || {}).masters || {})[doctype];
+  const fromSnapshot = () => saved.filter((v) => v.toLowerCase().includes(String(txt).trim().toLowerCase())).slice(0, Math.max(pageLength, 100)).map((value) => ({ value, description: '' }));
+  if (saved && Date.now() < offlineUntil) return fromSnapshot();
+  try { return await searchLinkErp(doctype, txt, pageLength); }
+  catch (e) { if (saved) return fromSnapshot(); throw e; }
+}
+async function searchLinkErp(doctype, txt, pageLength) {
   const qs = new URLSearchParams({ doctype, txt, page_length: String(pageLength) });
   const r = await erpFetch(`/api/method/frappe.desk.search.search_link?${qs.toString()}`);
   const list = r.message || r.results || [];
@@ -883,7 +916,7 @@ function persistCache() {
 }
 /** Xoá bộ nhớ đệm và tải lại cấu trúc form từ ERP (dùng khi ERP đổi trường). */
 async function refreshCache() {
-  metaCache = { at: 0, data: null };
+  metaCache = { at: 0, data: null }; offlineUntil = 0;
   masterCache = { at: 0, data: null };
   linkedCache.clear();
   userGroupCache.clear();
